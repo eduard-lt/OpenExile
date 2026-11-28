@@ -1,0 +1,111 @@
+# OpenExile plan
+
+Last updated: 2026-11-29
+
+## Why
+
+Existing all-in-one PoE2 tools put useful features behind paid tiers. That hurts players
+and splits the community. OpenExile gives the same kind of help for free, in one app,
+built in the open.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Game | Path of Exile 2 only |
+| Platform | Windows 10/11 first |
+| Stack | Tauri 2, Rust, TypeScript, Vue 3 (no Electron) |
+| License | GPL-3.0 |
+| Money | Free. Optional donations give a supporter mention only |
+| Team | Two to start (owner and Claude). Others join through reviewed pull requests |
+| Server | None until community features need one |
+| Login | None |
+
+## Architecture
+
+- **Rust:** global hotkeys, clipboard, finding and tracking the game window, input for
+  scroll features, reading the game log, file access.
+- **Vue + TypeScript:** main window, overlays, item parsing, regex builders.
+- **Data:** poe.ninja economy endpoints, cached on the user's PC.
+- **GitHub:** code, releases, app updates, community presets, and later hourly loot
+  filters built by GitHub Actions.
+- **Game support:** windowed and windowed fullscreen. Overlays are not expected to work
+  in exclusive fullscreen.
+
+## Roadmap
+
+### 0.1 Foundation (no price data)
+
+- App and overlay shell, settings, tray icon
+- Custom hotkeys
+- Regex presets and regex overlay
+- Regex builders: campaign, vendor, waystone, tablet, relic
+- Custom trade links, add item trade link
+- Favorites
+- In-game notes overlay
+- Scroll click, stash tab scroll
+
+Build order:
+
+1. **Overlay test (go or no-go):** transparent always-on-top window over PoE2, one global
+   hotkey, read a copied item, clicks pass through to the game. If this does not work
+   well, revisit the stack before building more.
+2. **App shell:** main window, settings storage, hotkey editor, tray icon.
+3. **Regex:** builders, presets, overlay.
+4. **Quick tools:** trade links, favorites, notes.
+5. **Scroll features:** checked against [RULES.md](RULES.md).
+6. **First public release:** installer, README, contributing guide, GGG notice.
+
+### 0.2 Trade and economy
+
+Price checker, item info overlay, economy overlay, economy heatmap, top 50 early-league
+investments, stash overlay, instilling and anoint calculator.
+
+### 0.3 Leveling and loot
+
+Campaign overlay, speedrun timer (local), class and ascendancy picker, selection wheel,
+loot filter editor and loot scanning, master loot filter, automated filter tiers updated
+hourly.
+
+### 0.4 Screen reading
+
+Rune rewards, ritual loot, Well of Souls. One screen capture per manual key press.
+
+### 1.0 Builds and polish
+
+PoB import, GGG Build Planner, compare item, crafting simulator, whiteboard, keyboard
+layout overlay and hotkey editor, UI customization, tips.
+
+### Later (needs a server or more research)
+
+Community crafts (browse, search, rate, import, replay), service board, speedrun
+leaderboard, currency flipping, hideout sharing.
+
+### Blocked or dropped
+
+| Feature | Reason |
+|---|---|
+| Inventory value | GGG's account stash API is PoE1 only |
+| Stash values in the instilling calculator | Same |
+| Quick upgrade from a live character | GGG is not accepting new API applications. A version based on PoB import may be possible |
+| Player card, XP, community shop | Dropped: needs accounts and adds nothing for players |
+
+## Open questions
+
+- Where does item and mod data for the regex builders come from, and under what license?
+  Must be answered before step 3.
+- How much of Exiled Exchange 2's item parser can be reused for 0.2?
+- What exactly should the stash overlay do?
+- Which donation service, if any?
+
+## Related projects
+
+| Project | License | Use to us |
+|---|---|---|
+| [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) | MIT | Price check and item parsing |
+| [Exile-UI](https://github.com/Lailloken/Exile-UI) | MIT | Ideas for campaign and in-game helpers |
+| [Sidekick](https://github.com/Sidekick-Poe/Sidekick) | MIT | Price check approach |
+| [NeverSink filter](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2) | MIT | Base for loot filters |
+| [Path of Building PoE2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) | Check before use | Build import and calculations |
+
+Keep the copyright and license notice of anything we reuse.
