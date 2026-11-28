@@ -56,6 +56,20 @@ Build order:
 5. **Scroll features:** checked against [RULES.md](RULES.md).
 6. **First public release:** installer, README, contributing guide, GGG notice.
 
+#### Overlay test result
+
+**Status: built, waiting for the in-game test.** No go or no-go yet.
+
+- Checklist: [OVERLAY-TEST.md](OVERLAY-TEST.md).
+- Checked on 2026-11-29 against a stand-in window titled "Path of Exile 2", not the game,
+  on one monitor: placement, click-through, focus kept, F6, F7 copy with clipboard
+  restore, F7 ignored in other apps, quit.
+- Not checked: anything in the real game, a second monitor, changes of display scaling,
+  restoring copied images or files.
+- PATH note: on the owner's PC the system PATH has a stray `"` after
+  `C:\Program Files\dotnet`, which hides Cargo from `npm run`. For one PowerShell window:
+  `$env:Path = $env:Path -replace '"',''`.
+
 ### 0.2 Trade and economy
 
 Price checker, item info overlay, economy overlay, economy heatmap, top 50 early-league
