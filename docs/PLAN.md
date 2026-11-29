@@ -75,7 +75,7 @@ Build order:
 - Frame rate (owner, 4K, Radeon RX 9070 XT, standing still): about 10 fps lower with the
   overlay shown than hidden with F6, while the overlay window covered the whole game.
 - Change: the window is now only as big as the panel, in the game's top-left corner.
-  Frame rate not yet measured again.
+  Measured again by the owner: about 132 fps without the overlay, 128 fps with it.
 - Not reported or checked: a second monitor, changes of display scaling,
   restoring copied images or files.
 - PATH note: on the owner's PC the system PATH has a stray `"` after
