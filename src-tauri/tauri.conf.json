@@ -13,6 +13,7 @@
     "windows": [
       {
         "label": "overlay",
+        "create": false,
         "title": "OpenExile overlay",
         "width": 800,
         "height": 600,
@@ -24,6 +25,18 @@
         "resizable": false,
         "focus": false,
         "focusable": false,
+        "visible": false
+      },
+      {
+        "label": "main",
+        "create": false,
+        "url": "main.html",
+        "title": "OpenExile",
+        "width": 640,
+        "height": 640,
+        "minWidth": 480,
+        "minHeight": 480,
+        "theme": "Dark",
         "visible": false
       }
     ],

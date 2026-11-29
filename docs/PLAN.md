@@ -20,6 +20,10 @@ built in the open.
 | Team | Two to start (owner and Claude). Others join through reviewed pull requests |
 | Server | None until community features need one |
 | Login | None |
+| Hotkeys | Claimed only while the game is the active window |
+| Settings | One JSON file in `%APPDATA%\io.github.eduard-lt.openexile` |
+| Closing the main window | Keeps the app in the tray (can be turned off) |
+| Overlay at start | Hidden until its hotkey is pressed, so it costs no frame rate |
 
 ## Architecture
 
@@ -82,6 +86,17 @@ Build order:
 - PATH note: on the owner's PC the system PATH has a stray `"` after
   `C:\Program Files\dotnet`, which hides Cargo from `npm run`. For one PowerShell window:
   `$env:Path = $env:Path -replace '"',''`.
+
+#### App shell result
+
+**Status: built, waiting for the owner's test.**
+
+- Checklist: [SHELL-TEST.md](SHELL-TEST.md).
+- Checked on 2026-11-29: unit tests for settings and hotkey rules; the main window and
+  hotkey editor in the running app; single instance; close to tray; with a stand-in game
+  window, hotkeys claimed in it and released outside it.
+- Not checked: the tray menu, and the overlay and item copy in this version (another
+  game took focus during that test).
 
 ### 0.2 Trade and economy
 

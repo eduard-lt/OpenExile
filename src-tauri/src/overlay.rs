@@ -1,0 +1,163 @@
+//! The overlay window: what it says, where it sits and when it is on screen.
+
+use std::sync::atomic::Ordering;
+use std::thread::{self, sleep};
+use std::time::Duration;
+
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow};
+
+use crate::{game, hotkeys, App};
+
+/// What the overlay page shows. Mirrors `Report` in src/Overlay.vue.
+#[derive(Clone, Serialize)]
+pub struct Report {
+    keys: String,
+    message: String,
+    item: Option<String>,
+}
+
+impl Default for Report {
+    fn default() -> Self {
+        Self {
+            keys: String::new(),
+            message: "Ready.".into(),
+            item: None,
+        }
+    }
+}
+
+/// One line listing the hotkeys that are set.
+fn key_help(app: &App) -> String {
+    let hotkeys = app.settings.lock().unwrap().hotkeys.clone();
+    [
+        (hotkeys.toggle_overlay, "show/hide"),
+        (hotkeys.copy_item, "copy hovered item"),
+        (hotkeys.quit, "quit"),
+    ]
+    .into_iter()
+    .filter(|(keys, _)| !keys.is_empty())
+    .map(|(keys, does)| format!("{} {does}", hotkeys::label(&keys)))
+    .collect::<Vec<_>>()
+    .join(" · ")
+}
+
+#[tauri::command]
+pub fn current_report(app: State<'_, App>) -> Report {
+    let mut report = app.report.lock().unwrap().clone();
+    report.keys = key_help(&app);
+    report
+}
+
+/// Sends the page what it should show now, for example after the hotkeys change.
+pub fn refresh(handle: &AppHandle) {
+    let report = current_report(handle.state::<App>());
+    if let Err(error) = handle.emit("overlay://report", report) {
+        eprintln!("could not send to the overlay: {error}");
+    }
+}
+
+/// The page reports how big its panel is, so the window can be no bigger than that.
+#[tauri::command]
+pub fn panel_size(handle: AppHandle, width: f64, height: f64) {
+    *handle.state::<App>().panel.lock().unwrap() = Some((width, height));
+    update(&handle);
+}
+
+fn window(handle: &AppHandle) -> WebviewWindow {
+    handle
+        .get_webview_window("overlay")
+        .expect("the overlay window is declared in tauri.conf.json")
+}
+
+/// Lets every click pass through to the game.
+pub fn make_click_through(handle: &AppHandle) -> tauri::Result<()> {
+    window(handle).set_ignore_cursor_events(true)
+}
+
+/// Puts a panel-sized window in the game's top-left corner. Covering the whole game with
+/// a transparent window cost frame rate.
+fn place(window: &WebviewWindow, area: game::Area, panel: (f64, f64)) -> tauri::Result<()> {
+    let position = PhysicalPosition::new(area.x, area.y);
+    // Move first: the scale to use is the one of the monitor the game is on.
+    window.set_position(position)?;
+    let scale = window.scale_factor()?;
+    let pixels = |length: f64, limit: u32| ((length * scale).ceil() as u32).min(limit);
+    let size = PhysicalSize::new(pixels(panel.0, area.width), pixels(panel.1, area.height));
+    window.set_size(size)?;
+    // Moving to a monitor with other scaling can resize the window, so apply both again.
+    window.set_position(position)?;
+    window.set_size(size)
+}
+
+/// The overlay belongs on screen only if the user left it on and the game is active.
+fn should_be_visible(handle: &AppHandle) -> bool {
+    handle.state::<App>().wanted.load(Ordering::SeqCst) && game::is_foreground()
+}
+
+/// Shows the overlay over the game, or hides it. Call on the main thread.
+fn update(handle: &AppHandle) {
+    let window = window(handle);
+    let area = should_be_visible(handle).then(game::area).flatten();
+    // Until the page has measured itself, use a size that fits the first message.
+    let panel = handle
+        .state::<App>()
+        .panel
+        .lock()
+        .unwrap()
+        .unwrap_or((460.0, 120.0));
+    let result = match area {
+        Some(area) => place(&window, area, panel)
+            .and_then(|()| window.show())
+            // Puts the overlay back above a game that also asks to be on top.
+            .and_then(|()| window.set_always_on_top(true)),
+        None => window.hide(),
+    };
+    if let Err(error) = result {
+        eprintln!("could not update the overlay: {error}");
+    }
+}
+
+/// Follows the active window: hides or shows the overlay and releases or claims the
+/// hotkeys. Only asks Windows which window is active; nothing is read from the screen.
+pub fn follow_game(handle: AppHandle) {
+    thread::spawn(move || loop {
+        sleep(Duration::from_millis(200));
+        let visible = window(&handle).is_visible().unwrap_or(false);
+        if visible != should_be_visible(&handle) || hotkeys::out_of_date(&handle) {
+            let main = handle.clone();
+            let sent = handle.run_on_main_thread(move || {
+                hotkeys::sync(&main);
+                update(&main);
+            });
+            if sent.is_err() {
+                return;
+            }
+        }
+    });
+}
+
+/// Replaces what the overlay says and turns it on.
+pub fn show(handle: &AppHandle, message: String, item: Option<String>) {
+    let app = handle.state::<App>();
+    *app.report.lock().unwrap() = Report {
+        keys: String::new(),
+        message,
+        item,
+    };
+    app.wanted.store(true, Ordering::SeqCst);
+    refresh(handle);
+    update(handle);
+}
+
+pub fn toggle(handle: &AppHandle) {
+    // Outside the game the overlay is hidden anyway, so leave its setting alone.
+    if !game::is_foreground() {
+        return;
+    }
+    handle
+        .state::<App>()
+        .wanted
+        .fetch_xor(true, Ordering::SeqCst);
+    update(handle);
+}

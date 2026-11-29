@@ -5,11 +5,12 @@ import { listen } from "@tauri-apps/api/event";
 
 // Mirrors `Report` in src-tauri/src/lib.rs.
 interface Report {
+  keys: string;
   message: string;
   item: string | null;
 }
 
-const report = ref<Report>({ message: "Starting...", item: null });
+const report = ref<Report>({ keys: "", message: "Starting...", item: null });
 const panel = ref<HTMLElement>();
 
 onMounted(async () => {
@@ -27,8 +28,8 @@ onMounted(async () => {
 
 <template>
   <main ref="panel" class="panel">
-    <h1>OpenExile overlay test</h1>
-    <p class="keys">F6 show/hide · F7 copy hovered item · Ctrl+Shift+F6 quit</p>
+    <h1>OpenExile</h1>
+    <p class="keys">{{ report.keys }}</p>
     <p>{{ report.message }}</p>
     <pre v-if="report.item">{{ report.item }}</pre>
   </main>

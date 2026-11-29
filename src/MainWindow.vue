@@ -1,0 +1,251 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from "vue";
+import { getVersion } from "@tauri-apps/api/app";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { capture, label } from "./hotkeys";
+
+// These mirror `Settings` and `Status` on the Rust side.
+interface Settings {
+  hotkeys: { toggleOverlay: string; copyItem: string; quit: string };
+  closeToTray: boolean;
+  startMinimized: boolean;
+}
+interface Status {
+  settings: Settings;
+  warning: string | null;
+  taken: string[];
+}
+type ActionId = keyof Settings["hotkeys"];
+
+const actions: { id: ActionId; name: string; help: string }[] = [
+  { id: "toggleOverlay", name: "Show or hide overlay", help: "Turns the panel on and off." },
+  {
+    id: "copyItem",
+    name: "Copy hovered item",
+    help: "Sends one Ctrl+C to the game, reads the item once, puts your clipboard back.",
+  },
+  { id: "quit", name: "Quit OpenExile", help: "Same as Quit in the tray menu." },
+];
+
+const status = ref<Status>();
+const version = ref("");
+const recording = ref<ActionId>();
+const error = ref("");
+const settings = computed(() => status.value?.settings);
+
+async function load() {
+  status.value = await invoke<Status>("get_status");
+}
+
+async function save(next: Settings) {
+  error.value = "";
+  try {
+    await invoke("save_settings", { settings: next });
+  } catch (reason) {
+    error.value = String(reason);
+  }
+  // Always show what is really stored, also when saving was refused.
+  await load();
+}
+
+function setHotkey(id: ActionId, keys: string) {
+  const current = settings.value!;
+  void save({ ...current, hotkeys: { ...current.hotkeys, [id]: keys } });
+}
+
+function setOption(name: "closeToTray" | "startMinimized", event: Event) {
+  const checked = (event.target as HTMLInputElement).checked;
+  void save({ ...settings.value!, [name]: checked });
+}
+
+function onKey(event: KeyboardEvent) {
+  const id = recording.value;
+  if (!id) return;
+  event.preventDefault();
+  const result = capture(event);
+  if (result.kind === "wait") return;
+  recording.value = undefined;
+  if (result.kind === "set") setHotkey(id, result.keys);
+}
+
+onMounted(async () => {
+  window.addEventListener("keydown", onKey, true);
+  await listen("status://changed", () => void load());
+  version.value = await getVersion();
+  await load();
+});
+onUnmounted(() => window.removeEventListener("keydown", onKey, true));
+</script>
+
+<template>
+  <div class="page">
+    <header>
+      <h1>OpenExile</h1>
+      <span class="muted">{{ version }}</span>
+    </header>
+
+    <p v-if="status?.warning" class="notice">{{ status.warning }}</p>
+    <p v-if="status?.taken.length" class="notice">
+      Another program is using {{ status.taken.map(label).join(", ") }}. Choose a different key or
+      close that program.
+    </p>
+    <p v-if="error" class="notice" role="alert">{{ error }}</p>
+
+    <main v-if="settings">
+      <section>
+        <h2>Hotkeys</h2>
+        <p class="muted">
+          They work only while Path of Exile 2 is the active window. Click a hotkey, then press the
+          new keys. Esc cancels, Backspace removes it.
+        </p>
+        <ul>
+          <li v-for="action in actions" :key="action.id">
+            <div>
+              <div :id="`${action.id}-name`">{{ action.name }}</div>
+              <div class="muted">{{ action.help }}</div>
+            </div>
+            <button
+              type="button"
+              :class="{ recording: recording === action.id }"
+              :aria-describedby="`${action.id}-name`"
+              @click="recording = action.id"
+              @blur="recording = undefined"
+            >
+              <template v-if="recording === action.id">Press keys…</template>
+              <template v-else>{{ label(settings.hotkeys[action.id]) || "Not set" }}</template>
+            </button>
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>General</h2>
+        <label>
+          <input
+            type="checkbox"
+            :checked="settings.closeToTray"
+            @change="setOption('closeToTray', $event)"
+          />
+          Closing this window keeps OpenExile running in the tray
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            :checked="settings.startMinimized"
+            @change="setOption('startMinimized', $event)"
+          />
+          Start with only the tray icon
+        </label>
+      </section>
+    </main>
+
+    <footer class="muted">
+      <p>This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</p>
+      <p>Free and open source under GPL-3.0.</p>
+    </footer>
+  </div>
+</template>
+
+<style>
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: #12141a;
+  color: #e8e8e8;
+  font-family: "Segoe UI", sans-serif;
+  font-size: 14px;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 20px 24px;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+
+h2 {
+  margin: 20px 0 4px;
+  font-size: 15px;
+  color: #3fd0c9;
+}
+
+p {
+  margin: 4px 0;
+}
+
+.muted {
+  color: #9aa3ad;
+  font-size: 12px;
+}
+
+.notice {
+  padding: 8px 12px;
+  border: 1px solid #f0b45a;
+  border-radius: 6px;
+  color: #f0b45a;
+}
+
+ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid #262b35;
+}
+
+button {
+  flex: none;
+  min-width: 150px;
+  padding: 6px 12px;
+  border: 1px solid #3a4150;
+  border-radius: 6px;
+  background: #1c2029;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover,
+button.recording {
+  border-color: #3fd0c9;
+}
+
+label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+input {
+  accent-color: #3fd0c9;
+}
+
+footer {
+  margin-top: auto;
+  padding-top: 20px;
+}
+</style>
