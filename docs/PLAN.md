@@ -56,6 +56,33 @@ Build order:
 5. **Scroll features:** checked against [RULES.md](RULES.md).
 6. **First public release:** installer, README, contributing guide, GGG notice.
 
+#### Overlay test result
+
+**Status: go** (owner, 2026-11-29). The overlay works in game; the stack stays.
+
+- First in-game test by the owner: "works good". Individual checklist items were not
+  reported.
+- Problem found: the overlay stayed on screen over other Windows apps.
+- Fix: the overlay now shows only while the game is the active window. It checks which
+  window is active five times a second. The owner confirmed in game that it works.
+
+- Checklist: [OVERLAY-TEST.md](OVERLAY-TEST.md).
+- Before the fix, checked on 2026-11-29 against a stand-in window titled "Path of Exile 2", not the game,
+  on one monitor: placement, click-through, focus kept, F6, F7 copy with clipboard
+  restore, F7 ignored in other apps, quit.
+- Measured on 2026-11-29 with the game running: about 0.2% of one CPU core over 10
+  seconds and 275 MB private memory.
+- Frame rate (owner, 4K, Radeon RX 9070 XT, standing still): about 10 fps lower with the
+  overlay shown than hidden with F6, while the overlay window covered the whole game.
+- Change: the window is now only as big as the panel, in the game's top-left corner.
+  Measured again by the owner: about 132 fps without the overlay, 128 fps with it.
+- Not reported item by item, so still to check: click-through, focus and item copy in
+  game, a second monitor, changes of display scaling,
+  restoring copied images or files.
+- PATH note: on the owner's PC the system PATH has a stray `"` after
+  `C:\Program Files\dotnet`, which hides Cargo from `npm run`. For one PowerShell window:
+  `$env:Path = $env:Path -replace '"',''`.
+
 ### 0.2 Trade and economy
 
 Price checker, item info overlay, economy overlay, economy heatmap, top 50 early-league

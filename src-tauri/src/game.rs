@@ -1,0 +1,81 @@
+//! Finding the game window and sending the copy keys. Nothing here reads game memory
+//! or game files; it only asks Windows about windows and sends a key press.
+
+use std::mem::size_of;
+
+use windows::core::w;
+use windows::Win32::Foundation::{HWND, POINT, RECT};
+use windows::Win32::Graphics::Gdi::ClientToScreen;
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS,
+    KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, VIRTUAL_KEY, VK_C, VK_CONTROL,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    FindWindowW, GetClientRect, GetForegroundWindow, IsIconic,
+};
+
+/// The game's drawing area in physical screen pixels.
+pub struct Area {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// PoE1 and PoE2 share a window class, so match on the PoE2 title.
+fn window() -> Option<HWND> {
+    unsafe { FindWindowW(None, w!("Path of Exile 2")) }.ok()
+}
+
+pub fn is_foreground() -> bool {
+    window().is_some_and(|game| unsafe { GetForegroundWindow() } == game)
+}
+
+pub fn area() -> Option<Area> {
+    let game = window()?;
+    unsafe {
+        if IsIconic(game).as_bool() {
+            return None;
+        }
+        let mut rect = RECT::default();
+        GetClientRect(game, &mut rect).ok()?;
+        let mut origin = POINT::default();
+        if !ClientToScreen(game, &mut origin).as_bool() {
+            return None;
+        }
+        Some(Area {
+            x: origin.x,
+            y: origin.y,
+            width: u32::try_from(rect.right).ok().filter(|w| *w > 0)?,
+            height: u32::try_from(rect.bottom).ok().filter(|h| *h > 0)?,
+        })
+    }
+}
+
+fn key(vk: VIRTUAL_KEY, flags: KEYBD_EVENT_FLAGS) -> INPUT {
+    INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: vk,
+                wScan: unsafe { MapVirtualKeyW(vk.0.into(), MAPVK_VK_TO_VSC) } as u16,
+                dwFlags: flags,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    }
+}
+
+/// Sends one Ctrl+C, the game's own "copy hovered item" command.
+pub fn send_copy() -> bool {
+    let down = KEYBD_EVENT_FLAGS(0);
+    let inputs = [
+        key(VK_CONTROL, down),
+        key(VK_C, down),
+        key(VK_C, KEYEVENTF_KEYUP),
+        key(VK_CONTROL, KEYEVENTF_KEYUP),
+    ];
+    let sent = unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
+    sent as usize == inputs.len()
+}
