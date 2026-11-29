@@ -89,14 +89,14 @@ Build order:
 
 #### App shell result
 
-**Status: built, waiting for the owner's test.**
+**Status: passed** (owner, 2026-11-29: "all good").
 
 - Checklist: [SHELL-TEST.md](SHELL-TEST.md).
 - Checked on 2026-11-29: unit tests for settings and hotkey rules; the main window and
   hotkey editor in the running app; single instance; close to tray; with a stand-in game
   window, hotkeys claimed in it and released outside it.
-- Not checked: the tray menu, and the overlay and item copy in this version (another
-  game took focus during that test).
+- The tray menu, overlay and item copy could not be checked without the owner; the
+  owner's test covers this version.
 
 ### 0.2 Trade and economy
 

@@ -17,16 +17,31 @@ pub enum Action {
 
 pub type Binding = (Action, Shortcut);
 
-/// "Ctrl+KeyD" as people read it: "Ctrl+D".
+/// "Ctrl+KeyD" as people read it: "Ctrl+D". Also takes the library's own spelling,
+/// such as "shift+control+KeyD".
 pub fn label(keys: &str) -> String {
-    keys.split('+')
-        .map(|part| {
-            part.strip_prefix("Key")
+    let mut parts: Vec<&str> = keys
+        .split('+')
+        .map(|part| match part {
+            "control" => "Ctrl",
+            "alt" => "Alt",
+            "shift" => "Shift",
+            "super" => "Super",
+            _ => part
+                .strip_prefix("Key")
                 .or_else(|| part.strip_prefix("Digit"))
-                .unwrap_or(part)
+                .unwrap_or(part),
         })
-        .collect::<Vec<_>>()
-        .join("+")
+        .collect();
+    // Modifiers in the order the editor writes them; the key stays last.
+    parts.sort_by_key(|part| match *part {
+        "Ctrl" => 0,
+        "Alt" => 1,
+        "Shift" => 2,
+        "Super" => 3,
+        _ => 4,
+    });
+    parts.join("+")
 }
 
 /// Turns the stored text into hotkeys, refusing combinations that cannot work.
@@ -163,5 +178,7 @@ mod tests {
     fn labels_drop_the_technical_prefixes() {
         assert_eq!(label("Ctrl+KeyD"), "Ctrl+D");
         assert_eq!(label("Alt+Digit1"), "Alt+1");
+        let library: Shortcut = "Ctrl+Shift+KeyD".parse().unwrap();
+        assert_eq!(label(&library.into_string()), "Ctrl+Shift+D");
     }
 }
