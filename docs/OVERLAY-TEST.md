@@ -2,6 +2,9 @@
 
 0.1 build order, step 1. About 10 minutes.
 
+Written for the first version. In the app shell the overlay starts hidden (press F6) and
+hotkeys can be changed; see [SHELL-TEST.md](SHELL-TEST.md).
+
 ## Run it
 
 1. Start Path of Exile 2 in **windowed fullscreen**.

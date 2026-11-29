@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The overlay page may only use Tauri's core events and commands.",
-  "windows": ["overlay"],
+  "description": "Both pages may only use Tauri's core features and this app's own commands.",
+  "windows": ["overlay", "main"],
   "permissions": ["core:default"]
 }
