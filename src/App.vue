@@ -5,12 +5,11 @@ import { listen } from "@tauri-apps/api/event";
 
 // Mirrors `Report` in src-tauri/src/lib.rs.
 interface Report {
-  gameFound: boolean;
   message: string;
   item: string | null;
 }
 
-const report = ref<Report>({ gameFound: false, message: "Starting...", item: null });
+const report = ref<Report>({ message: "Starting...", item: null });
 
 onMounted(async () => {
   await listen<Report>("overlay://report", (event) => {
@@ -25,9 +24,6 @@ onMounted(async () => {
     <section class="panel">
       <h1>OpenExile overlay test</h1>
       <p class="keys">F6 show/hide · F7 copy hovered item · Ctrl+Shift+F6 quit</p>
-      <p :class="report.gameFound ? 'ok' : 'warn'">
-        {{ report.gameFound ? "Game window found" : "Game window not found" }}
-      </p>
       <p>{{ report.message }}</p>
       <pre v-if="report.item">{{ report.item }}</pre>
     </section>
@@ -78,14 +74,6 @@ body,
 
 .keys {
   color: #9aa3ad;
-}
-
-.ok {
-  color: #7ddc7d;
-}
-
-.warn {
-  color: #f0b45a;
 }
 
 .panel pre {

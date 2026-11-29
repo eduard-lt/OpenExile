@@ -58,13 +58,19 @@ Build order:
 
 #### Overlay test result
 
-**Status: built, waiting for the in-game test.** No go or no-go yet.
+**Status: works in game, one fix waiting for a retest.** No go or no-go yet.
+
+- First in-game test by the owner: "works good". Individual checklist items were not
+  reported.
+- Problem found: the overlay stayed on screen over other Windows apps.
+- Fix: the overlay now shows only while the game is the active window. It checks which
+  window is active five times a second. Not yet tested.
 
 - Checklist: [OVERLAY-TEST.md](OVERLAY-TEST.md).
-- Checked on 2026-11-29 against a stand-in window titled "Path of Exile 2", not the game,
+- Before the fix, checked on 2026-11-29 against a stand-in window titled "Path of Exile 2", not the game,
   on one monitor: placement, click-through, focus kept, F6, F7 copy with clipboard
   restore, F7 ignored in other apps, quit.
-- Not checked: anything in the real game, a second monitor, changes of display scaling,
+- Not reported or checked: a second monitor, changes of display scaling,
   restoring copied images or files.
 - PATH note: on the owner's PC the system PATH has a stray `"` after
   `C:\Program Files\dotnet`, which hides Cargo from `npm run`. For one PowerShell window:

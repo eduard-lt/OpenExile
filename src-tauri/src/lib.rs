@@ -19,7 +19,6 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 #[derive(Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Report {
-    game_found: bool,
     message: String,
     item: Option<String>,
 }
@@ -27,6 +26,8 @@ struct Report {
 #[derive(Default)]
 struct App {
     report: Mutex<Report>,
+    /// Whether the user wants the overlay shown while the game is active.
+    wanted: AtomicBool,
     /// Stops a second copy from starting while one is running.
     copying: AtomicBool,
 }
@@ -42,61 +43,75 @@ fn overlay(handle: &AppHandle) -> WebviewWindow {
         .expect("the overlay window is declared in tauri.conf.json")
 }
 
-/// Covers the game window, or the primary monitor if the game is not there.
-/// Returns whether the game was found.
-fn place(window: &WebviewWindow) -> tauri::Result<bool> {
-    let area = game::area();
-    let found = area.is_some();
-    let (position, size) = match area {
-        Some(a) => (
-            PhysicalPosition::new(a.x, a.y),
-            PhysicalSize::new(a.width, a.height),
-        ),
-        None => match window.primary_monitor()? {
-            Some(monitor) => (*monitor.position(), *monitor.size()),
-            None => return Ok(false),
-        },
-    };
+/// Covers the game window.
+fn place(window: &WebviewWindow, area: game::Area) -> tauri::Result<()> {
+    let position = PhysicalPosition::new(area.x, area.y);
+    let size = PhysicalSize::new(area.width, area.height);
     window.set_position(position)?;
     window.set_size(size)?;
     // Moving to a monitor with other scaling can resize the window, so apply both again.
     window.set_position(position)?;
-    window.set_size(size)?;
-    Ok(found)
+    window.set_size(size)
 }
 
-fn show(handle: &AppHandle, message: String, item: Option<String>) {
+/// The overlay belongs on screen only if the user left it on and the game is active.
+fn should_be_visible(handle: &AppHandle) -> bool {
+    handle.state::<App>().wanted.load(Ordering::SeqCst) && game::is_foreground()
+}
+
+/// Shows the overlay over the game, or hides it. Call on the main thread.
+fn update(handle: &AppHandle) {
     let window = overlay(handle);
-    let game_found = place(&window).unwrap_or_else(|error| {
-        eprintln!("could not place the overlay: {error}");
-        false
-    });
-    let report = Report {
-        game_found,
-        message,
-        item,
+    let area = should_be_visible(handle).then(game::area).flatten();
+    let result = match area {
+        Some(area) => place(&window, area)
+            .and_then(|()| window.show())
+            // Puts the overlay back above a game that also asks to be on top.
+            .and_then(|()| window.set_always_on_top(true)),
+        None => window.hide(),
     };
-    *handle.state::<App>().report.lock().unwrap() = report.clone();
-    let result = handle
-        .emit("overlay://report", report)
-        .and_then(|()| window.show())
-        // Puts the overlay back above a game that also asks to be on top.
-        .and_then(|()| window.set_always_on_top(true));
     if let Err(error) = result {
-        eprintln!("could not show the overlay: {error}");
+        eprintln!("could not update the overlay: {error}");
     }
+}
+
+/// Hides the overlay when another window becomes active and brings it back with the game.
+/// Only asks Windows which window is active; nothing is read from the screen.
+fn follow_game(handle: AppHandle) {
+    thread::spawn(move || loop {
+        sleep(Duration::from_millis(200));
+        let visible = overlay(&handle).is_visible().unwrap_or(false);
+        if visible != should_be_visible(&handle) {
+            let main = handle.clone();
+            if handle.run_on_main_thread(move || update(&main)).is_err() {
+                return;
+            }
+        }
+    });
+}
+
+/// Replaces what the overlay says and turns it on.
+fn show(handle: &AppHandle, message: String, item: Option<String>) {
+    let report = Report { message, item };
+    let app = handle.state::<App>();
+    *app.report.lock().unwrap() = report.clone();
+    app.wanted.store(true, Ordering::SeqCst);
+    if let Err(error) = handle.emit("overlay://report", report) {
+        eprintln!("could not send to the overlay: {error}");
+    }
+    update(handle);
 }
 
 fn toggle(handle: &AppHandle) {
-    let window = overlay(handle);
-    if window.is_visible().unwrap_or(false) {
-        if let Err(error) = window.hide() {
-            eprintln!("could not hide the overlay: {error}");
-        }
-    } else {
-        let report = handle.state::<App>().report.lock().unwrap().clone();
-        show(handle, report.message, report.item);
+    // Outside the game the overlay is hidden anyway, so leave its setting alone.
+    if !game::is_foreground() {
+        return;
     }
+    handle
+        .state::<App>()
+        .wanted
+        .fetch_xor(true, Ordering::SeqCst);
+    update(handle);
 }
 
 /// One key press: one copy command, one read of the result, old clipboard put back.
@@ -188,6 +203,7 @@ pub fn run() {
                 format!("Another program already uses: {}", taken.join(", "))
             };
             show(app.handle(), message, None);
+            follow_game(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())

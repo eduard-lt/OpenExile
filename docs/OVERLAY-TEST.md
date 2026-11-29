@@ -5,11 +5,12 @@
 ## Run it
 
 1. Start Path of Exile 2 in **windowed fullscreen**.
-2. Run `src-tauri\target\release\openexile.exe`.
+2. Run `src-tauri\target\release\openexile.exe`. The overlay appears once the game is
+   the active window.
 
 | Key | What it does |
 |---|---|
-| F6 | Show or hide the overlay |
+| F6 | In the game: show or hide the overlay |
 | F7 | Over a hovered item: send one Ctrl+C, show the item text |
 | Ctrl+Shift+F6 | Quit |
 
@@ -26,7 +27,10 @@ Mark each one pass or fail, and write what you saw for any failure.
 
 ### Overlay
 
-- [ ] A teal border and a panel appear over the game, and the panel says "Game window found"
+- [ ] A teal border and a panel appear over the game
+- [ ] Alt+Tab to another app: the overlay disappears. Back to the game: it returns
+- [ ] Click a window on the second monitor: the overlay disappears until you click the game
+- [ ] Hidden with F6, then Alt+Tab away and back: it stays hidden
 - [ ] The border lines up with all four edges of the game picture
 - [ ] F6 hides it and F6 shows it again
 - [ ] No visible stutter or frame rate drop with the overlay shown compared with hidden
@@ -35,8 +39,7 @@ Mark each one pass or fail, and write what you saw for any failure.
 
 - [ ] After F6, the game still reacts to keys and skills without clicking it first
 - [ ] Holding a movement or skill input while pressing F6 does not leave it stuck or cut it off
-- [ ] Alt+Tab away and back works as before (the overlay staying on top of other windows
-      is expected for now; F6 hides it)
+- [ ] Alt+Tab away and back works as before
 
 ### Click-through
 
@@ -51,11 +54,11 @@ Mark each one pass or fail, and write what you saw for any failure.
 - [ ] F7 with no item under the cursor: says the game copied nothing
 - [ ] Copy a word in Notepad, F7 on an item, then paste: you get the word back
 - [ ] Same with a screenshot (Win+Shift+S) and with a file copied in Explorer
-- [ ] F7 while another window is active: says nothing was sent
+- [ ] F7 while another window is active: nothing happens there
 
 ### Multiple monitors and display scaling
 
-The overlay moves to the game only when you press F6 (show) or F7.
+The overlay moves to the game when it reappears and when you press F7.
 
 - [ ] Game on monitor 1: border lines up
 - [ ] Game moved to monitor 2, then F6 twice: border lines up there
