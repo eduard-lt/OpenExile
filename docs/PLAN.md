@@ -24,6 +24,7 @@ built in the open.
 | Settings | One JSON file in `%APPDATA%\io.github.eduard-lt.openexile` |
 | Closing the main window | Keeps the app in the tray (can be turned off) |
 | Overlay at start | Hidden until its hotkey is pressed, so it costs no frame rate |
+| Regex builder data | [RePoE PoE2 export](https://repoe-fork.github.io/poe2/), shipped with the app (owner, 2026-11-29). See [Regex builder data](#regex-builder-data) |
 
 ## Architecture
 
@@ -35,6 +36,31 @@ built in the open.
   filters built by GitHub Actions.
 - **Game support:** windowed and windowed fullscreen. Overlays are not expected to work
   in exclusive fullscreen.
+
+## Regex builder data
+
+Decided by the owner on 2026-11-29: use the community
+[RePoE PoE2 export](https://repoe-fork.github.io/poe2/) for all five builders.
+
+- Our own script turns the export into small data files with only what the builders need.
+  They are committed to the repository and shipped with the app. The app does not download
+  them while running, and never touches game files or downloads from GGG.
+- The data belongs to Grinding Gear Games and is not covered by our GPL-3.0 license. The
+  data files carry a notice saying so and crediting RePoE (code: MIT).
+- Accepted risk: RePoE extracts this data from the game's files. GGG has not approved
+  that; its developer docs say it provides no in-game data outside its APIs, except the
+  passive trees.
+- Not used: poe2.re data (its terms forbid use in a copy of that site), and wiki content
+  under non-commercial licenses (not GPL compatible).
+
+What the search box needs (official
+[0.5.0 patch notes](https://www.pathofexile.com/forum/view-thread/3932540)):
+
+- Search strings can be up to 250 characters.
+- Search matches the advanced item description, so the data needs affix names, tiers and
+  value ranges, and the other text on those items to avoid false matches.
+- Still to test in game: the search syntax (quotes, `|`, `!`, how lines are matched).
+- To check: that the export is complete compared with the game.
 
 ## Roadmap
 
@@ -134,8 +160,6 @@ leaderboard, currency flipping, hideout sharing.
 
 ## Open questions
 
-- Where does item and mod data for the regex builders come from, and under what license?
-  Must be answered before step 3.
 - How much of Exiled Exchange 2's item parser can be reused for 0.2?
 - What exactly should the stash overlay do?
 - Which donation service, if any?
@@ -148,6 +172,7 @@ leaderboard, currency flipping, hideout sharing.
 | [Exile-UI](https://github.com/Lailloken/Exile-UI) | MIT | Ideas for campaign and in-game helpers |
 | [Sidekick](https://github.com/Sidekick-Poe/Sidekick) | MIT | Price check approach |
 | [NeverSink filter](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2) | MIT | Base for loot filters |
-| [Path of Building PoE2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) | Check before use | Build import and calculations |
+| [Path of Building PoE2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) | MIT (game data belongs to GGG) | Build import and calculations |
+| [RePoE](https://github.com/repoe-fork/repoe) | MIT code; data belongs to GGG | Regex builder data |
 
 Keep the copyright and license notice of anything we reuse.
