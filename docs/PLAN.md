@@ -58,7 +58,7 @@ Build order:
 
 #### Overlay test result
 
-**Status: works in game.** No go or no-go yet.
+**Status: go** (owner, 2026-11-29). The overlay works in game; the stack stays.
 
 - First in-game test by the owner: "works good". Individual checklist items were not
   reported.
@@ -76,7 +76,8 @@ Build order:
   overlay shown than hidden with F6, while the overlay window covered the whole game.
 - Change: the window is now only as big as the panel, in the game's top-left corner.
   Measured again by the owner: about 132 fps without the overlay, 128 fps with it.
-- Not reported or checked: a second monitor, changes of display scaling,
+- Not reported item by item, so still to check: click-through, focus and item copy in
+  game, a second monitor, changes of display scaling,
   restoring copied images or files.
 - PATH note: on the owner's PC the system PATH has a stray `"` after
   `C:\Program Files\dotnet`, which hides Cargo from `npm run`. For one PowerShell window:
