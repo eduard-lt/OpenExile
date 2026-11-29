@@ -59,8 +59,21 @@ What the search box needs (official
 - Search strings can be up to 250 characters.
 - Search matches the advanced item description, so the data needs affix names, tiers and
   value ranges, and the other text on those items to avoid false matches.
-- Still to test in game: the search syntax (quotes, `|`, `!`, how lines are matched).
 - To check: that the export is complete compared with the game.
+
+In-game search test (owner, 2026-11-29; stash "Highlight Items" box, two rare foci,
+results read from screenshots):
+
+| Search | Result | Meaning |
+|---|---|---|
+| `lightning crafted` | Neither focus (each has only one of the words) | Separate words must all match |
+| `"!lightning"` | Only the focus without lightning | `!` excludes |
+| `"spell damage.*cast speed"` | Neither, though both have the two lines | A pattern does not reach across lines |
+| `"4\d.*fire resistance"` | The focus that rolled `+39(36-40)%` | Number patterns work, and also read the roll range |
+
+- Number filters in the builders must tie the digits to the rolled value, not the range.
+- Not tested yet: `|` (either), capital letters, `^`, the 250-character limit, vendor
+  search boxes, and a pattern that skips the range.
 
 ## Roadmap
 
