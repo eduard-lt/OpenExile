@@ -27,13 +27,13 @@ Mark each one pass or fail, and write what you saw for any failure.
 
 ### Overlay
 
-- [ ] A teal border and a panel appear over the game
+- [ ] A panel appears in the top-left corner of the game
 - [ ] Alt+Tab to another app: the overlay disappears. Back to the game: it returns
 - [ ] Click a window on the second monitor: the overlay disappears until you click the game
 - [ ] Hidden with F6, then Alt+Tab away and back: it stays hidden
-- [ ] The border lines up with all four edges of the game picture
 - [ ] F6 hides it and F6 shows it again
-- [ ] No visible stutter or frame rate drop with the overlay shown compared with hidden
+- [ ] Frame rate, standing still with V-Sync and frame cap off: write the number with the
+      overlay shown, hidden with F6, and with OpenExile closed
 
 ### Focus
 
@@ -60,12 +60,11 @@ Mark each one pass or fail, and write what you saw for any failure.
 
 The overlay moves to the game when it reappears and when you press F7.
 
-- [ ] Game on monitor 1: border lines up
-- [ ] Game moved to monitor 2, then F6 twice: border lines up there
-- [ ] With different scaling on the two monitors (for example 150% and 100%): border
-      still lines up on both, and the text is readable
-- [ ] After changing the game resolution or switching to windowed mode, then F6 twice:
-      border matches the new size
+- [ ] Game on monitor 1: panel sits in its top-left corner
+- [ ] Game moved to monitor 2, then F6 twice: panel sits in its corner there
+- [ ] With different scaling on the two monitors (for example 150% and 100%): the whole
+      panel is visible and readable on both, also with a long item
+- [ ] After switching to windowed mode, then F6 twice: panel follows the game's corner
 
 ## If something fails
 

@@ -10,8 +10,14 @@ interface Report {
 }
 
 const report = ref<Report>({ message: "Starting...", item: null });
+const panel = ref<HTMLElement>();
 
 onMounted(async () => {
+  // The overlay window is kept exactly as big as the panel.
+  new ResizeObserver(() => {
+    const { offsetWidth: width, offsetHeight: height } = panel.value!;
+    void invoke("panel_size", { width, height });
+  }).observe(panel.value!);
   await listen<Report>("overlay://report", (event) => {
     report.value = event.payload;
   });
@@ -20,13 +26,11 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main class="frame">
-    <section class="panel">
-      <h1>OpenExile overlay test</h1>
-      <p class="keys">F6 show/hide · F7 copy hovered item · Ctrl+Shift+F6 quit</p>
-      <p>{{ report.message }}</p>
-      <pre v-if="report.item">{{ report.item }}</pre>
-    </section>
+  <main ref="panel" class="panel">
+    <h1>OpenExile overlay test</h1>
+    <p class="keys">F6 show/hide · F7 copy hovered item · Ctrl+Shift+F6 quit</p>
+    <p>{{ report.message }}</p>
+    <pre v-if="report.item">{{ report.item }}</pre>
   </main>
 </template>
 
@@ -35,26 +39,16 @@ html,
 body,
 #app {
   margin: 0;
-  height: 100%;
   overflow: hidden;
   background: transparent;
 }
 
-/* The border marks the overlay's edges so alignment with the game can be checked. */
-.frame {
+/* A fixed width, so the panel's size never depends on the window's size. */
+.panel {
   box-sizing: border-box;
-  height: 100%;
-  border: 2px solid #3fd0c9;
-  padding: 16px;
+  width: 460px;
   font-family: "Segoe UI", sans-serif;
   user-select: none;
-}
-
-.panel {
-  display: inline-block;
-  max-width: 460px;
-  max-height: 100%;
-  overflow: hidden;
   padding: 12px 16px;
   background: rgba(12, 14, 18, 0.9);
   border: 1px solid #3fd0c9;

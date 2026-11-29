@@ -26,6 +26,8 @@ struct Report {
 #[derive(Default)]
 struct App {
     report: Mutex<Report>,
+    /// Size of the panel as the page last measured it, in unscaled (CSS) pixels.
+    panel: Mutex<Option<(f64, f64)>>,
     /// Whether the user wants the overlay shown while the game is active.
     wanted: AtomicBool,
     /// Stops a second copy from starting while one is running.
@@ -37,17 +39,28 @@ fn current_report(app: State<'_, App>) -> Report {
     app.report.lock().unwrap().clone()
 }
 
+/// The page reports how big its panel is, so the window can be no bigger than that.
+#[tauri::command]
+fn panel_size(handle: AppHandle, width: f64, height: f64) {
+    *handle.state::<App>().panel.lock().unwrap() = Some((width, height));
+    update(&handle);
+}
+
 fn overlay(handle: &AppHandle) -> WebviewWindow {
     handle
         .get_webview_window("overlay")
         .expect("the overlay window is declared in tauri.conf.json")
 }
 
-/// Covers the game window.
-fn place(window: &WebviewWindow, area: game::Area) -> tauri::Result<()> {
+/// Puts a panel-sized window in the game's top-left corner. Covering the whole game with
+/// a transparent window cost frame rate.
+fn place(window: &WebviewWindow, area: game::Area, panel: (f64, f64)) -> tauri::Result<()> {
     let position = PhysicalPosition::new(area.x, area.y);
-    let size = PhysicalSize::new(area.width, area.height);
+    // Move first: the scale to use is the one of the monitor the game is on.
     window.set_position(position)?;
+    let scale = window.scale_factor()?;
+    let pixels = |length: f64, limit: u32| ((length * scale).ceil() as u32).min(limit);
+    let size = PhysicalSize::new(pixels(panel.0, area.width), pixels(panel.1, area.height));
     window.set_size(size)?;
     // Moving to a monitor with other scaling can resize the window, so apply both again.
     window.set_position(position)?;
@@ -63,8 +76,15 @@ fn should_be_visible(handle: &AppHandle) -> bool {
 fn update(handle: &AppHandle) {
     let window = overlay(handle);
     let area = should_be_visible(handle).then(game::area).flatten();
+    // Until the page has measured itself, use a size that fits the first message.
+    let panel = handle
+        .state::<App>()
+        .panel
+        .lock()
+        .unwrap()
+        .unwrap_or((460.0, 120.0));
     let result = match area {
-        Some(area) => place(&window, area)
+        Some(area) => place(&window, area, panel)
             .and_then(|()| window.show())
             // Puts the overlay back above a game that also asks to be on top.
             .and_then(|()| window.set_always_on_top(true)),
@@ -169,7 +189,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .manage(App::default())
-        .invoke_handler(tauri::generate_handler![current_report])
+        .invoke_handler(tauri::generate_handler![current_report, panel_size])
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |handle, shortcut, event| {

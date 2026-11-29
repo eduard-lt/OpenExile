@@ -71,7 +71,11 @@ Build order:
   on one monitor: placement, click-through, focus kept, F6, F7 copy with clipboard
   restore, F7 ignored in other apps, quit.
 - Measured on 2026-11-29 with the game running: about 0.2% of one CPU core over 10
-  seconds and 275 MB private memory. Effect on frame rate not measured.
+  seconds and 275 MB private memory.
+- Frame rate (owner, 4K, Radeon RX 9070 XT, standing still): about 10 fps lower with the
+  overlay shown than hidden with F6, while the overlay window covered the whole game.
+- Change: the window is now only as big as the panel, in the game's top-left corner.
+  Frame rate not yet measured again.
 - Not reported or checked: a second monitor, changes of display scaling,
   restoring copied images or files.
 - PATH note: on the owner's PC the system PATH has a stray `"` after
