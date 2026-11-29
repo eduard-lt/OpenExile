@@ -13,8 +13,8 @@ use windows::Win32::System::Memory::{
     GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
 };
 use windows::Win32::System::Ole::{
-    CF_BITMAP, CF_DSPBITMAP, CF_DSPENHMETAFILE, CF_DSPMETAFILEPICT, CF_ENHMETAFILE,
-    CF_METAFILEPICT, CF_OWNERDISPLAY, CF_PALETTE, CF_UNICODETEXT,
+    CF_BITMAP, CF_DSPBITMAP, CF_DSPENHMETAFILE, CF_DSPMETAFILEPICT, CF_ENHMETAFILE, CF_GDIOBJLAST,
+    CF_METAFILEPICT, CF_OWNERDISPLAY, CF_PALETTE, CF_PRIVATEFIRST, CF_UNICODETEXT,
 };
 
 /// One clipboard format and its bytes.
@@ -60,6 +60,8 @@ fn is_handle_format(format: u32) -> bool {
     ]
     .iter()
     .any(|f| u32::from(f.0) == format)
+        // Program-private and GDI-object ranges: their handles need not be memory blocks.
+        || (u32::from(CF_PRIVATEFIRST.0)..=u32::from(CF_GDIOBJLAST.0)).contains(&format)
 }
 
 fn read(format: u32) -> Option<Vec<u8>> {

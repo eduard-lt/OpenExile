@@ -159,7 +159,8 @@ fn copy_item() -> Result<(String, bool), &'static str> {
 }
 
 fn on_copy_hotkey(handle: AppHandle) {
-    if handle.state::<App>().copying.swap(true, Ordering::SeqCst) {
+    // Outside the game, do nothing at all: no keys, and no change to the overlay.
+    if !game::is_foreground() || handle.state::<App>().copying.swap(true, Ordering::SeqCst) {
         return;
     }
     // Waiting for the game must not block the main thread.
