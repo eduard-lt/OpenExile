@@ -1,6 +1,6 @@
 # OpenExile plan
 
-Last updated: 2026-11-29
+Last updated: 2026-11-30
 
 ## Why
 
@@ -136,6 +136,25 @@ Build order:
   window, hotkeys claimed in it and released outside it.
 - The tray menu, overlay and item copy could not be checked without the owner; the
   owner's test covers this version.
+
+#### Regex result
+
+**Status: waystone builder built, waiting for the owner's in-game test.**
+
+- First builder: waystones, on the main window's Waystones page. Each modifier gets
+  Want or Avoid; the page shows the search text, its length and a Copy button.
+- Data: `npm run regex-data` reads RePoE (game 0.5.5.10) and writes
+  `src/data/waystone-mods.json`: 27 modifier families. Lines shared by many modifiers
+  (such as "more Waystones found in Area") are left out, since they cannot tell
+  modifiers apart.
+- Each modifier gets the shortest piece of its text (at least 3 letters, no numbers)
+  that appears nowhere else on a waystone, inside one word where possible. Avoiding
+  all 27 takes 113 characters.
+- Not known yet: the waystone's other text (tier, revives and similar lines) is written
+  from memory, and random rare names could contain a piece. A copied waystone and the
+  test show whether this matters.
+- Chosen modifiers are not saved yet; that comes with presets.
+- Tests: `npm test`. Checklist: [REGEX-TEST.md](REGEX-TEST.md).
 
 ### 0.2 Trade and economy
 

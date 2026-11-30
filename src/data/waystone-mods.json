@@ -1,0 +1,393 @@
+{
+  "notice": "Game data belongs to Grinding Gear Games and is not covered by OpenExile's GPL-3.0 license. Extracted by RePoE (https://github.com/repoe-fork/repoe, code under MIT).",
+  "source": "https://repoe-fork.github.io/poe2/ (game version 0.5.5.10)",
+  "families": [
+    {
+      "id": "MapMonsterDamageIncrease",
+      "kind": "prefix",
+      "names": [
+        "Painful"
+      ],
+      "effects": [
+        "#% increased Monster Damage"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Magic and Rare Monsters",
+        "Rare Monsters have #% more chance of Monster Modifiers"
+      ]
+    },
+    {
+      "id": "MapMonsterLifeIncrease",
+      "kind": "prefix",
+      "names": [
+        "Tough"
+      ],
+      "effects": [
+        "#% more Monster Life"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Magic and Rare Monsters",
+        "Rare Monsters have #% more chance of Monster Modifiers"
+      ]
+    },
+    {
+      "id": "MapMonstersElementalPenetration",
+      "kind": "prefix",
+      "names": [
+        "Penetrating"
+      ],
+      "effects": [
+        "Monster Damage Penetrates #% Elemental Resistances"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Rarity of Items found in this Area"
+      ]
+    },
+    {
+      "id": "MapMonsterArmourBreak",
+      "kind": "prefix",
+      "names": [
+        "Shattering"
+      ],
+      "effects": [
+        "Monsters Break Armour equal to #% of Physical Damage dealt"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Magic and Rare Monsters",
+        "Rare Monsters have #% more chance of Monster Modifiers"
+      ]
+    },
+    {
+      "id": "MapMonsterDamageAsChaos",
+      "kind": "prefix",
+      "names": [
+        "Profane"
+      ],
+      "effects": [
+        "Monsters deal #% of Damage as Extra Chaos"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Rarity of Items found in this Area"
+      ]
+    },
+    {
+      "id": "MapMonsterDamageAsCold",
+      "kind": "prefix",
+      "names": [
+        "Frostbitten"
+      ],
+      "effects": [
+        "Monsters deal #% of Damage as Extra Cold"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Rarity of Items found in this Area"
+      ]
+    },
+    {
+      "id": "MapMonsterDamageAsFire",
+      "kind": "prefix",
+      "names": [
+        "Infernal"
+      ],
+      "effects": [
+        "Monsters deal #% of Damage as Extra Fire"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "Monsters have #% more Effectiveness"
+      ]
+    },
+    {
+      "id": "MapMonsterDamageAsLightning",
+      "kind": "prefix",
+      "names": [
+        "Thunderous"
+      ],
+      "effects": [
+        "Monsters deal #% of Damage as Extra Lightning"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Pack size"
+      ]
+    },
+    {
+      "id": "MapMonsterBleeding",
+      "kind": "prefix",
+      "names": [
+        "Puncturing"
+      ],
+      "effects": [
+        "Monsters have #% chance to inflict Bleeding on Hit"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "Monsters have #% more Effectiveness"
+      ]
+    },
+    {
+      "id": "MapMonsterPoisoning",
+      "kind": "prefix",
+      "names": [
+        "Venomous"
+      ],
+      "effects": [
+        "Monsters have #% chance to Poison on Hit"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Pack size"
+      ]
+    },
+    {
+      "id": "MapMonsterAccuracy",
+      "kind": "prefix",
+      "names": [
+        "Precise"
+      ],
+      "effects": [
+        "Monsters have #% increased Accuracy Rating"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Pack size"
+      ]
+    },
+    {
+      "id": "MapMonsterSpeedIncrease",
+      "kind": "prefix",
+      "names": [
+        "Fleeting"
+      ],
+      "effects": [
+        "Monsters have #% increased Attack, Cast and Movement Speed"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Pack size"
+      ]
+    },
+    {
+      "id": "MapMonsterCritIncrease",
+      "kind": "prefix",
+      "names": [
+        "Destructive"
+      ],
+      "effects": [
+        "Monsters have #% increased Critical Hit Chance",
+        "Monsters have +#% Critical Damage Bonus"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Pack size"
+      ]
+    },
+    {
+      "id": "MapMonsterStunBuildup",
+      "kind": "prefix",
+      "names": [
+        "Impacting"
+      ],
+      "effects": [
+        "Monsters have #% increased Stun Buildup"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "Monsters have #% more Effectiveness"
+      ]
+    },
+    {
+      "id": "MapPlayerMaximumResists",
+      "kind": "suffix",
+      "names": [
+        "of Exposure"
+      ],
+      "effects": [
+        "-#% maximum Player Resistances"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Pack size"
+      ]
+    },
+    {
+      "id": "MapMonstersCurseEffectOnSelf",
+      "kind": "suffix",
+      "names": [
+        "of Hexwarding"
+      ],
+      "effects": [
+        "#% less effect of Curses on Monsters"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Rarity of Items found in this Area"
+      ]
+    },
+    {
+      "id": "MapMonsterElementalResistances",
+      "kind": "suffix",
+      "names": [
+        "of the Prism"
+      ],
+      "effects": [
+        "+#% Monster Elemental Resistances"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Rarity of Items found in this Area"
+      ]
+    },
+    {
+      "id": "MapSpreadChilledGround",
+      "kind": "suffix",
+      "names": [
+        "Sleet",
+        "of Sleet"
+      ],
+      "effects": [
+        "Area has patches of Chilled Ground"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Rarity of Items found in this Area"
+      ]
+    },
+    {
+      "id": "MapSpreadBurningGround",
+      "kind": "suffix",
+      "names": [
+        "Flaming",
+        "of Flames"
+      ],
+      "effects": [
+        "Area has patches of Ignited Ground"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "Monsters have #% more Effectiveness"
+      ]
+    },
+    {
+      "id": "MapSpreadShockedGround",
+      "kind": "suffix",
+      "names": [
+        "Shocking",
+        "of Shocking"
+      ],
+      "effects": [
+        "Area has patches of Shocked Ground"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Pack size"
+      ]
+    },
+    {
+      "id": "MapMonsterElementAilmentChance",
+      "kind": "suffix",
+      "names": [
+        "of Overpowering"
+      ],
+      "effects": [
+        "Monster have #% increased Elemental Ailment Application"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Rarity of Items found in this Area"
+      ]
+    },
+    {
+      "id": "MapMonsterStunAilmentThreshold",
+      "kind": "suffix",
+      "names": [
+        "of the Unwavering"
+      ],
+      "effects": [
+        "Monsters have #% increased Stun Threshold",
+        "Monsters have #% increased Ailment Threshold"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "Monsters have #% more Effectiveness"
+      ]
+    },
+    {
+      "id": "MapMonstersBaseSelfCriticalMultiplier",
+      "kind": "suffix",
+      "names": [
+        "of Obstruction"
+      ],
+      "effects": [
+        "Monsters take #% reduced Extra Damage from Critical Hits"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Magic and Rare Monsters",
+        "Rare Monsters have #% more chance of Monster Modifiers"
+      ]
+    },
+    {
+      "id": "MapPlayerFlaskChargeGain",
+      "kind": "suffix",
+      "names": [
+        "of Drought"
+      ],
+      "effects": [
+        "Players gain #% reduced Flask Charges"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Pack size"
+      ]
+    },
+    {
+      "id": "MapPlayerCooldownRecovery",
+      "kind": "suffix",
+      "names": [
+        "of Fatigue"
+      ],
+      "effects": [
+        "Players have #% less Cooldown Recovery Rate"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Rarity of Items found in this Area"
+      ]
+    },
+    {
+      "id": "MapPlayerRecoveryRate",
+      "kind": "suffix",
+      "names": [
+        "of Smothering"
+      ],
+      "effects": [
+        "Players have #% less Recovery Rate of Life and Energy Shield"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Rarity of Items found in this Area"
+      ]
+    },
+    {
+      "id": "MapMonstersStealCharges",
+      "kind": "unique",
+      "names": [
+        "Enervating"
+      ],
+      "effects": [
+        "Monsters have #% chance to steal Power, Frenzy and Endurance charges on Hit"
+      ],
+      "bonuses": [
+        "#% more Waystones found in Area",
+        "#% more Pack size"
+      ]
+    }
+  ]
+}

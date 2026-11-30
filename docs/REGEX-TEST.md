@@ -1,0 +1,39 @@
+# Waystone search test
+
+For the waystone builder (0.1 step 3, first builder). Start the app as usual and open the
+**Waystones** page in the main window. Use a stash tab with a mix of rare waystones, some
+identified and some not.
+
+Write down what each search highlights. Screenshots are fine.
+
+## 1. Basic match
+
+- [ ] Pick one modifier you can see on a waystone, press **Want**, **Copy**, paste into the
+      stash "Highlight Items" box. Only waystones with that modifier light up.
+- [ ] Do the same with **Avoid**. Every waystone without that modifier lights up.
+
+## 2. Several modifiers (tests `|`, not tested before)
+
+- [ ] **Want** two modifiers, "need all" off: waystones with either one light up.
+- [ ] Same two, "need all" on: only waystones with both light up.
+- [ ] **Avoid** two modifiers: waystones with either one stay dark.
+- [ ] One **Avoid** and one **Want** together.
+
+## 3. False matches
+
+- [ ] **Avoid** every modifier (113 characters). Only waystones with no modifiers
+      should light up: normal or unidentified ones. Note any rare that lights up and its
+      modifiers. Unidentified ones lighting up is expected.
+- [ ] Check these three pieces in particular, they span two words: "ed m" (increased
+      Monster Damage), "r li" (more Monster Life), "er e" (Monster Elemental Resistances).
+
+## 4. Other boxes and limits
+
+- [ ] Paste one search into a vendor's search box. Same result as the stash?
+- [ ] Type a search longer than 250 characters into the stash box. Is it cut off or refused?
+
+## 5. One copied waystone
+
+- [ ] Hover a rare, identified waystone and press Ctrl+Alt+C, paste the text into the chat.
+      The builder guesses the waystone's other text (tier, revives, drop chance lines);
+      a real copy lets it check against the actual text.

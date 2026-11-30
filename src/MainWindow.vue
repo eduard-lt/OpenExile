@@ -4,6 +4,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { capture, label } from "./hotkeys";
+import WaystoneBuilder from "./WaystoneBuilder.vue";
 
 // These mirror `Settings` and `Status` on the Rust side.
 interface Settings {
@@ -27,6 +28,12 @@ const actions: { id: ActionId; name: string; help: string }[] = [
   },
   { id: "quit", name: "Quit OpenExile", help: "Same as Quit in the tray menu." },
 ];
+
+const pages = [
+  { id: "waystones", name: "Waystones" },
+  { id: "settings", name: "Settings" },
+] as const;
+const page = ref<(typeof pages)[number]["id"]>("waystones");
 
 const status = ref<Status>();
 const version = ref("");
@@ -83,6 +90,18 @@ onUnmounted(() => window.removeEventListener("keydown", onKey, true));
     <header>
       <h1>OpenExile</h1>
       <span class="muted">{{ version }}</span>
+      <nav>
+        <button
+          v-for="item in pages"
+          :key="item.id"
+          type="button"
+          class="tab"
+          :aria-current="page === item.id ? 'page' : undefined"
+          @click="page = item.id"
+        >
+          {{ item.name }}
+        </button>
+      </nav>
     </header>
 
     <p v-if="status?.warning" class="notice">{{ status.warning }}</p>
@@ -92,7 +111,11 @@ onUnmounted(() => window.removeEventListener("keydown", onKey, true));
     </p>
     <p v-if="error" class="notice" role="alert">{{ error }}</p>
 
-    <main v-if="settings">
+    <main v-if="page === 'waystones'">
+      <WaystoneBuilder />
+    </main>
+
+    <main v-else-if="settings">
       <section>
         <h2>Hotkeys</h2>
         <p class="muted">
@@ -172,6 +195,22 @@ header {
   display: flex;
   align-items: baseline;
   gap: 10px;
+}
+
+nav {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+button.tab {
+  min-width: 0;
+  border-color: transparent;
+  background: none;
+}
+
+button.tab[aria-current="page"] {
+  border-color: #3fd0c9;
 }
 
 h1 {
