@@ -1,6 +1,7 @@
-# Waystone search test
+# Search builder test
 
-For the waystone builder (0.1 step 3, first builder). Start the app as usual and open the
+For the waystone, tablet and relic builders (0.1 step 3). Do sections 1 to 5 with
+waystones, then 6 and 7. Start the app as usual and open the
 **Waystones** page in the main window. Use a stash tab with a mix of rare waystones, some
 identified and some not.
 
@@ -37,3 +38,23 @@ Write down what each search highlights. Screenshots are fine.
 - [ ] Hover a rare, identified waystone and press Ctrl+Alt+C, paste the text into the chat.
       The builder guesses the waystone's other text (tier, revives, drop chance lines);
       a real copy lets it check against the actual text.
+
+## 6. Tablets
+
+Open the **Tablets** page, with a stash tab of tablets of different kinds.
+
+- [ ] **Want** one prefix and one suffix you can see: the right tablets light up.
+- [ ] "Map contains X additional Azmeri Spirit" says it also finds the Overseer
+      "…Azmeri Spirits" modifier. Check that it does, so the warning is true.
+- [ ] Many tablet pieces span two words, such as "e g" (Experience gain). Avoid all
+      prefixes: note any tablet that stays dark though it has none of them.
+- [ ] Paste a tablet copied with Ctrl+Alt+C into the chat.
+
+## 7. Relics
+
+Open the **Relics** page, at the Relic Altar or with relics in the stash.
+
+- [ ] **Want** "Monsters deal X% reduced Damage": the page warns it also finds "Rare
+      Monsters deal…". Check both light up.
+- [ ] **Avoid** every modifier (186 characters): only relics without modifiers light up.
+- [ ] Paste a relic copied with Ctrl+Alt+C into the chat.

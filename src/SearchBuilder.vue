@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import type { ItemMod, SearchItem } from "./regex/items.ts";
 import { buildSearch, MAX_LENGTH } from "./regex/search.ts";
-import { source, waystoneMods, type Kind, type WaystoneMod } from "./regex/waystone.ts";
+
+const props = defineProps<{ item: SearchItem }>();
 
 type Choice = "want" | "avoid";
 
@@ -9,21 +11,24 @@ const choices = ref<Record<string, Choice | undefined>>({});
 const wantAll = ref(false);
 const copied = ref(false);
 
-const sections: { kind: Kind; title: string }[] = [
-  { kind: "prefix", title: "Prefixes" },
-  { kind: "suffix", title: "Suffixes" },
-  { kind: "other", title: "Other" },
-];
+/** Sections in the order the data file lists them, prefixes before suffixes. */
+const sections = computed(() => {
+  const names = [...new Set(props.item.mods.map((mod) => mod.section))];
+  const rank = (name: string) => (name.startsWith("Prefix") ? 0 : name.startsWith("Suffix") ? 1 : 2);
+  return names
+    .sort((a, b) => rank(a) - rank(b))
+    .map((name) => ({ name, mods: props.item.mods.filter((mod) => mod.section === name) }));
+});
 
 const picked = (choice: Choice) =>
-  waystoneMods.filter((mod) => choices.value[mod.id] === choice).map((mod) => mod.token);
+  props.item.mods.filter((mod) => choices.value[mod.id] === choice).map((mod) => mod.token);
 
 const search = computed(() =>
   buildSearch({ avoid: picked("avoid"), want: picked("want"), wantAll: wantAll.value }),
 );
 const tooLong = computed(() => search.value.length > MAX_LENGTH);
 
-function choose(mod: WaystoneMod, choice: Choice) {
+function choose(mod: ItemMod, choice: Choice) {
   choices.value[mod.id] = choices.value[mod.id] === choice ? undefined : choice;
   copied.value = false;
 }
@@ -44,7 +49,7 @@ const show = (line: string) => line.replace(/#/g, "X");
 
 <template>
   <section>
-    <h2>Waystone search</h2>
+    <h2>{{ item.title }} search</h2>
     <p class="muted">
       Mark modifiers you want or want to avoid, then paste the text into the stash or vendor
       search box. Values are ignored: a modifier matches at any tier.
@@ -70,15 +75,21 @@ const show = (line: string) => line.replace(/#/g, "X");
       <button type="button" class="small" @click="clear">Clear</button>
     </div>
 
-    <template v-for="section in sections" :key="section.kind">
-      <h3>{{ section.title }}</h3>
+    <template v-for="section in sections" :key="section.name">
+      <h3>{{ section.name }}</h3>
       <ul>
-        <li v-for="mod in waystoneMods.filter((m) => m.kind === section.kind)" :key="mod.id">
+        <li v-for="mod in section.mods" :key="mod.id">
           <div>
             <div v-for="line in mod.effects" :key="line">{{ show(line) }}</div>
-            <div class="muted">{{ mod.names.join(", ") }} · searches "{{ mod.token }}"</div>
+            <div class="muted">
+              <template v-if="mod.names.length">{{ mod.names.join(", ") }} · </template>searches
+              "{{ mod.token }}"
+            </div>
+            <div v-if="mod.alsoMatches.length" class="muted warn">
+              Also finds: {{ mod.alsoMatches.map(show).join("; ") }}
+            </div>
           </div>
-          <div class="choice" role="group" :aria-label="mod.effects[0]">
+          <div class="choice" role="group" :aria-label="show(mod.effects[0])">
             <button
               type="button"
               class="small"
@@ -102,7 +113,7 @@ const show = (line: string) => line.replace(/#/g, "X");
       </ul>
     </template>
 
-    <p class="muted credit">{{ source.notice }} Data: {{ source.source }}</p>
+    <p class="muted credit">{{ item.notice }} Data: {{ item.source }}</p>
   </section>
 </template>
 

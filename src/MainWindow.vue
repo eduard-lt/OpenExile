@@ -4,7 +4,8 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { capture, label } from "./hotkeys";
-import WaystoneBuilder from "./WaystoneBuilder.vue";
+import { searchItems } from "./regex/items.ts";
+import SearchBuilder from "./SearchBuilder.vue";
 
 // These mirror `Settings` and `Status` on the Rust side.
 interface Settings {
@@ -30,10 +31,11 @@ const actions: { id: ActionId; name: string; help: string }[] = [
 ];
 
 const pages = [
-  { id: "waystones", name: "Waystones" },
+  ...searchItems.map((item) => ({ id: item.id, name: item.title })),
   { id: "settings", name: "Settings" },
-] as const;
-const page = ref<(typeof pages)[number]["id"]>("waystones");
+];
+const page = ref(pages[0].id);
+const searchItem = computed(() => searchItems.find((item) => item.id === page.value));
 
 const status = ref<Status>();
 const version = ref("");
@@ -111,8 +113,11 @@ onUnmounted(() => window.removeEventListener("keydown", onKey, true));
     </p>
     <p v-if="error" class="notice" role="alert">{{ error }}</p>
 
-    <main v-if="page === 'waystones'">
-      <WaystoneBuilder />
+    <main v-if="searchItem">
+      <!-- Keeps each item's choices while switching pages. -->
+      <KeepAlive>
+        <SearchBuilder :key="searchItem.id" :item="searchItem" />
+      </KeepAlive>
     </main>
 
     <main v-else-if="settings">

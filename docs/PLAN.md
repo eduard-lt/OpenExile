@@ -139,20 +139,26 @@ Build order:
 
 #### Regex result
 
-**Status: waystone builder built, waiting for the owner's in-game test.**
+**Status: waystone, tablet and relic builders built, waiting for the owner's in-game
+test.** Still to build: campaign and vendor builders, presets, the regex overlay.
 
-- First builder: waystones, on the main window's Waystones page. Each modifier gets
-  Want or Avoid; the page shows the search text, its length and a Copy button.
-- Data: `npm run regex-data` reads RePoE (game 0.5.5.10) and writes
-  `src/data/waystone-mods.json`: 27 modifier families. Lines shared by many modifiers
-  (such as "more Waystones found in Area") are left out, since they cannot tell
-  modifiers apart.
+- Each builder is a page in the main window (Waystones, Tablets, Relics). Each modifier
+  gets Want or Avoid; the page shows the search text, its length and a Copy button.
+- Data: `npm run regex-data` reads RePoE (game 0.5.5.10) and writes one file per item
+  in `src/data/`: 27 waystone, 87 tablet and 36 relic modifier families. Lines shared
+  by many modifiers (such as "more Waystones found in Area") are left out, since they
+  cannot tell modifiers apart. Tablet suffixes are grouped by the tablet they belong to.
 - Each modifier gets the shortest piece of its text (at least 3 letters, no numbers)
-  that appears nowhere else on a waystone, inside one word where possible. Avoiding
-  all 27 takes 113 characters.
-- Not known yet: the waystone's other text (tier, revives and similar lines) is written
-  from memory, and random rare names could contain a piece. A copied waystone and the
-  test show whether this matters.
+  that appears nowhere else on that item, inside one word where possible. Avoiding
+  every modifier takes 113 characters for waystones, 186 for relics, and 554 for
+  tablets (over the limit; the page warns).
+- Five modifiers have no unique piece, because their words sit inside another modifier
+  (relics: "Monsters deal X% reduced Damage" inside "Rare Monsters deal…"). Their piece
+  finds the fewest others, and the page names them. A pattern that skips the number
+  (`.*`, which works in game) or `^` could fix this later.
+- Not known yet: each item's other text (tier, revives and similar lines) is written
+  from memory, and random rare names could contain a piece. Copied items and the test
+  show whether this matters.
 - Chosen modifiers are not saved yet; that comes with presets.
 - Tests: `npm test`. Checklist: [REGEX-TEST.md](REGEX-TEST.md).
 

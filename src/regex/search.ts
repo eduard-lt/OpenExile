@@ -25,24 +25,52 @@ function segments(line: string): string[] {
  */
 export function shortestUnique(lines: string[], avoid: string[]): string | undefined {
   const others = avoid.map((text) => text.toLowerCase());
+  for (const piece of pieces(lines)) {
+    if (!others.some((text) => text.includes(piece))) return piece;
+  }
+  return undefined;
+}
+
+/**
+ * For lines that sit word for word inside other lines, so no piece is unique: the piece
+ * that matches the fewest of `groups`, and never `avoid`. Returns the groups it matches.
+ */
+export function leastShared(
+  lines: string[],
+  avoid: string[],
+  groups: string[][],
+): { piece: string; shared: number[] } | undefined {
+  const fixed = avoid.map((text) => text.toLowerCase());
+  const lowered = groups.map((group) => group.map((text) => text.toLowerCase()));
+  let best: { piece: string; shared: number[] } | undefined;
+  for (const piece of pieces(lines)) {
+    if (fixed.some((text) => text.includes(piece))) continue;
+    const shared = lowered.flatMap((group, index) =>
+      group.some((text) => text.includes(piece)) ? [index] : [],
+    );
+    if (!best || shared.length < best.shared.length) best = { piece, shared };
+  }
+  return best;
+}
+
+/**
+ * Every candidate piece, shortest first. Pieces inside one word come first: ones across a
+ * space, such as "a f" from "extra fire", match too much text we cannot check.
+ */
+function* pieces(lines: string[]): Generator<string> {
   const parts = lines.flatMap(segments);
   const longest = Math.max(0, ...parts.map((part) => part.length));
-
-  // Pieces inside one word first: ones across a space, such as "a f" from "extra fire",
-  // match too much text we cannot check.
   for (const acrossWords of [false, true]) {
     for (let length = MIN_TOKEN; length <= longest; length++) {
       for (const part of parts) {
         for (let start = 0; start + length <= part.length; start++) {
           const piece = part.slice(start, start + length);
           if (piece.startsWith(" ") || piece.endsWith(" ")) continue;
-          if (piece.includes(" ") !== acrossWords) continue;
-          if (!others.some((text) => text.includes(piece))) return piece;
+          if (piece.includes(" ") === acrossWords) yield piece;
         }
       }
     }
   }
-  return undefined;
 }
 
 export interface Query {

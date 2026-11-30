@@ -1,0 +1,1046 @@
+{
+  "notice": "Game data belongs to Grinding Gear Games and is not covered by OpenExile's GPL-3.0 license. Extracted by RePoE (https://github.com/repoe-fork/repoe, code under MIT).",
+  "source": "https://repoe-fork.github.io/poe2/ (game version 0.5.5.10)",
+  "bases": [
+    "Abyss Tablet",
+    "Breach Tablet",
+    "Delirium Tablet",
+    "Expedition Tablet",
+    "Irradiated Tablet",
+    "Overseer Tablet",
+    "Ritual Tablet",
+    "Temple Tablet"
+  ],
+  "families": [
+    {
+      "id": "TowerDroppedItemQuantityIncrease",
+      "kind": "other",
+      "section": "Other",
+      "names": [
+        "Plundering"
+      ],
+      "effects": [
+        "#% increased Quantity of Items found in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerExperienceGainIncrease",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Elevated"
+      ],
+      "effects": [
+        "#% increased Experience gain in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerDroppedGoldIncrease",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Bountiful"
+      ],
+      "effects": [
+        "#% increased Gold found in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerPackSizeIncrease",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Breeding"
+      ],
+      "effects": [
+        "#% increased Pack Size in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerDroppedItemRarityIncrease",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Collector's"
+      ],
+      "effects": [
+        "#% increased Rarity of Items found in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAdditionalAzmeriWisp",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Azmeri's"
+      ],
+      "effects": [
+        "Map contains # additional Azmeri Spirit"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerRareChestCount",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Treasurer's"
+      ],
+      "effects": [
+        "Map contains # additional Rare Chests"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAdditionalEssence",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Crystallised"
+      ],
+      "effects": [
+        "Map contains an additional Essence"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAdditionalStoneCircle",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Summoner's"
+      ],
+      "effects": [
+        "Map contains an additional Summoning Circle"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerMagicPackIncrease",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Teeming"
+      ],
+      "effects": [
+        "Map has #% increased Magic Monsters"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerMonsterRarityIncrease",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Abounding"
+      ],
+      "effects": [
+        "Map has #% increased Monster Rarity"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerRarePackIncrease",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Brimming"
+      ],
+      "effects": [
+        "Map has #% increased number of Rare Monsters"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAdditionalExile",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Exiled"
+      ],
+      "effects": [
+        "Map is inhabited by # additional Rogue Exile"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerMonsterEffectiveness",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Challenger's"
+      ],
+      "effects": [
+        "Monsters have #% increased Effectiveness"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAbyssRareMonsterIncrease",
+      "kind": "suffix",
+      "section": "Suffixes: Abyss Tablet only",
+      "names": [
+        "of Champions"
+      ],
+      "effects": [
+        "# additional Rare Monsters are spawned from Abysses in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAbyssExtraModifiers",
+      "kind": "suffix",
+      "section": "Suffixes: Abyss Tablet only",
+      "names": [
+        "of Dark Power"
+      ],
+      "effects": [
+        "#% increased chance for Abyssal monsters in Map to have Abyssal Modifiers"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAbyssExtraTickets",
+      "kind": "suffix",
+      "section": "Suffixes: Abyss Tablet only",
+      "names": [
+        "of Ossification"
+      ],
+      "effects": [
+        "#% increased chance for Desecrated Currency from Abysses in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAbyssIncreasedRewards",
+      "kind": "suffix",
+      "section": "Suffixes: Abyss Tablet only",
+      "names": [
+        "of Treasures"
+      ],
+      "effects": [
+        "Abyss Pits in Map are twice as likely to have Rewards"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAbyssEffectivenessPerChasm",
+      "kind": "suffix",
+      "section": "Suffixes: Abyss Tablet only",
+      "names": [
+        "of Escalation"
+      ],
+      "effects": [
+        "Abyssal Monsters have #% increased Effectiveness for each closed Pit, up to #%"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAbyssDepthsChance",
+      "kind": "suffix",
+      "section": "Suffixes: Abyss Tablet only",
+      "names": [
+        "of the Depths"
+      ],
+      "effects": [
+        "Abysses in Map have #% increased chance to lead to an Abyssal Depths"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAbyssMonsterIncrease",
+      "kind": "suffix",
+      "section": "Suffixes: Abyss Tablet only",
+      "names": [
+        "of the Horde"
+      ],
+      "effects": [
+        "Abysses in Map spawn #% increased Monsters"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAbyssAdditionalChance",
+      "kind": "suffix",
+      "section": "Suffixes: Abyss Tablet only",
+      "names": [
+        "of Hollows"
+      ],
+      "effects": [
+        "Map contains an additional Abyss"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAbyss4AdditionalChance",
+      "kind": "suffix",
+      "section": "Suffixes: Abyss Tablet only",
+      "names": [
+        "of Schisms"
+      ],
+      "effects": [
+        "Map has #% chance to contain four additional Abysses"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerMapDroppedMapsIncrease",
+      "kind": "suffix",
+      "section": "Suffixes: any tablet",
+      "names": [
+        "of the Cartographer"
+      ],
+      "effects": [
+        "#% increased Quantity of Waystones found in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAdditionalShrine",
+      "kind": "suffix",
+      "section": "Suffixes: any tablet",
+      "names": [
+        "of the Devoted"
+      ],
+      "effects": [
+        "Map contains an additional Shrine"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAdditionalStrongbox",
+      "kind": "suffix",
+      "section": "Suffixes: any tablet",
+      "names": [
+        "of the Antiquarian"
+      ],
+      "effects": [
+        "Map contains an additional Strongbox"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerMapAdditionalModifier",
+      "kind": "suffix",
+      "section": "Suffixes: any tablet",
+      "names": [
+        "of Undertaking"
+      ],
+      "effects": [
+        "Map has # additional random Modifiers"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerStoneCircleChance",
+      "kind": "suffix",
+      "section": "Suffixes: any tablet",
+      "names": [
+        "of the Summoning"
+      ],
+      "effects": [
+        "Map has #% increased chance to contain a Summoning Circle"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAdditionalSpiritChance",
+      "kind": "suffix",
+      "section": "Suffixes: any tablet",
+      "names": [
+        "of Spirits"
+      ],
+      "effects": [
+        "Map has #% increased chance to contain Azmeri Spirits"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAdditionalEssenceChance",
+      "kind": "suffix",
+      "section": "Suffixes: any tablet",
+      "names": [
+        "of the Essence"
+      ],
+      "effects": [
+        "Map has #% increased chance to contain Essences"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAdditionalExileChance",
+      "kind": "suffix",
+      "section": "Suffixes: any tablet",
+      "names": [
+        "of the Exile"
+      ],
+      "effects": [
+        "Map has #% increased chance to contain Rogue Exiles"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAdditionalShrineChance",
+      "kind": "suffix",
+      "section": "Suffixes: any tablet",
+      "names": [
+        "of Shrines"
+      ],
+      "effects": [
+        "Map has #% increased chance to contain Shrines"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerAdditionalStrongboxChance",
+      "kind": "suffix",
+      "section": "Suffixes: any tablet",
+      "names": [
+        "of Strongboxes"
+      ],
+      "effects": [
+        "Map has #% increased chance to contain Strongboxes"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerMapAdditionalUniqueMonsterModifier",
+      "kind": "suffix",
+      "section": "Suffixes: any tablet",
+      "names": [
+        "of Contest"
+      ],
+      "effects": [
+        "Unique Monsters have # additional Rare Modifier"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerBreachRareMonsterPotency",
+      "kind": "suffix",
+      "section": "Suffixes: Breach Tablet only",
+      "names": [
+        "of the Hand"
+      ],
+      "effects": [
+        "#% increased Effectiveness of Rare Breach Monsters in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerBreachHivebloodQuantity",
+      "kind": "suffix",
+      "section": "Suffixes: Breach Tablet only",
+      "names": [
+        "of the Flow"
+      ],
+      "effects": [
+        "#% increased Quantity of Hiveblood found in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerBreachWombgiftQuantity",
+      "kind": "suffix",
+      "section": "Suffixes: Breach Tablet only",
+      "names": [
+        "of the Form"
+      ],
+      "effects": [
+        "#% increased Quantity of Wombgifts found in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerBreachMonsterQuantity",
+      "kind": "suffix",
+      "section": "Suffixes: Breach Tablet only",
+      "names": [
+        "of the Horde"
+      ],
+      "effects": [
+        "Breaches in Map have #% increased Pack Size"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerBreachBossChance",
+      "kind": "suffix",
+      "section": "Suffixes: Breach Tablet only",
+      "names": [
+        "of the Commander"
+      ],
+      "effects": [
+        "Unstable Breaches in Map have #% increased chance to contain Vruun, Marshal of Xesht"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerBreachAdditionalRares",
+      "kind": "suffix",
+      "section": "Suffixes: Breach Tablet only",
+      "names": [
+        "of the Invasion"
+      ],
+      "effects": [
+        "Unstable Breaches in Map spawn # additional Rare Monsters when Stabilised"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerBreachWombgiftLevelChance",
+      "kind": "suffix",
+      "section": "Suffixes: Breach Tablet only",
+      "names": [
+        "of the Flesh"
+      ],
+      "effects": [
+        "Wombgifts have #% chance to drop one Level higher in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerDeliriumMonsterSplinterIncrease",
+      "kind": "suffix",
+      "section": "Suffixes: Delirium Tablet only",
+      "names": [
+        "of the Simulacrum"
+      ],
+      "effects": [
+        "#% increased Stack size of Simulacrum Splinters found in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerDeliriumBossChance",
+      "kind": "suffix",
+      "section": "Suffixes: Delirium Tablet only",
+      "names": [
+        "of Phobia"
+      ],
+      "effects": [
+        "Delirium Encounters in Map are #% more likely to spawn Unique Bosses"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerDeliriumDifficultyIncrease",
+      "kind": "suffix",
+      "section": "Suffixes: Delirium Tablet only",
+      "names": [
+        "of Madness"
+      ],
+      "effects": [
+        "Delirium Fog in Map applies #% increased Deliriousness to Players"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerDeliriumFogPersistence",
+      "kind": "suffix",
+      "section": "Suffixes: Delirium Tablet only",
+      "names": [
+        "of the Unending"
+      ],
+      "effects": [
+        "Delirium Fog in Map dissipates #% slower"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerDeliriumFogDissipationDelayNew",
+      "kind": "suffix",
+      "section": "Suffixes: Delirium Tablet only",
+      "names": [
+        "of Eternity"
+      ],
+      "effects": [
+        "Delirium Fog in Map lasts # additional seconds before dissipating"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerDeliriumDoodadsIncrease",
+      "kind": "suffix",
+      "section": "Suffixes: Delirium Tablet only",
+      "names": [
+        "of Mirrors"
+      ],
+      "effects": [
+        "Delirium Fog in Map spawns #% increased Fracturing Mirrors"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerDeliriumAdditionalShardsChance",
+      "kind": "suffix",
+      "section": "Suffixes: Delirium Tablet only",
+      "names": [
+        "of Shattering"
+      ],
+      "effects": [
+        "Delirium Fog in Map spawns #% increased Mirror Shards"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerDeliriumPackSizeIncrease",
+      "kind": "suffix",
+      "section": "Suffixes: Delirium Tablet only",
+      "names": [
+        "of Persecution"
+      ],
+      "effects": [
+        "Delirium Monsters in Map have #% increased Pack Size"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerDeliriumRareMonsterPause",
+      "kind": "suffix",
+      "section": "Suffixes: Delirium Tablet only",
+      "names": [
+        "of Freeze Time"
+      ],
+      "effects": [
+        "Slaying Rare Monsters in Map pauses the Delirium Mirror Timer for # seconds"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerExpeditionExplosionRadius",
+      "kind": "suffix",
+      "section": "Suffixes: Expedition Tablet only",
+      "names": [
+        "of the Demolition"
+      ],
+      "effects": [
+        "#% increased Expedition Explosive Area of Effect in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerExpeditionIncreasedMonsterRarity",
+      "kind": "suffix",
+      "section": "Suffixes: Expedition Tablet only",
+      "names": [
+        "of Power"
+      ],
+      "effects": [
+        "#% increased Expedition Monster Rarity in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerExpeditionLogbookIncrease",
+      "kind": "suffix",
+      "section": "Suffixes: Expedition Tablet only",
+      "names": [
+        "of Knowledge"
+      ],
+      "effects": [
+        "#% increased Quantity of Expedition Logbooks dropped by Runic Monsters in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerExpeditionFrozenBosses",
+      "kind": "suffix",
+      "section": "Suffixes: Expedition Tablet only",
+      "names": [
+        "of Preservation"
+      ],
+      "effects": [
+        "Expeditions contain # Additional Bosses encased in ice in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerExpeditionAdditionalSentinels",
+      "kind": "suffix",
+      "section": "Suffixes: Expedition Tablet only",
+      "names": [
+        "of Sentinels"
+      ],
+      "effects": [
+        "Expeditions contain # Additional Verisium Sentries in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerExpeditionBuriedStrongboxes",
+      "kind": "suffix",
+      "section": "Suffixes: Expedition Tablet only",
+      "names": [
+        "of Treasure"
+      ],
+      "effects": [
+        "Expeditions contain # buried Strongboxes in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerExpeditionVaalRemnants",
+      "kind": "suffix",
+      "section": "Suffixes: Expedition Tablet only",
+      "names": [
+        "of the Past"
+      ],
+      "effects": [
+        "Expeditions contain # Vaal Relics in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerExpeditionChanceForVerisiumRemnant",
+      "kind": "suffix",
+      "section": "Suffixes: Expedition Tablet only",
+      "names": [
+        "of Remnants"
+      ],
+      "effects": [
+        "Expeditions have +#% Surpassing chance to contain an additional Verisium Remnant"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerExpeditionChanceForTwinnedElites",
+      "kind": "suffix",
+      "section": "Suffixes: Expedition Tablet only",
+      "names": [
+        "of Twins"
+      ],
+      "effects": [
+        "Expeditions have +#% Surpassing chance to Duplicate Runic Monsters in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerExpeditionRunicMonsters",
+      "kind": "suffix",
+      "section": "Suffixes: Expedition Tablet only",
+      "names": [
+        "of Runes"
+      ],
+      "effects": [
+        "Map contains #% increased number of Runic Monster Markers"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerExpeditionIncreasedVerisium",
+      "kind": "suffix",
+      "section": "Suffixes: Expedition Tablet only",
+      "names": [
+        "of Verisium"
+      ],
+      "effects": [
+        "Monsters from Verisium Remnants drop #% increased Verisium"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerExpeditionUnearthedRares",
+      "kind": "suffix",
+      "section": "Suffixes: Expedition Tablet only",
+      "names": [
+        "of Ancient Evil"
+      ],
+      "effects": [
+        "The first # unearthed Runic Monsters will be Rare Monsters in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerExpedition2RunicModPassoverChance",
+      "kind": "suffix",
+      "section": "Suffixes: Expedition Tablet only",
+      "names": [
+        "of Ancient Fiends"
+      ],
+      "effects": [
+        "Verisium Remnants have +#% chance to add an additional Runic Modifier in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerMapBossQuantity",
+      "kind": "suffix",
+      "section": "Suffixes: Overseer Tablet only",
+      "names": [
+        "of Hoards"
+      ],
+      "effects": [
+        "#% increased Quantity of Items dropped by Map Bosses"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerMapBossWaystoneChance",
+      "kind": "suffix",
+      "section": "Suffixes: Overseer Tablet only",
+      "names": [
+        "of Pathways"
+      ],
+      "effects": [
+        "#% increased Quantity of Waystones dropped by Map Bosses"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerMapBossRarity",
+      "kind": "suffix",
+      "section": "Suffixes: Overseer Tablet only",
+      "names": [
+        "of Treasure"
+      ],
+      "effects": [
+        "#% increased Rarity of Items dropped by Map Bosses"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerMapBossExperience",
+      "kind": "suffix",
+      "section": "Suffixes: Overseer Tablet only",
+      "names": [
+        "of Conquering"
+      ],
+      "effects": [
+        "Map Bosses grant #% increased Experience"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerMapBossAdditionalSpirit",
+      "kind": "suffix",
+      "section": "Suffixes: Overseer Tablet only",
+      "names": [
+        "of Wisps"
+      ],
+      "effects": [
+        "Map contains # additional Azmeri Spirits"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerMapBossAdditionalEssence",
+      "kind": "suffix",
+      "section": "Suffixes: Overseer Tablet only",
+      "names": [
+        "of Crystals"
+      ],
+      "effects": [
+        "Map contains # additional Essences"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerMapBossAdditionalShrine",
+      "kind": "suffix",
+      "section": "Suffixes: Overseer Tablet only",
+      "names": [
+        "of Worship"
+      ],
+      "effects": [
+        "Map contains # additional Shrines"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerMapBossAdditionalStrongbox",
+      "kind": "suffix",
+      "section": "Suffixes: Overseer Tablet only",
+      "names": [
+        "of Compartments"
+      ],
+      "effects": [
+        "Map contains # additional Strongboxes"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerRitualDeferCostIncrease",
+      "kind": "suffix",
+      "section": "Suffixes: Ritual Tablet only",
+      "names": [
+        "of Devotion"
+      ],
+      "effects": [
+        "Deferring Favours at Ritual Altars in Map costs #% reduced Tribute"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerRitualDeferSpeed",
+      "kind": "suffix",
+      "section": "Suffixes: Ritual Tablet only",
+      "names": [
+        "of the Appeal"
+      ],
+      "effects": [
+        "Favours Deferred at Ritual Altars in Map reappear #% sooner"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerRitualChanceForNoCost",
+      "kind": "suffix",
+      "section": "Suffixes: Ritual Tablet only",
+      "names": [
+        "of the Occult"
+      ],
+      "effects": [
+        "Favours Rerolled at Ritual Altars in Map have #% chance to cost no Tribute"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerRitualTributeIncrease",
+      "kind": "suffix",
+      "section": "Suffixes: Ritual Tablet only",
+      "names": [
+        "of Sacrifice"
+      ],
+      "effects": [
+        "Monsters Sacrificed at Ritual Altars in Map grant #% increased Tribute"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerRitualRerollCostIncrease",
+      "kind": "suffix",
+      "section": "Suffixes: Ritual Tablet only",
+      "names": [
+        "of the Dogma"
+      ],
+      "effects": [
+        "Rerolling Favours at Ritual Altars in Map costs #% reduced Tribute"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerRitualRareMonsters",
+      "kind": "suffix",
+      "section": "Suffixes: Ritual Tablet only",
+      "names": [
+        "of the Foundling"
+      ],
+      "effects": [
+        "Revived Monsters from Ritual Altars in Map have #% increased chance to be Magic"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerRitualMagicMonsters",
+      "kind": "suffix",
+      "section": "Suffixes: Ritual Tablet only",
+      "names": [
+        "of the Cult"
+      ],
+      "effects": [
+        "Revived Monsters from Ritual Altars in Map have #% increased chance to be Rare"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerRitualAdditionalReroll",
+      "kind": "suffix",
+      "section": "Suffixes: Ritual Tablet only",
+      "names": [
+        "of Prayers"
+      ],
+      "effects": [
+        "Ritual Altars in Map allow rerolling Favours # additional times"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerRitualOmenChance",
+      "kind": "suffix",
+      "section": "Suffixes: Ritual Tablet only",
+      "names": [
+        "of Omens"
+      ],
+      "effects": [
+        "Ritual Favours in Map have #% increased chance to be Omens"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerIncursionExtraPacks",
+      "kind": "suffix",
+      "section": "Suffixes: Temple Tablet only",
+      "names": [],
+      "effects": [
+        "# extra pack of Monsters around Vaal Beacons in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerIncursionExtraPacksChance",
+      "kind": "suffix",
+      "section": "Suffixes: Temple Tablet only",
+      "names": [],
+      "effects": [
+        "#% chance for an extra packs of Monsters around Vaal Beacons in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerIncursionBossChance",
+      "kind": "suffix",
+      "section": "Suffixes: Temple Tablet only",
+      "names": [],
+      "effects": [
+        "#% chance to add a Vaal Beacon Unique Monster to the Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerIncursionTokenChance",
+      "kind": "suffix",
+      "section": "Suffixes: Temple Tablet only",
+      "names": [],
+      "effects": [
+        "#% chance to gain an additional Crystal from Vaal Beacons in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerIncursionRareChestChance",
+      "kind": "suffix",
+      "section": "Suffixes: Temple Tablet only",
+      "names": [],
+      "effects": [
+        "#% increased chance Vaal Beacon Chests are Rare in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerIncursionSecondaryEncounters",
+      "kind": "suffix",
+      "section": "Suffixes: Temple Tablet only",
+      "names": [],
+      "effects": [
+        "#% increased chance Vaal Beacons summon additional Monsters in Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "TowerIncursionPackSize",
+      "kind": "suffix",
+      "section": "Suffixes: Temple Tablet only",
+      "names": [],
+      "effects": [
+        "#% increased Pack Size for Monsters around Vaal Beacons in Map"
+      ],
+      "bonuses": []
+    }
+  ]
+}
