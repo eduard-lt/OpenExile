@@ -1,0 +1,531 @@
+{
+  "notice": "Game data belongs to Grinding Gear Games and is not covered by OpenExile's GPL-3.0 license. Extracted by RePoE (https://github.com/repoe-fork/repoe, code under MIT).",
+  "source": "https://repoe-fork.github.io/poe2/ (game version 0.5.5.10)",
+  "bases": [
+    "Amphora Relic",
+    "Coffer Relic",
+    "Incense Relic",
+    "Seal Relic",
+    "Tapestry Relic",
+    "Urn Relic",
+    "Vase Relic"
+  ],
+  "families": [
+    {
+      "id": "SanctumKeyUpgradeChance",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Enhancing",
+        "Reforging",
+        "Upgrading"
+      ],
+      "effects": [
+        "#% chance for each of your Keys to upgrade on completing a Floor"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumChanceToPreventHonourDeath",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Cheater's",
+        "Deceiver's"
+      ],
+      "effects": [
+        "#% chance if you were to lose all your Honour to have # Honour instead"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumDefences",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Girded",
+        "Layered",
+        "Reinforced",
+        "Thickened"
+      ],
+      "effects": [
+        "#% increased Armour, Evasion and Energy Shield"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumResolveRecovery",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Brightening",
+        "Emboldening",
+        "Enlivening",
+        "Galvanising",
+        "Revitalising"
+      ],
+      "effects": [
+        "#% increased Honour restored"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumMaximumHonour",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Honourable",
+        "Moral",
+        "Principled",
+        "Respected",
+        "Venerable"
+      ],
+      "effects": [
+        "#% increased maximum Honour"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumMaximumLife",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Adamant",
+        "Ardent",
+        "Enduring",
+        "Resolute",
+        "Steadfast"
+      ],
+      "effects": [
+        "#% increased maximum Life"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumMovementSpeed",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Hasted",
+        "Nimble",
+        "Swift"
+      ],
+      "effects": [
+        "#% increased Movement Speed"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumBossReducedDamage",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Aegis",
+        "Phalanx",
+        "Vanguard"
+      ],
+      "effects": [
+        "Bosses deal #% reduced Damage"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumBossIncreasedDamageTaken",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Challenger's",
+        "Regicidal",
+        "Usurper's"
+      ],
+      "effects": [
+        "Bosses take #% increased Damage"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumStartingGold",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Commoner's",
+        "Dekhara's",
+        "Divinity's",
+        "Djinn's",
+        "Sekhema's"
+      ],
+      "effects": [
+        "Gain # Sacred Water at the start of the Trial"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumMonstersReducedDamage",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Fortified",
+        "Impenetrable",
+        "Resilient"
+      ],
+      "effects": [
+        "Monsters deal #% reduced Damage"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumMonsterSpeed",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Chronomancy",
+        "Temporal",
+        "Time-warping"
+      ],
+      "effects": [
+        "Monsters have #% reduced Attack, Cast and Movement Speed"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumMonstersIncreasedDamageTaken",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Annihilating",
+        "Crushing",
+        "Punishing"
+      ],
+      "effects": [
+        "Monsters take #% increased Damage"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumGuardsReducedDamage",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Bastion",
+        "Bulwark",
+        "Citadel"
+      ],
+      "effects": [
+        "Rare Monsters deal #% reduced Damage"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumGuardsIncreasedDamageTaken",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Disgrace's",
+        "Transgressor's",
+        "Violator's"
+      ],
+      "effects": [
+        "Rare Monsters take #% increased Damage"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumMerchantExtraOptions",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Plentiful"
+      ],
+      "effects": [
+        "The Merchant has an additional Choice"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumReducedTrapDamage",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Acrobatic",
+        "Limber"
+      ],
+      "effects": [
+        "Traps deal #% reduced Damage"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumAdditionalKeyChance",
+      "kind": "prefix",
+      "section": "Prefixes",
+      "names": [
+        "Picklock's",
+        "Pilferer's",
+        "Thief's"
+      ],
+      "effects": [
+        "When you gain a Key #% chance to gain another"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumRevealExtraRoomEachFloor",
+      "kind": "suffix",
+      "section": "Suffixes",
+      "names": [
+        "of Clairvoyance",
+        "of Illumination"
+      ],
+      "effects": [
+        "# additional Rooms are revealed on the Trial Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumAvoidAfflictionChance",
+      "kind": "suffix",
+      "section": "Suffixes",
+      "names": [
+        "of Dignity",
+        "of Glory",
+        "of Honour",
+        "of Prestige"
+      ],
+      "effects": [
+        "#% chance to Avoid gaining an Affliction"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumKeyDropChance",
+      "kind": "suffix",
+      "section": "Suffixes",
+      "names": [
+        "of Access",
+        "of Admission",
+        "of Entrance",
+        "of Entry"
+      ],
+      "effects": [
+        "#% increased quantity of Keys dropped by Monsters"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumRelicQuantity",
+      "kind": "suffix",
+      "section": "Suffixes",
+      "names": [
+        "of Discovery",
+        "of Investigation",
+        "of Learning"
+      ],
+      "effects": [
+        "#% increased quantity of Relics dropped by Monsters"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumMerchantReducedCosts",
+      "kind": "suffix",
+      "section": "Suffixes",
+      "names": [
+        "of Charity",
+        "of Diplomacy"
+      ],
+      "effects": [
+        "#% reduced Merchant Prices"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumSlowResistance",
+      "kind": "suffix",
+      "section": "Suffixes",
+      "names": [
+        "of Unrelenting",
+        "of Unyielding",
+        "of the Pathfinder"
+      ],
+      "effects": [
+        "#% reduced Slowing Potency of Debuffs on You"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumDodgeRollDistance",
+      "kind": "suffix",
+      "section": "Suffixes",
+      "names": [
+        "of Eluding",
+        "of Lunging"
+      ],
+      "effects": [
+        "+# metres to Dodge Roll distance"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumHonourResistance",
+      "kind": "suffix",
+      "section": "Suffixes",
+      "names": [
+        "of Deserving",
+        "of Entitlement",
+        "of Justification",
+        "of Merit",
+        "of Worth"
+      ],
+      "effects": [
+        "+#% to Honour Resistance"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumMaximumHonourResistance",
+      "kind": "suffix",
+      "section": "Suffixes",
+      "names": [
+        "of Brilliance",
+        "of Excellence"
+      ],
+      "effects": [
+        "+#% to Maximum Honour Resistance"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumRevealExtraRoomEachFloor",
+      "kind": "suffix",
+      "section": "Suffixes",
+      "names": [
+        "of Illumination"
+      ],
+      "effects": [
+        "An additional Room is revealed on the Trial Map"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumFountainDoubleGoldChance",
+      "kind": "suffix",
+      "section": "Suffixes",
+      "names": [
+        "of Abundance",
+        "of Brimming",
+        "of Flowing",
+        "of Overflowing"
+      ],
+      "effects": [
+        "Fountains have #% chance to grant double Sacred Water"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumGoldOnRoomCompletion",
+      "kind": "suffix",
+      "section": "Suffixes",
+      "names": [
+        "of the Fountain",
+        "of the Oasis",
+        "of the Well"
+      ],
+      "effects": [
+        "Gain # Sacred Water when you complete a Room"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumReducedCritDamage",
+      "kind": "suffix",
+      "section": "Suffixes",
+      "names": [
+        "of Stoutness",
+        "of Tenacity",
+        "of Unwavering"
+      ],
+      "effects": [
+        "Hits against you have #% reduced Critical Damage Bonus"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumMonstersDoubleGoldChance",
+      "kind": "suffix",
+      "section": "Suffixes",
+      "names": [
+        "of Dampening",
+        "of Drenching",
+        "of Saturating",
+        "of Soaking"
+      ],
+      "effects": [
+        "Monsters have #% chance to drop double Sacred Water"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumRestoreHonourOnBossKill",
+      "kind": "suffix",
+      "section": "Suffixes",
+      "names": [
+        "of Championship",
+        "of Conquest",
+        "of Empowerment",
+        "of Triumph",
+        "of Victory"
+      ],
+      "effects": [
+        "Restore # Honour on killing a Boss"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumHonourOnGainKey",
+      "kind": "suffix",
+      "section": "Suffixes",
+      "names": [
+        "of Bequeathing",
+        "of Bestowing",
+        "of Donation",
+        "of Entrusting",
+        "of Offering"
+      ],
+      "effects": [
+        "Restore # Honour on picking up a Key"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumResolveOnRoomComplete",
+      "kind": "suffix",
+      "section": "Suffixes",
+      "names": [
+        "of Advancement",
+        "of Betterment",
+        "of Headway",
+        "of Progress"
+      ],
+      "effects": [
+        "Restore # Honour on room completion"
+      ],
+      "bonuses": []
+    },
+    {
+      "id": "SanctumRestoreHonourOnFountainUse",
+      "kind": "suffix",
+      "section": "Suffixes",
+      "names": [
+        "of Bloom",
+        "of Convalescence",
+        "of Freshness",
+        "of Refreshment",
+        "of Youth"
+      ],
+      "effects": [
+        "Restore # Honour on venerating a Maraketh Shrine"
+      ],
+      "bonuses": []
+    }
+  ]
+}

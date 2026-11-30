@@ -4,12 +4,17 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { capture, label } from "./hotkeys";
+import { searchItems } from "./regex/items.ts";
+import type { Preset } from "./regex/presets.ts";
+import GearBuilder from "./GearBuilder.vue";
+import SearchBuilder from "./SearchBuilder.vue";
 
 // These mirror `Settings` and `Status` on the Rust side.
 interface Settings {
   hotkeys: { toggleOverlay: string; copyItem: string; quit: string };
   closeToTray: boolean;
   startMinimized: boolean;
+  presets: Preset[];
 }
 interface Status {
   settings: Settings;
@@ -27,6 +32,15 @@ const actions: { id: ActionId; name: string; help: string }[] = [
   },
   { id: "quit", name: "Quit OpenExile", help: "Same as Quit in the tray menu." },
 ];
+
+const pages = [
+  ...searchItems.map((item) => ({ id: item.id, name: item.title })),
+  { id: "campaign", name: "Campaign" },
+  { id: "vendor", name: "Vendor" },
+  { id: "settings", name: "Settings" },
+];
+const page = ref(pages[0].id);
+const searchItem = computed(() => searchItems.find((item) => item.id === page.value));
 
 const status = ref<Status>();
 const version = ref("");
@@ -52,6 +66,10 @@ async function save(next: Settings) {
 function setHotkey(id: ActionId, keys: string) {
   const current = settings.value!;
   void save({ ...current, hotkeys: { ...current.hotkeys, [id]: keys } });
+}
+
+function setPresets(presets: Preset[]) {
+  void save({ ...settings.value!, presets });
 }
 
 function setOption(name: "closeToTray" | "startMinimized", event: Event) {
@@ -83,6 +101,18 @@ onUnmounted(() => window.removeEventListener("keydown", onKey, true));
     <header>
       <h1>OpenExile</h1>
       <span class="muted">{{ version }}</span>
+      <nav>
+        <button
+          v-for="item in pages"
+          :key="item.id"
+          type="button"
+          class="tab"
+          :aria-current="page === item.id ? 'page' : undefined"
+          @click="page = item.id"
+        >
+          {{ item.name }}
+        </button>
+      </nav>
     </header>
 
     <p v-if="status?.warning" class="notice">{{ status.warning }}</p>
@@ -92,7 +122,27 @@ onUnmounted(() => window.removeEventListener("keydown", onKey, true));
     </p>
     <p v-if="error" class="notice" role="alert">{{ error }}</p>
 
-    <main v-if="settings">
+    <main v-if="searchItem || page === 'campaign' || page === 'vendor'">
+      <!-- Keeps each page's choices while switching pages. -->
+      <KeepAlive>
+        <SearchBuilder
+          v-if="searchItem"
+          :key="searchItem.id"
+          :item="searchItem"
+          :presets="settings?.presets"
+          @update:presets="setPresets"
+        />
+        <GearBuilder
+          v-else
+          :key="page"
+          :mode="page === 'vendor' ? 'vendor' : 'campaign'"
+          :presets="settings?.presets"
+          @update:presets="setPresets"
+        />
+      </KeepAlive>
+    </main>
+
+    <main v-else-if="settings">
       <section>
         <h2>Hotkeys</h2>
         <p class="muted">
@@ -172,6 +222,22 @@ header {
   display: flex;
   align-items: baseline;
   gap: 10px;
+}
+
+nav {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+button.tab {
+  min-width: 0;
+  border-color: transparent;
+  background: none;
+}
+
+button.tab[aria-current="page"] {
+  border-color: #3fd0c9;
 }
 
 h1 {

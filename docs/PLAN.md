@@ -1,6 +1,6 @@
 # OpenExile plan
 
-Last updated: 2026-11-29
+Last updated: 2026-11-30
 
 ## Why
 
@@ -136,6 +136,47 @@ Build order:
   window, hotkeys claimed in it and released outside it.
 - The tray menu, overlay and item copy could not be checked without the owner; the
   owner's test covers this version.
+
+#### Regex result
+
+**Status: all five builders and presets built, waiting for the owner's in-game test.**
+Still to build: the regex overlay.
+
+- Each builder is a page in the main window (Waystones, Tablets, Relics, Campaign,
+  Vendor). Each modifier gets Want or Avoid; the page shows the search text, its length
+  and a Copy button.
+- Campaign and vendor builders (owner, 2026-11-30: "use your idea"): they search gear
+  for stats. Campaign is a short list for leveling (life, movement speed, resistances,
+  +skill levels, physical and added damage, cast speed). Vendor has 27 stats, and most
+  take a lowest value ("at least 30"). The number pattern sits right before the "(" of
+  the roll range or the "%" or space after the value, so it reads the rolled value and
+  never the range. Its search patterns use `( )`, `|`, `[ ]` and `\d`, not tested in
+  game yet.
+- Data: `npm run regex-data` reads RePoE (game 0.5.5.10) and writes one file per item
+  in `src/data/`: 27 waystone, 87 tablet and 36 relic modifier families. Lines shared
+  by many modifiers (such as "more Waystones found in Area") are left out, since they
+  cannot tell modifiers apart. Tablet suffixes are grouped by the tablet they belong to.
+- Each modifier gets the shortest piece of its text (at least 3 letters, no numbers)
+  that appears nowhere else on that item, inside one word where possible. Avoiding
+  every modifier takes 113 characters for waystones, 186 for relics, and 555 for
+  tablets (over the limit; the page warns).
+- When no single piece is unique, two pieces joined by `.*` are tried, such as
+  `dds.*phy` for "Adds X to Y Physical Damage" (`.*` works in game). Four modifiers
+  still have none, because their whole text sits inside another modifier (relics:
+  "Monsters deal X% reduced Damage" inside "Rare Monsters deal…"). Their piece finds
+  the fewest others, and the page names them. `^` might fix this later.
+- Gear stats come from `src/data/gear-lines.json` (all 227 stat lines gear can roll),
+  and each piece is checked against all of them. Some overlaps are left and shown,
+  such as Movement Speed also finding "Minions have X% increased Movement Speed".
+- Not known yet: each item's other text (tier, revives and similar lines) is written
+  from memory, and random rare names could contain a piece. Copied items and the test
+  show whether this matters.
+- Presets: a name, the item, the choices and the finished search text, stored in the
+  settings file. Saving under an existing name for the same item replaces it. Loading
+  one after a game update skips modifiers that no longer exist and says how many.
+  The stored search text is there for the overlay. Vendor presets also keep the
+  lowest values.
+- Tests: `npm test`. Checklist: [REGEX-TEST.md](REGEX-TEST.md).
 
 ### 0.2 Trade and economy
 
