@@ -5,8 +5,9 @@ export default defineConfig({
   plugins: [vue()],
   clearScreen: false,
   build: {
-    // Three pages: the overlay and the preset list over the game, and the main window.
-    rollupOptions: { input: ["index.html", "presets.html", "main.html"] },
+    // Four pages: the overlay, the preset list and the notes over the game, and the main
+    // window.
+    rollupOptions: { input: ["index.html", "presets.html", "notes.html", "main.html"] },
   },
   server: {
     port: 1420,

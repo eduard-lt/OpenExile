@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "All pages may only use Tauri's core features and this app's own commands.",
-  "windows": ["overlay", "presets", "main"],
+  "windows": ["overlay", "presets", "notes", "main"],
   "permissions": ["core:default"]
 }

@@ -6,15 +6,29 @@ import { listen } from "@tauri-apps/api/event";
 import { capture, label } from "./hotkeys";
 import { searchItems } from "./regex/items.ts";
 import type { Preset } from "./regex/presets.ts";
+import type { Favorite } from "./quick/favorites.ts";
+import type { Note } from "./quick/notes.ts";
+import FavoritesPage from "./FavoritesPage.vue";
 import GearBuilder from "./GearBuilder.vue";
+import NotesPage from "./NotesPage.vue";
 import SearchBuilder from "./SearchBuilder.vue";
 
 // These mirror `Settings` and `Status` on the Rust side.
 interface Settings {
-  hotkeys: { toggleOverlay: string; copyItem: string; openPresets: string; quit: string };
+  hotkeys: {
+    toggleOverlay: string;
+    copyItem: string;
+    openPresets: string;
+    toggleNotes: string;
+    nextNote: string;
+    quit: string;
+  };
   closeToTray: boolean;
   startMinimized: boolean;
   presets: Preset[];
+  favorites: Favorite[];
+  notes: Note[];
+  shownNote: number;
 }
 interface Status {
   settings: Settings;
@@ -32,8 +46,18 @@ const actions: { id: ActionId; name: string; help: string }[] = [
   },
   {
     id: "openPresets",
-    name: "Saved searches",
-    help: "Lists your presets over the game. Click one to copy it, then paste with Ctrl+V.",
+    name: "Saved searches and favorites",
+    help: "Lists your presets and favorite links over the game. Click a search to copy it, then paste with Ctrl+V. Click a favorite to open it in your browser.",
+  },
+  {
+    id: "toggleNotes",
+    name: "Show or hide notes",
+    help: "Shows the chosen note over the game. It cannot be clicked and does not take the focus.",
+  },
+  {
+    id: "nextNote",
+    name: "Next note",
+    help: "While the notes are shown, switches to your next note.",
   },
   { id: "quit", name: "Quit OpenExile", help: "Same as Quit in the tray menu." },
 ];
@@ -42,6 +66,8 @@ const pages = [
   ...searchItems.map((item) => ({ id: item.id, name: item.title })),
   { id: "campaign", name: "Campaign" },
   { id: "vendor", name: "Vendor" },
+  { id: "favorites", name: "Favorites" },
+  { id: "notes", name: "Notes" },
   { id: "settings", name: "Settings" },
 ];
 const page = ref(pages[0].id);
@@ -75,6 +101,14 @@ function setHotkey(id: ActionId, keys: string) {
 
 function setPresets(presets: Preset[]) {
   void save({ ...settings.value!, presets });
+}
+
+function setFavorites(favorites: Favorite[]) {
+  void save({ ...settings.value!, favorites });
+}
+
+function setNotes(notes: Note[], shownNote: number) {
+  void save({ ...settings.value!, notes, shownNote });
 }
 
 function setOption(name: "closeToTray" | "startMinimized", event: Event) {
@@ -145,6 +179,24 @@ onUnmounted(() => window.removeEventListener("keydown", onKey, true));
           @update:presets="setPresets"
         />
       </KeepAlive>
+    </main>
+
+    <main v-else-if="settings && page === 'favorites'">
+      <FavoritesPage
+        :favorites="settings.favorites"
+        :list-key="label(settings.hotkeys.openPresets)"
+        @update:favorites="setFavorites"
+      />
+    </main>
+
+    <main v-else-if="settings && page === 'notes'">
+      <NotesPage
+        :notes="settings.notes"
+        :shown-note="settings.shownNote"
+        :notes-key="label(settings.hotkeys.toggleNotes)"
+        :next-key="label(settings.hotkeys.nextNote)"
+        @update="setNotes"
+      />
     </main>
 
     <main v-else-if="settings">

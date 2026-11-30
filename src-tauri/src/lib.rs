@@ -7,6 +7,8 @@ mod clipboard;
 mod game;
 mod hotkeys;
 mod item_copy;
+mod links;
+mod notes;
 mod overlay;
 mod preset_list;
 mod settings;
@@ -41,6 +43,7 @@ pub struct App {
     /// Stops a second copy from starting while one is running.
     copying: AtomicBool,
     preset_list: preset_list::ListState,
+    notes: notes::NotesState,
 }
 
 /// The game counts as active while it is the active window, and also while the preset
@@ -71,6 +74,10 @@ fn get_status(app: State<'_, App>) -> Status {
 fn save_settings(handle: AppHandle, settings: Settings) -> Result<(), String> {
     let app = handle.state::<App>();
     let bindings = hotkeys::parse(&settings.hotkeys)?;
+    for favorite in &settings.favorites {
+        links::check_url(&favorite.url)
+            .map_err(|reason| format!("Favorite \"{}\": {reason}", favorite.name))?;
+    }
     if settings.hotkeys != app.settings.lock().unwrap().hotkeys {
         // Released keys are claimed again, with the new set, when the game is active.
         hotkeys::release(&handle);
@@ -81,6 +88,7 @@ fn save_settings(handle: AppHandle, settings: Settings) -> Result<(), String> {
         .map_err(|error| format!("Could not save your settings: {error}"))?;
     *app.settings.lock().unwrap() = settings;
     overlay::refresh(&handle);
+    notes::refresh(&handle);
     Ok(())
 }
 
@@ -100,6 +108,8 @@ pub fn run() {
                         Some(Action::ToggleOverlay) => overlay::toggle(handle),
                         Some(Action::CopyItem) => item_copy::on_hotkey(handle.clone()),
                         Some(Action::OpenPresets) => preset_list::toggle(handle),
+                        Some(Action::ToggleNotes) => notes::toggle(handle),
+                        Some(Action::NextNote) => notes::next(handle),
                         Some(Action::Quit) => handle.exit(0),
                         None => {}
                     }
@@ -114,7 +124,10 @@ pub fn run() {
             preset_list::saved_presets,
             preset_list::use_preset,
             preset_list::close_presets,
-            preset_list::preset_list_size
+            preset_list::preset_list_size,
+            links::open_favorite,
+            notes::current_note,
+            notes::notes_size
         ])
         .setup(|app| {
             let settings_path = app.path().app_config_dir()?.join("settings.json");
@@ -135,6 +148,7 @@ pub fn run() {
                 wanted: AtomicBool::new(false),
                 copying: AtomicBool::new(false),
                 preset_list: Default::default(),
+                notes: Default::default(),
             });
             // Windows are created only now ("create": false in tauri.conf.json): a page can
             // call in while another window is still being built, so the state must exist.
@@ -142,6 +156,7 @@ pub fn run() {
                 WebviewWindowBuilder::from_config(app.handle(), window)?.build()?;
             }
             overlay::make_click_through(app.handle())?;
+            notes::make_click_through(app.handle())?;
             tray::create(app)?;
             if !start_minimized {
                 tray::open_main_window(app.handle());

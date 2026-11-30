@@ -13,6 +13,8 @@ pub enum Action {
     ToggleOverlay,
     CopyItem,
     OpenPresets,
+    ToggleNotes,
+    NextNote,
     Quit,
 }
 
@@ -53,6 +55,8 @@ pub fn parse(hotkeys: &Hotkeys) -> Result<Vec<Binding>, String> {
         (Action::ToggleOverlay, &hotkeys.toggle_overlay),
         (Action::CopyItem, &hotkeys.copy_item),
         (Action::OpenPresets, &hotkeys.open_presets),
+        (Action::ToggleNotes, &hotkeys.toggle_notes),
+        (Action::NextNote, &hotkeys.next_note),
         (Action::Quit, &hotkeys.quit),
     ] {
         if keys.is_empty() {
@@ -155,13 +159,16 @@ mod tests {
             toggle_overlay: toggle.into(),
             copy_item: copy.into(),
             open_presets: String::new(),
+            toggle_notes: String::new(),
+            next_note: String::new(),
             quit: quit.into(),
         }
     }
 
     #[test]
     fn defaults_are_valid() {
-        assert_eq!(parse(&Hotkeys::default()).unwrap().len(), 4);
+        // Next note has no key by default.
+        assert_eq!(parse(&Hotkeys::default()).unwrap().len(), 5);
     }
 
     #[test]
@@ -187,6 +194,26 @@ mod tests {
         let f8: Shortcut = "F8".parse().unwrap();
         let found = bindings.iter().find(|(_, shortcut)| shortcut.id() == f8.id());
         assert_eq!(found.map(|(action, _)| *action), Some(Action::OpenPresets));
+    }
+
+    #[test]
+    fn notes_keys_are_their_own_actions() {
+        let mut keys = Hotkeys {
+            next_note: "Shift+F9".into(),
+            ..Default::default()
+        };
+        let bindings = parse(&keys).unwrap();
+        let action = |text: &str| {
+            let wanted: Shortcut = text.parse().unwrap();
+            bindings
+                .iter()
+                .find(|(_, shortcut)| shortcut.id() == wanted.id())
+                .map(|(action, _)| *action)
+        };
+        assert_eq!(action("F9"), Some(Action::ToggleNotes));
+        assert_eq!(action("Shift+F9"), Some(Action::NextNote));
+        keys.next_note = "F9".into();
+        assert!(parse(&keys).is_err());
     }
 
     #[test]
