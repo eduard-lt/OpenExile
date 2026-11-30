@@ -44,6 +44,9 @@ pub struct Preset {
     pub choices: BTreeMap<String, Choice>,
     #[serde(default)]
     pub want_all: bool,
+    /// Vendor builder: lowest accepted value per stat.
+    #[serde(default)]
+    pub minimums: BTreeMap<String, u32>,
     /// The finished search text, for use without the builder.
     pub search: String,
 }
@@ -136,6 +139,7 @@ mod tests {
             item: "waystones".into(),
             choices: BTreeMap::from([("MapMonsterFireDamage".into(), Choice::Avoid)]),
             want_all: false,
+            minimums: BTreeMap::new(),
             search: "\"!fir\"".into(),
         });
         save(&path, &settings).unwrap();
@@ -149,6 +153,15 @@ mod tests {
         assert_eq!(settings.hotkeys.copy_item, "");
         assert_eq!(settings.hotkeys.toggle_overlay, "F6");
         assert!(settings.close_to_tray);
+    }
+
+    #[test]
+    fn older_presets_without_minimums_still_load() {
+        let text = r#"{"presets":[{"name":"A","item":"waystones","choices":{"X":"avoid"},"search":"\"!x\""}]}"#;
+        let settings: Settings = serde_json::from_str(text).unwrap();
+        assert_eq!(settings.presets[0].choices["X"], Choice::Avoid);
+        assert!(settings.presets[0].minimums.is_empty());
+        assert!(!settings.presets[0].want_all);
     }
 
     #[test]

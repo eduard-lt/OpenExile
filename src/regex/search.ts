@@ -32,8 +32,24 @@ export function shortestUnique(lines: string[], avoid: string[]): string | undef
 }
 
 /**
- * For lines that sit word for word inside other lines, so no piece is unique: the piece
- * that matches the fewest of `groups`, and never `avoid`. Returns the groups it matches.
+ * Whether a search piece finds a line. Pieces are plain text, or two parts joined by ".*"
+ * (the second part later in the same line). The game does not match across lines.
+ */
+export function matches(piece: string, line: string): boolean {
+  let from = 0;
+  for (const part of piece.split(".*")) {
+    const at = line.indexOf(part, from);
+    if (at === -1) return false;
+    from = at + part.length;
+  }
+  return true;
+}
+
+/**
+ * When no plain piece is unique: first two pieces joined by ".*", such as "dds.*phys" for
+ * "Adds # to # Physical Damage". If that fails too (the lines sit word for word inside
+ * other lines), the piece that matches the fewest of `groups`. Never matches `avoid`.
+ * Returns the groups the piece matches.
  */
 export function leastShared(
   lines: string[],
@@ -42,15 +58,50 @@ export function leastShared(
 ): { piece: string; shared: number[] } | undefined {
   const fixed = avoid.map((text) => text.toLowerCase());
   const lowered = groups.map((group) => group.map((text) => text.toLowerCase()));
-  let best: { piece: string; shared: number[] } | undefined;
-  for (const piece of pieces(lines)) {
-    if (fixed.some((text) => text.includes(piece))) continue;
-    const shared = lowered.flatMap((group, index) =>
-      group.some((text) => text.includes(piece)) ? [index] : [],
+  const sharedBy = (piece: string) =>
+    lowered.flatMap((group, index) =>
+      group.some((text) => matches(piece, text)) ? [index] : [],
     );
+
+  let best: { piece: string; shared: number[] } | undefined;
+  const consider = (piece: string) => {
+    if (fixed.some((text) => matches(piece, text))) return false;
+    const shared = sharedBy(piece);
     if (!best || shared.length < best.shared.length) best = { piece, shared };
-  }
+    return shared.length === 0;
+  };
+
+  for (const piece of pieces(lines)) if (consider(piece)) return best;
+  for (const piece of pairs(lines)) if (consider(piece)) return best;
   return best;
+}
+
+/** Pieces of 3 to 6 letters inside one word of `part`, shortest first. */
+function wordPieces(part: string): string[] {
+  const found: string[] = [];
+  for (let length = MIN_TOKEN; length <= 6; length++) {
+    for (let start = 0; start + length <= part.length; start++) {
+      const piece = part.slice(start, start + length);
+      if (!piece.includes(" ")) found.push(piece);
+    }
+  }
+  return found;
+}
+
+/** "a.*b" with a and b from different parts of one line, in order, shortest first. */
+function pairs(lines: string[]): string[] {
+  const found = new Set<string>();
+  for (const line of lines) {
+    const parts = segments(line);
+    for (let i = 0; i < parts.length; i++) {
+      for (let j = i + 1; j < parts.length; j++) {
+        for (const a of wordPieces(parts[i])) {
+          for (const b of wordPieces(parts[j])) found.add(`${a}.*${b}`);
+        }
+      }
+    }
+  }
+  return [...found].sort((a, b) => a.length - b.length);
 }
 
 /**

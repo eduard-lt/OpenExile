@@ -1,13 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import type { ItemMod, SearchItem } from "./regex/items.ts";
-import {
-  deletePreset,
-  knownChoices,
-  savePreset,
-  type Choice,
-  type Preset,
-} from "./regex/presets.ts";
+import PresetBar from "./PresetBar.vue";
+import { knownChoices, type Choice, type Preset } from "./regex/presets.ts";
 import { buildSearch, MAX_LENGTH } from "./regex/search.ts";
 
 const props = defineProps<{
@@ -20,12 +15,8 @@ const emit = defineEmits<{ "update:presets": [presets: Preset[]] }>();
 const choices = ref<Record<string, Choice | undefined>>({});
 const wantAll = ref(false);
 const copied = ref(false);
-const presetName = ref("");
-const presetNote = ref("");
-
-const ownPresets = computed(() =>
-  (props.presets ?? []).filter((preset) => preset.item === props.item.id),
-);
+const presetBar = ref<InstanceType<typeof PresetBar>>();
+const modIds = computed(() => props.item.mods.map((mod) => mod.id));
 
 /** Sections in the order the data file lists them, prefixes before suffixes. */
 const sections = computed(() => {
@@ -52,45 +43,22 @@ function choose(mod: ItemMod, choice: Choice) {
 function clear() {
   choices.value = {};
   copied.value = false;
-  presetName.value = "";
-  presetNote.value = "";
+  presetBar.value?.reset();
 }
 
-function save() {
-  const name = presetName.value.trim();
-  if (!name || !search.value || !props.presets) return;
+/** What a preset saved now would hold. */
+const current = computed(() => {
+  if (!search.value) return undefined;
   const chosen = Object.entries(choices.value).filter(
     (entry): entry is [string, Choice] => entry[1] !== undefined,
   );
-  const preset: Preset = {
-    name,
-    item: props.item.id,
-    choices: Object.fromEntries(chosen),
-    wantAll: wantAll.value,
-    search: search.value,
-  };
-  emit("update:presets", savePreset(props.presets, preset));
-  presetNote.value = `Saved "${name}".`;
-}
+  return { choices: Object.fromEntries(chosen), wantAll: wantAll.value, search: search.value };
+});
 
 function load(preset: Preset) {
-  const known = knownChoices(
-    preset,
-    props.item.mods.map((mod) => mod.id),
-  );
-  choices.value = known.choices;
+  choices.value = knownChoices(preset, modIds.value).choices;
   wantAll.value = preset.wantAll;
-  presetName.value = preset.name;
   copied.value = false;
-  presetNote.value = known.dropped
-    ? `${known.dropped} modifier(s) in "${preset.name}" no longer exist after a game update.`
-    : "";
-}
-
-function remove(preset: Preset) {
-  if (!props.presets) return;
-  emit("update:presets", deletePreset(props.presets, preset));
-  presetNote.value = `Deleted "${preset.name}".`;
 }
 
 async function copy() {
@@ -130,34 +98,15 @@ const show = (line: string) => line.replace(/#/g, "X");
       <button type="button" class="small" @click="clear">Clear</button>
     </div>
 
-    <div v-if="presets" class="presets">
-      <form class="save" @submit.prevent="save">
-        <input v-model="presetName" aria-label="Preset name" placeholder="Preset name" maxlength="40" />
-        <button type="submit" class="small" :disabled="!presetName.trim() || !search">
-          Save preset
-        </button>
-      </form>
-      <p v-if="presetNote" class="muted" role="status">{{ presetNote }}</p>
-      <ul v-if="ownPresets.length" class="saved">
-        <li v-for="preset in ownPresets" :key="preset.name">
-          <div>
-            <div>{{ preset.name }}</div>
-            <div class="muted mono">{{ preset.search }}</div>
-          </div>
-          <div class="choice">
-            <button type="button" class="small" @click="load(preset)">Load</button>
-            <button
-              type="button"
-              class="small"
-              :aria-label="`Delete ${preset.name}`"
-              @click="remove(preset)"
-            >
-              Delete
-            </button>
-          </div>
-        </li>
-      </ul>
-    </div>
+    <PresetBar
+      ref="presetBar"
+      :presets="presets"
+      :item="item.id"
+      :current="current"
+      :known-ids="modIds"
+      @update:presets="emit('update:presets', $event)"
+      @load="load"
+    />
 
     <template v-for="section in sections" :key="section.name">
       <h3>{{ section.name }}</h3>
@@ -236,34 +185,6 @@ h3 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.presets {
-  margin-top: 8px;
-}
-
-.save {
-  display: flex;
-  gap: 8px;
-}
-
-.save input {
-  flex: 1;
-  padding: 4px 10px;
-  border: 1px solid #3a4150;
-  border-radius: 6px;
-  background: #0d0f14;
-  color: inherit;
-  font: inherit;
-}
-
-.saved li {
-  padding: 6px 0;
-}
-
-.mono {
-  font-family: Consolas, monospace;
-  word-break: break-all;
 }
 
 .choice {

@@ -67,3 +67,19 @@ Open the **Relics** page, at the Relic Altar or with relics in the stash.
       text matches.
 - [ ] Save again under the same name with other modifiers: it replaces the old one.
 - [ ] **Delete** removes it.
+
+## 9. Campaign and vendor (gear)
+
+At a vendor with gear for sale. These searches use `( )`, `[ ]`, `|` and `\d`, which have
+not been tried in the game yet.
+
+- [ ] **Campaign**: want Movement Speed, paste into the vendor search: boots with
+      movement speed light up.
+- [ ] **Campaign**: want Fire Resistance and Maximum Life, "need all" off: items with
+      either light up.
+- [ ] **Vendor**: Fire Resistance at least 20. Items with +20% or more light up; one with
+      a lower roll stays dark, even if its range goes above 20 (such as `+15(12-24)%`).
+- [ ] **Vendor**: Maximum Life at least 30 on an item with a low roll and a high one.
+- [ ] **Vendor**: want Adds Physical Damage: only weapons or rings with added physical
+      damage light up, not ones with added fire or cold damage.
+- [ ] Note any item that lights up without the stat, with its text (Ctrl+Alt+C).

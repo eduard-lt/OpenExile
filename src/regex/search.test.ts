@@ -2,7 +2,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { searchItems } from "./items.ts";
-import { buildSearch, leastShared, MAX_LENGTH, shortestUnique } from "./search.ts";
+import { buildSearch, leastShared, matches, MAX_LENGTH, shortestUnique } from "./search.ts";
+
+test("pieces joined by .* match in order within one line", () => {
+  assert.ok(matches("dds.*phy", "adds # to # physical damage"));
+  assert.ok(!matches("phy.*dds", "adds # to # physical damage"));
+  assert.ok(!matches("dds.*phy", "adds # to # fire damage"));
+});
+
+test("pairs are tried before a shared piece", () => {
+  const found = leastShared(
+    ["Adds # to # Physical Damage"],
+    [],
+    [["Adds # to # Fire Damage"], ["#% increased Physical Damage"]],
+  );
+  assert.deepEqual(found, { piece: "add.*phy", shared: [] });
+});
 
 test("finds the shortest piece missing from other lines", () => {
   const piece = shortestUnique(
@@ -48,12 +63,13 @@ for (const item of searchItems) {
   test(`${item.title}: each piece matches its own modifier and only the listed others`, () => {
     for (const mod of item.mods) {
       const own = mod.effects.map((line) => line.toLowerCase());
-      assert.ok(own.some((line) => line.includes(mod.token)), `${mod.id} own line`);
+      assert.ok(own.some((line) => matches(mod.token, line)), `${mod.id} own line`);
       for (const other of item.mods) {
         if (other === mod) continue;
-        const text = [...other.names, ...other.effects].join("\n").toLowerCase();
+        const lines = [...other.names, ...other.effects].map((line) => line.toLowerCase());
         const listed = mod.alsoMatches.includes(other.effects[0]);
-        assert.equal(text.includes(mod.token), listed, `${mod.id} "${mod.token}" vs ${other.id}`);
+        const found = lines.some((line) => matches(mod.token, line));
+        assert.equal(found, listed, `${mod.id} "${mod.token}" vs ${other.id}`);
       }
     }
   });

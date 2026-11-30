@@ -6,6 +6,7 @@ import { listen } from "@tauri-apps/api/event";
 import { capture, label } from "./hotkeys";
 import { searchItems } from "./regex/items.ts";
 import type { Preset } from "./regex/presets.ts";
+import GearBuilder from "./GearBuilder.vue";
 import SearchBuilder from "./SearchBuilder.vue";
 
 // These mirror `Settings` and `Status` on the Rust side.
@@ -34,6 +35,8 @@ const actions: { id: ActionId; name: string; help: string }[] = [
 
 const pages = [
   ...searchItems.map((item) => ({ id: item.id, name: item.title })),
+  { id: "campaign", name: "Campaign" },
+  { id: "vendor", name: "Vendor" },
   { id: "settings", name: "Settings" },
 ];
 const page = ref(pages[0].id);
@@ -119,12 +122,20 @@ onUnmounted(() => window.removeEventListener("keydown", onKey, true));
     </p>
     <p v-if="error" class="notice" role="alert">{{ error }}</p>
 
-    <main v-if="searchItem">
-      <!-- Keeps each item's choices while switching pages. -->
+    <main v-if="searchItem || page === 'campaign' || page === 'vendor'">
+      <!-- Keeps each page's choices while switching pages. -->
       <KeepAlive>
         <SearchBuilder
+          v-if="searchItem"
           :key="searchItem.id"
           :item="searchItem"
+          :presets="settings?.presets"
+          @update:presets="setPresets"
+        />
+        <GearBuilder
+          v-else
+          :key="page"
+          :mode="page === 'vendor' ? 'vendor' : 'campaign'"
           :presets="settings?.presets"
           @update:presets="setPresets"
         />

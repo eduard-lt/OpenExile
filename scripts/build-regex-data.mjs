@@ -142,6 +142,24 @@ function build(item) {
   return output;
 }
 
+// Every stat line gear can roll, for the campaign and vendor builders: a search piece
+// for one stat is checked against all the others.
+const gearLines = new Set();
+for (const mod of Object.values(mods)) {
+  if (mod.domain !== "item" || !mod.text || spawnTags(mod).length === 0) continue;
+  if (mod.generation_type !== "prefix" && mod.generation_type !== "suffix") continue;
+  for (const line of mod.text.split("\n")) gearLines.add(template(line));
+}
+await writeFile(
+  new URL("../src/data/gear-lines.json", import.meta.url),
+  JSON.stringify(
+    { notice: NOTICE, source: `${SOURCE}/ (game version ${version})`, lines: [...gearLines].sort() },
+    null,
+    2,
+  ) + "\n",
+);
+console.log(`gear-lines.json: ${gearLines.size} stat lines (game ${version}).`);
+
 for (const item of ITEMS) {
   const output = build(item);
   await writeFile(new URL(`../src/data/${item.file}`, import.meta.url), JSON.stringify(output, null, 2) + "\n");

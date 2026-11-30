@@ -8,6 +8,8 @@ export interface Preset {
   item: string;
   choices: Record<string, Choice>;
   wantAll: boolean;
+  /** Vendor builder: lowest accepted value per stat. */
+  minimums?: Record<string, number>;
   /** The finished search text, for use without the builder. */
   search: string;
 }
