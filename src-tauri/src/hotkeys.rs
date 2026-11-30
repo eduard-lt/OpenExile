@@ -5,13 +5,14 @@ use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut};
 
 use crate::settings::Hotkeys;
-use crate::{game, App};
+use crate::{game_active, App};
 
 /// Each action does one fixed thing (see docs/RULES.md).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Action {
     ToggleOverlay,
     CopyItem,
+    OpenPresets,
     Quit,
 }
 
@@ -51,6 +52,7 @@ pub fn parse(hotkeys: &Hotkeys) -> Result<Vec<Binding>, String> {
     for (action, keys) in [
         (Action::ToggleOverlay, &hotkeys.toggle_overlay),
         (Action::CopyItem, &hotkeys.copy_item),
+        (Action::OpenPresets, &hotkeys.open_presets),
         (Action::Quit, &hotkeys.quit),
     ] {
         if keys.is_empty() {
@@ -104,16 +106,17 @@ pub fn release(handle: &AppHandle) {
 
 /// Whether hotkeys need claiming or releasing.
 pub fn out_of_date(handle: &AppHandle) -> bool {
-    handle.state::<App>().registered.lock().unwrap().is_some() != game::is_foreground()
+    handle.state::<App>().registered.lock().unwrap().is_some() != game_active(handle)
 }
 
-/// Claims the hotkeys when the game is active, releases them when it is not.
+/// Claims the hotkeys when the game (or the preset list over it) is active, releases them
+/// when it is not.
 /// Call on the main thread.
 pub fn sync(handle: &AppHandle) {
     if !out_of_date(handle) {
         return;
     }
-    if !game::is_foreground() {
+    if !game_active(handle) {
         release(handle);
         return;
     }
@@ -151,13 +154,14 @@ mod tests {
         Hotkeys {
             toggle_overlay: toggle.into(),
             copy_item: copy.into(),
+            open_presets: String::new(),
             quit: quit.into(),
         }
     }
 
     #[test]
     fn defaults_are_valid() {
-        assert_eq!(parse(&Hotkeys::default()).unwrap().len(), 3);
+        assert_eq!(parse(&Hotkeys::default()).unwrap().len(), 4);
     }
 
     #[test]
@@ -172,6 +176,17 @@ mod tests {
         assert!(parse(&hotkeys("F6", "F6", "")).is_err());
         assert!(parse(&hotkeys("Ctrl+KeyC", "", "")).is_err());
         assert!(parse(&hotkeys("Ctrl+Shift", "", "")).is_err());
+        let mut same = Hotkeys::default();
+        same.open_presets = same.copy_item.clone();
+        assert!(parse(&same).is_err());
+    }
+
+    #[test]
+    fn preset_list_has_its_own_action() {
+        let bindings = parse(&Hotkeys::default()).unwrap();
+        let f8: Shortcut = "F8".parse().unwrap();
+        let found = bindings.iter().find(|(_, shortcut)| shortcut.id() == f8.id());
+        assert_eq!(found.map(|(action, _)| *action), Some(Action::OpenPresets));
     }
 
     #[test]

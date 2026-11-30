@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deletePreset, knownChoices, savePreset, type Preset } from "./presets.ts";
+import {
+  deletePreset,
+  groupPresets,
+  knownChoices,
+  savePreset,
+  type Preset,
+} from "./presets.ts";
 
 const preset = (name: string, item = "waystones", search = '"!fir"'): Preset => ({
   name,
@@ -47,4 +53,33 @@ test("choices for modifiers that no longer exist are dropped and counted", () =>
     choices: { MapMonsterFireDamage: "avoid" },
     dropped: 1,
   });
+});
+
+test("the overlay list groups presets by builder in a fixed order, names sorted", () => {
+  const groups = groupPresets([
+    preset("vendor one", "vendor"),
+    preset("b", "waystones"),
+    preset("A", "waystones"),
+    preset("relic", "relics"),
+  ]);
+  assert.deepEqual(
+    groups.map((group) => [group.title, group.presets.map((p) => p.name)]),
+    [
+      ["Waystones", ["A", "b"]],
+      ["Relics", ["relic"]],
+      ["Vendor", ["vendor one"]],
+    ],
+  );
+});
+
+test("presets of an unknown builder are listed last, not dropped", () => {
+  const groups = groupPresets([preset("x", "jewels"), preset("y", "tablets")]);
+  assert.deepEqual(
+    groups.map((group) => group.title),
+    ["Tablets", "jewels"],
+  );
+});
+
+test("no presets gives no groups", () => {
+  assert.deepEqual(groupPresets([]), []);
 });

@@ -1,6 +1,6 @@
 # OpenExile plan
 
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 
 ## Why
 
@@ -139,8 +139,8 @@ Build order:
 
 #### Regex result
 
-**Status: all five builders and presets built, waiting for the owner's in-game test.**
-Still to build: the regex overlay.
+**Status: all five builders, presets and the saved searches overlay built, waiting for
+the owner's in-game test.**
 
 - Each builder is a page in the main window (Waystones, Tablets, Relics, Campaign,
   Vendor). Each modifier gets Want or Avoid; the page shows the search text, its length
@@ -176,7 +176,29 @@ Still to build: the regex overlay.
   one after a game update skips modifiers that no longer exist and says how many.
   The stored search text is there for the overlay. Vendor presets also keep the
   lowest values.
-- Tests: `npm test`. Checklist: [REGEX-TEST.md](REGEX-TEST.md).
+- Saved searches overlay: a new hotkey (default F8, editable on the Settings page) opens
+  a list of the saved presets in the middle of the game, grouped by item. Clicking one
+  puts its search text on the clipboard and closes the list; the user pastes it with
+  Ctrl+V. The app never types into the game (one action per key press). Esc or the
+  hotkey again closes it; moving to another window closes it too.
+- Why a second window and not a mode of the status overlay: the status overlay must never
+  take clicks or the focus, so the game keeps both. The list needs both while it is open
+  (a click to pick, Esc to close). Switching one window back and forth risks leaving the
+  overlay catching clicks by mistake; a separate window keeps the overlay as it is. The
+  list is hidden when closed, so it costs no frame rate.
+- While the list is open it has the focus, not the game. The hotkeys stay claimed and the
+  status overlay stays up during that time. When the list closes by Esc, F8 or a pick,
+  the app makes the game the active window again first. Taking the focus uses Windows
+  directly, not Tauri's own call, which can press Alt as a fallback (that key would reach
+  the game).
+- Checked on 2026-12-01: unit tests (grouping, placement, hotkey rules). Against a
+  stand-in window titled "Path of Exile 2", F8 opened the list and the list became the
+  active window. The rest of the stand-in check was stopped because the owner was
+  playing another game on the PC and simulated clicks would have reached it. Still to
+  check: closing with F8, Esc, a pick and a click outside; focus back to the game;
+  clipboard text; empty state.
+- Tests: `npm test`, `cargo test`. Checklists: [REGEX-TEST.md](REGEX-TEST.md),
+  [REGEX-OVERLAY-TEST.md](REGEX-OVERLAY-TEST.md).
 
 ### 0.2 Trade and economy
 

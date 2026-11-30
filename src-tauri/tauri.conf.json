@@ -28,6 +28,23 @@
         "visible": false
       },
       {
+        "label": "presets",
+        "create": false,
+        "url": "presets.html",
+        "title": "OpenExile saved searches",
+        "width": 380,
+        "height": 240,
+        "decorations": false,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "focus": false,
+        "visible": false,
+        "theme": "Dark",
+        "backgroundColor": "#0c0e12"
+      },
+      {
         "label": "main",
         "create": false,
         "url": "main.html",

@@ -14,7 +14,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_MENU, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetClientRect, GetForegroundWindow, IsIconic,
+    FindWindowW, GetClientRect, GetForegroundWindow, IsIconic, SetForegroundWindow,
 };
 
 /// The game's drawing area in physical screen pixels.
@@ -31,7 +31,24 @@ fn window() -> Option<HWND> {
 }
 
 pub fn is_foreground() -> bool {
-    window().is_some_and(|game| unsafe { GetForegroundWindow() } == game)
+    window().is_some_and(is_active)
+}
+
+/// Whether this window is the one the user is working in.
+pub fn is_active(window: HWND) -> bool {
+    window == unsafe { GetForegroundWindow() }
+}
+
+/// Makes the game the active window again, for example after the preset list closes.
+/// Windows allows this only while one of our windows is active. Sends no keys.
+pub fn focus() -> bool {
+    window().is_some_and(|game| unsafe { SetForegroundWindow(game) }.as_bool())
+}
+
+/// Makes one of our windows the active one. Unlike Tauri's own `set_focus`, this never
+/// falls back to pressing Alt, which would reach the game as a key press.
+pub fn activate(window: HWND) -> bool {
+    unsafe { SetForegroundWindow(window) }.as_bool()
 }
 
 pub fn area() -> Option<Area> {

@@ -13,6 +13,8 @@ use serde::{Deserialize, Serialize};
 pub struct Hotkeys {
     pub toggle_overlay: String,
     pub copy_item: String,
+    /// Opens the list of saved searches over the game.
+    pub open_presets: String,
     pub quit: String,
 }
 
@@ -21,6 +23,7 @@ impl Default for Hotkeys {
         Self {
             toggle_overlay: "F6".into(),
             copy_item: "F7".into(),
+            open_presets: "F8".into(),
             quit: "Ctrl+Shift+F6".into(),
         }
     }
@@ -152,6 +155,7 @@ mod tests {
         let settings: Settings = serde_json::from_str(r#"{"hotkeys":{"copyItem":""}}"#).unwrap();
         assert_eq!(settings.hotkeys.copy_item, "");
         assert_eq!(settings.hotkeys.toggle_overlay, "F6");
+        assert_eq!(settings.hotkeys.open_presets, "F8");
         assert!(settings.close_to_tray);
     }
 
