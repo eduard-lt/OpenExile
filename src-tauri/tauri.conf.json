@@ -28,6 +28,23 @@
         "visible": false
       },
       {
+        "label": "notes",
+        "create": false,
+        "url": "notes.html",
+        "title": "OpenExile notes",
+        "width": 340,
+        "height": 120,
+        "transparent": true,
+        "decorations": false,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "focus": false,
+        "focusable": false,
+        "visible": false
+      },
+      {
         "label": "presets",
         "create": false,
         "url": "presets.html",

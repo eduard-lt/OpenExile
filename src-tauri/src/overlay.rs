@@ -7,7 +7,7 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow};
 
-use crate::{game, game_active, hotkeys, preset_list, App};
+use crate::{game, game_active, hotkeys, notes, preset_list, App};
 
 /// What the overlay page shows. Mirrors `Report` in src/Overlay.vue.
 #[derive(Clone, Serialize)]
@@ -34,6 +34,8 @@ fn key_help(app: &App) -> String {
         (hotkeys.toggle_overlay, "show/hide"),
         (hotkeys.copy_item, "copy hovered item"),
         (hotkeys.open_presets, "saved searches"),
+        (hotkeys.toggle_notes, "notes"),
+        (hotkeys.next_note, "next note"),
         (hotkeys.quit, "quit"),
     ]
     .into_iter()
@@ -120,14 +122,19 @@ fn update(handle: &AppHandle) {
     }
 }
 
-/// Follows the active window: hides or shows the overlay, releases or claims the
-/// hotkeys, and closes the preset list when the user moves to another window. Only asks Windows which window is active; nothing is read from the screen.
+/// Follows the active window: hides or shows the overlay and the notes, releases or
+/// claims the hotkeys, and closes the preset list when the user moves to another window.
+/// Only asks Windows which window is active; nothing is read from the screen.
 pub fn follow_game(handle: AppHandle) {
     thread::spawn(move || loop {
         sleep(Duration::from_millis(200));
         let visible = window(&handle).is_visible().unwrap_or(false);
         let close_list = preset_list::lost_focus(&handle);
-        if close_list || visible != should_be_visible(&handle) || hotkeys::out_of_date(&handle)
+        let notes_changed = notes::is_visible(&handle) != notes::should_be_visible(&handle);
+        if close_list
+            || notes_changed
+            || visible != should_be_visible(&handle)
+            || hotkeys::out_of_date(&handle)
         {
             let main = handle.clone();
             let sent = handle.run_on_main_thread(move || {
@@ -137,6 +144,7 @@ pub fn follow_game(handle: AppHandle) {
                 }
                 hotkeys::sync(&main);
                 update(&main);
+                notes::update(&main);
             });
             if sent.is_err() {
                 return;

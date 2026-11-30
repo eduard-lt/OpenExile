@@ -1,4 +1,5 @@
-//! The preset list: the user's saved searches, shown over the game on a hotkey.
+//! The preset list: the user's saved searches and favorite links, shown over the game on
+//! a hotkey.
 //!
 //! It is its own window, not a mode of the status overlay. The overlay never takes clicks
 //! or the focus, so the game keeps both. The list needs both while it is open (a click to
@@ -7,14 +8,16 @@
 //!
 //! Picking a search only puts its text on the clipboard. The user pastes it with Ctrl+V:
 //! the app never types into the game (docs/RULES.md, one action per key press).
+//! Picking a favorite opens it in the browser (see links.rs).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
+use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 use windows::Win32::Foundation::HWND;
 
-use crate::settings::Preset;
+use crate::settings::{Favorite, Preset, Settings};
 use crate::{clipboard, game, App};
 
 /// What the app keeps about the list while running.
@@ -26,6 +29,20 @@ pub struct ListState {
     had_focus: AtomicBool,
     /// Size of the list as its page last measured it, in unscaled (CSS) pixels.
     panel: Mutex<Option<(f64, f64)>>,
+}
+
+/// What the list shows. Mirrors `ListContent` in src/PresetList.vue.
+#[derive(Clone, Serialize)]
+pub struct ListContent {
+    presets: Vec<Preset>,
+    favorites: Vec<Favorite>,
+}
+
+fn content(settings: &Settings) -> ListContent {
+    ListContent {
+        presets: settings.presets.clone(),
+        favorites: settings.favorites.clone(),
+    }
 }
 
 /// Used until the page has measured itself.
@@ -89,9 +106,9 @@ fn open(handle: &AppHandle) {
         return;
     };
     let app = handle.state::<App>();
-    let presets = app.settings.lock().unwrap().presets.clone();
-    // Sent first, so the page shows the current presets by the time the window is up.
-    if let Err(error) = handle.emit_to("presets", "presets://opened", presets) {
+    let shown = content(&app.settings.lock().unwrap());
+    // Sent first, so the page shows the current list by the time the window is up.
+    if let Err(error) = handle.emit_to("presets", "presets://opened", shown) {
         eprintln!("could not send the presets: {error}");
     }
     let list = state(handle);
@@ -149,8 +166,8 @@ pub fn lost_focus(handle: &AppHandle) -> bool {
 }
 
 #[tauri::command]
-pub fn saved_presets(handle: AppHandle) -> Vec<Preset> {
-    handle.state::<App>().settings.lock().unwrap().presets.clone()
+pub fn saved_presets(handle: AppHandle) -> ListContent {
+    content(&handle.state::<App>().settings.lock().unwrap())
 }
 
 /// The user clicked a preset: its search goes on the clipboard and the list closes.

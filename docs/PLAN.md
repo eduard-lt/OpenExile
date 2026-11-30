@@ -95,7 +95,8 @@ Build order:
    well, revisit the stack before building more.
 2. **App shell:** main window, settings storage, hotkey editor, tray icon.
 3. **Regex:** builders, presets, overlay.
-4. **Quick tools:** trade links, favorites, notes.
+4. **Quick tools:** trade links, favorites, notes. Trade links wait for the decision on
+   the trade site's endpoints (see [RULES.md](RULES.md)).
 5. **Scroll features:** checked against [RULES.md](RULES.md).
 6. **First public release:** installer, README, contributing guide, GGG notice.
 
@@ -199,6 +200,53 @@ the owner's in-game test.**
   clipboard text; empty state.
 - Tests: `npm test`, `cargo test`. Checklists: [REGEX-TEST.md](REGEX-TEST.md),
   [REGEX-OVERLAY-TEST.md](REGEX-OVERLAY-TEST.md).
+
+#### Quick tools result
+
+**Status: favorites and the notes overlay built, waiting for the owner's in-game test.
+Trade links are not part of this step** (they need the trade site's endpoints, an open
+decision before 0.2; see [RULES.md](RULES.md)).
+
+- Favorites (defined on 2026-12-01, since the roadmap only says "Favorites"): saved links
+  with a name and a link, such as build guides, poe.ninja pages, trade searches made on
+  the trade site, and wiki pages. A new Favorites page in the main window adds, edits,
+  deletes (two clicks) and reorders them. They are stored in the settings file.
+- Opening a favorite starts the default browser. Only `http://` and `https://` links can
+  be saved or opened, with no spaces, quotes, backslashes or user name before the site
+  (`https://a@b`), at most 2048 characters. The Rust side checks again when saving and
+  opening, and only opens links that are saved as favorites, so a page cannot ask the app
+  to start a program or open a file. The app fetches nothing from these links.
+- Favorites in game are a section at the bottom of the F8 list, not a hotkey of their
+  own. Why: one key to remember, and that list already is a window that takes clicks and
+  gives the focus back; a second clickable window would repeat it. The F8 hotkey is now
+  called "Saved searches and favorites". Clicking a favorite opens it, then the list
+  closes without giving the focus back to the game, so the browser can come to the front.
+- Notes: a new Notes page in the main window with several named plain-text notes. Typing
+  is saved shortly after it stops and when leaving the note. One note is marked
+  "in game"; moving or deleting notes keeps that mark on the same note.
+- Notes overlay: a new hotkey (default F9) shows the chosen note on the right side of the
+  game, a fifth of the way down (below the minimap), and the same key hides it. It is
+  its own window, like the status overlay: read-only, click-through, never takes the
+  focus, shown only while the game is the active window, and hidden when off (no frame
+  rate cost). Its window is only as big as the note; a note taller than the game is cut
+  off, since a window that takes no clicks cannot scroll.
+- A second, optional hotkey "Next note" (not set by default) switches the shown note to
+  the next one while the notes are on, and remembers the choice. Not a cycling macro in
+  the RULES.md sense: it does not touch the game.
+- Older settings files load unchanged: the new fields (favorites, notes, the shown note,
+  the two hotkeys) take defaults when missing. If a player had already set F9 for
+  another action, the hotkeys clash and the app falls back to the default hotkeys with a
+  warning.
+- Checked on 2026-12-01: unit tests (settings round trip with favorites and notes, older
+  files, link checks in Rust and TypeScript, notes placement, next note, hotkey rules).
+  In the browser preview with a stand-in for the app: the Favorites page (add, refused
+  links, edit, move, delete, Open), the Notes page (typing saves, switching notes and
+  tabs keeps text, show in game, move, delete), the Settings hotkey rows, the F8 list
+  with favorites, and the notes panel. Not checked against a stand-in game window: the
+  owner was in a League of Legends match, and that test would have taken the focus and
+  sent keys to it. Still to check: everything in game, and the notes window's
+  click-through and placement.
+- Tests: `npm test`, `cargo test`. Checklist: [QUICK-TOOLS-TEST.md](QUICK-TOOLS-TEST.md).
 
 ### 0.2 Trade and economy
 

@@ -15,6 +15,10 @@ pub struct Hotkeys {
     pub copy_item: String,
     /// Opens the list of saved searches over the game.
     pub open_presets: String,
+    /// Shows or hides the chosen note over the game.
+    pub toggle_notes: String,
+    /// Switches the shown note to the next one. Not set by default.
+    pub next_note: String,
     pub quit: String,
 }
 
@@ -24,6 +28,8 @@ impl Default for Hotkeys {
             toggle_overlay: "F6".into(),
             copy_item: "F7".into(),
             open_presets: "F8".into(),
+            toggle_notes: "F9".into(),
+            next_note: String::new(),
             quit: "Ctrl+Shift+F6".into(),
         }
     }
@@ -54,6 +60,24 @@ pub struct Preset {
     pub search: String,
 }
 
+/// A link the player uses often, such as a build guide or a trade search.
+/// Every field has a default, so a file missing one still loads.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Favorite {
+    pub name: String,
+    /// Only http and https links are opened (see `links::check_url`).
+    pub url: String,
+}
+
+/// Plain text the player can show over the game, such as a leveling route.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Note {
+    pub name: String,
+    pub text: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -63,6 +87,10 @@ pub struct Settings {
     /// Start with only the tray icon.
     pub start_minimized: bool,
     pub presets: Vec<Preset>,
+    pub favorites: Vec<Favorite>,
+    pub notes: Vec<Note>,
+    /// Which note the notes hotkey shows (an index into `notes`).
+    pub shown_note: usize,
 }
 
 impl Default for Settings {
@@ -72,6 +100,9 @@ impl Default for Settings {
             close_to_tray: true,
             start_minimized: false,
             presets: Vec::new(),
+            favorites: Vec::new(),
+            notes: Vec::new(),
+            shown_note: 0,
         }
     }
 }
@@ -145,6 +176,20 @@ mod tests {
             minimums: BTreeMap::new(),
             search: "\"!fir\"".into(),
         });
+        settings.favorites.push(Favorite {
+            name: "Build guide".into(),
+            url: "https://poe.ninja/poe2/builds".into(),
+        });
+        settings.notes.push(Note {
+            name: "Act 1".into(),
+            text: "Clearfell: take the waypoint
+Then the Grelwood".into(),
+        });
+        settings.notes.push(Note {
+            name: "Crafting".into(),
+            text: String::new(),
+        });
+        settings.shown_note = 1;
         save(&path, &settings).unwrap();
         assert_eq!(load(&path), (settings, None));
         fs::remove_dir_all(folder).unwrap();
@@ -156,7 +201,29 @@ mod tests {
         assert_eq!(settings.hotkeys.copy_item, "");
         assert_eq!(settings.hotkeys.toggle_overlay, "F6");
         assert_eq!(settings.hotkeys.open_presets, "F8");
+        assert_eq!(settings.hotkeys.toggle_notes, "F9");
+        assert_eq!(settings.hotkeys.next_note, "");
         assert!(settings.close_to_tray);
+    }
+
+    #[test]
+    fn files_from_before_favorites_and_notes_still_load() {
+        // A settings file as the regex step wrote it.
+        let text = r#"{"hotkeys":{"toggleOverlay":"F6","copyItem":"F7","openPresets":"F8","quit":"Ctrl+Shift+F6"},"closeToTray":true,"startMinimized":false,"presets":[]}"#;
+        let settings: Settings = serde_json::from_str(text).unwrap();
+        assert!(settings.favorites.is_empty());
+        assert!(settings.notes.is_empty());
+        assert_eq!(settings.shown_note, 0);
+        assert_eq!(settings.hotkeys.toggle_notes, "F9");
+    }
+
+    #[test]
+    fn a_favorite_or_note_with_a_missing_field_still_loads() {
+        let text = r#"{"favorites":[{"name":"Wiki"}],"notes":[{"text":"route"}]}"#;
+        let settings: Settings = serde_json::from_str(text).unwrap();
+        assert_eq!(settings.favorites[0].url, "");
+        assert_eq!(settings.notes[0].name, "");
+        assert_eq!(settings.notes[0].text, "route");
     }
 
     #[test]

@@ -3,11 +3,20 @@ import { computed, nextTick, onMounted, ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { groupPresets, type Preset } from "./regex/presets.ts";
+import { displayName, type Favorite } from "./quick/favorites.ts";
 
 // The list over the game (src-tauri/src/preset_list.rs). Clicking a search copies it;
 // the user pastes it into the game with Ctrl+V. Nothing is typed into the game.
+// Clicking a favorite opens it in the browser.
+
+// Mirrors `ListContent` in src-tauri/src/preset_list.rs.
+interface ListContent {
+  presets: Preset[];
+  favorites: Favorite[];
+}
 
 const presets = ref<Preset[]>([]);
+const favorites = ref<Favorite[]>([]);
 const error = ref("");
 const panel = ref<HTMLElement>();
 const groups = computed(() => groupPresets(presets.value));
@@ -21,6 +30,15 @@ async function pick(preset: Preset) {
   }
 }
 
+async function openFavorite(favorite: Favorite) {
+  error.value = "";
+  try {
+    await invoke("open_favorite", { url: favorite.url });
+  } catch (reason) {
+    error.value = String(reason);
+  }
+}
+
 function onKey(event: KeyboardEvent) {
   if (event.key === "Escape") {
     event.preventDefault();
@@ -28,8 +46,9 @@ function onKey(event: KeyboardEvent) {
   }
 }
 
-async function showPresets(next: Preset[]) {
-  presets.value = next;
+async function showList(next: ListContent) {
+  presets.value = next.presets;
+  favorites.value = next.favorites;
   error.value = "";
   await nextTick();
   // Enter picks the first search at once; Tab moves through the others.
@@ -43,15 +62,19 @@ onMounted(async () => {
     const { offsetWidth: width, offsetHeight: height } = panel.value!;
     void invoke("preset_list_size", { width, height });
   }).observe(panel.value!);
-  await listen<Preset[]>("presets://opened", (event) => void showPresets(event.payload));
-  presets.value = await invoke<Preset[]>("saved_presets");
+  await listen<ListContent>("presets://opened", (event) => void showList(event.payload));
+  const first = await invoke<ListContent>("saved_presets");
+  presets.value = first.presets;
+  favorites.value = first.favorites;
 });
 </script>
 
 <template>
   <main ref="panel" class="panel">
     <h1>Saved searches</h1>
-    <p class="help">Click one to copy it, then press Ctrl+V in the game's search box. Esc closes.</p>
+    <p class="help">
+      Click a search to copy it, then press Ctrl+V in the game's search box. Esc closes.
+    </p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="groups.length === 0" class="empty">
       No saved searches yet. Save presets on the Waystones, Tablets, Relics, Campaign or Vendor page
@@ -68,6 +91,20 @@ onMounted(async () => {
       >
         <span class="name">{{ preset.name }}</span>
         <span class="search">{{ preset.search }}</span>
+      </button>
+    </section>
+    <section v-if="favorites.length" class="favorites">
+      <h2>Favorites</h2>
+      <p class="help">Opens in your browser.</p>
+      <button
+        v-for="(favorite, index) in favorites"
+        :key="index"
+        type="button"
+        :title="favorite.url"
+        @click="openFavorite(favorite)"
+      >
+        <span class="name">{{ displayName(favorite) }}</span>
+        <span class="search">{{ favorite.url }}</span>
       </button>
     </section>
   </main>
