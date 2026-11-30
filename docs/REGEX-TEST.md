@@ -58,3 +58,12 @@ Open the **Relics** page, at the Relic Altar or with relics in the stash.
       Monsters deal…". Check both light up.
 - [ ] **Avoid** every modifier (186 characters): only relics without modifiers light up.
 - [ ] Paste a relic copied with Ctrl+Alt+C into the chat.
+
+## 8. Presets
+
+- [ ] Choose some modifiers, type a name, **Save preset**. Close OpenExile fully (Quit in
+      the tray) and start it again: the preset is still listed.
+- [ ] **Clear**, then **Load** the preset: the same modifiers are marked and the search
+      text matches.
+- [ ] Save again under the same name with other modifiers: it replaces the old one.
+- [ ] **Delete** removes it.

@@ -1,5 +1,6 @@
 //! Settings, stored as one JSON file on the user's PC.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::Path;
@@ -25,6 +26,28 @@ impl Default for Hotkeys {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Choice {
+    Want,
+    Avoid,
+}
+
+/// A saved search from one of the regex builders.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Preset {
+    pub name: String,
+    /// Which builder made it, such as "waystones".
+    pub item: String,
+    /// Modifier id to choice, so the builder can show the preset again.
+    pub choices: BTreeMap<String, Choice>,
+    #[serde(default)]
+    pub want_all: bool,
+    /// The finished search text, for use without the builder.
+    pub search: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -33,6 +56,7 @@ pub struct Settings {
     pub close_to_tray: bool,
     /// Start with only the tray icon.
     pub start_minimized: bool,
+    pub presets: Vec<Preset>,
 }
 
 impl Default for Settings {
@@ -41,6 +65,7 @@ impl Default for Settings {
             hotkeys: Hotkeys::default(),
             close_to_tray: true,
             start_minimized: false,
+            presets: Vec::new(),
         }
     }
 }
@@ -106,6 +131,13 @@ mod tests {
         settings.hotkeys.copy_item = "Ctrl+KeyD".into();
         save(&path, &settings).unwrap();
         settings.start_minimized = true;
+        settings.presets.push(Preset {
+            name: "No reflect".into(),
+            item: "waystones".into(),
+            choices: BTreeMap::from([("MapMonsterFireDamage".into(), Choice::Avoid)]),
+            want_all: false,
+            search: "\"!fir\"".into(),
+        });
         save(&path, &settings).unwrap();
         assert_eq!(load(&path), (settings, None));
         fs::remove_dir_all(folder).unwrap();

@@ -140,7 +140,7 @@ Build order:
 #### Regex result
 
 **Status: waystone, tablet and relic builders built, waiting for the owner's in-game
-test.** Still to build: campaign and vendor builders, presets, the regex overlay.
+test.** Presets added. Still to build: campaign and vendor builders, the regex overlay.
 
 - Each builder is a page in the main window (Waystones, Tablets, Relics). Each modifier
   gets Want or Avoid; the page shows the search text, its length and a Copy button.
@@ -159,7 +159,10 @@ test.** Still to build: campaign and vendor builders, presets, the regex overlay
 - Not known yet: each item's other text (tier, revives and similar lines) is written
   from memory, and random rare names could contain a piece. Copied items and the test
   show whether this matters.
-- Chosen modifiers are not saved yet; that comes with presets.
+- Presets: a name, the item, the choices and the finished search text, stored in the
+  settings file. Saving under an existing name for the same item replaces it. Loading
+  one after a game update skips modifiers that no longer exist and says how many.
+  The stored search text is there for the overlay.
 - Tests: `npm test`. Checklist: [REGEX-TEST.md](REGEX-TEST.md).
 
 ### 0.2 Trade and economy

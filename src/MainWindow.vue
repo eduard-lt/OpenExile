@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { capture, label } from "./hotkeys";
 import { searchItems } from "./regex/items.ts";
+import type { Preset } from "./regex/presets.ts";
 import SearchBuilder from "./SearchBuilder.vue";
 
 // These mirror `Settings` and `Status` on the Rust side.
@@ -12,6 +13,7 @@ interface Settings {
   hotkeys: { toggleOverlay: string; copyItem: string; quit: string };
   closeToTray: boolean;
   startMinimized: boolean;
+  presets: Preset[];
 }
 interface Status {
   settings: Settings;
@@ -61,6 +63,10 @@ async function save(next: Settings) {
 function setHotkey(id: ActionId, keys: string) {
   const current = settings.value!;
   void save({ ...current, hotkeys: { ...current.hotkeys, [id]: keys } });
+}
+
+function setPresets(presets: Preset[]) {
+  void save({ ...settings.value!, presets });
 }
 
 function setOption(name: "closeToTray" | "startMinimized", event: Event) {
@@ -116,7 +122,12 @@ onUnmounted(() => window.removeEventListener("keydown", onKey, true));
     <main v-if="searchItem">
       <!-- Keeps each item's choices while switching pages. -->
       <KeepAlive>
-        <SearchBuilder :key="searchItem.id" :item="searchItem" />
+        <SearchBuilder
+          :key="searchItem.id"
+          :item="searchItem"
+          :presets="settings?.presets"
+          @update:presets="setPresets"
+        />
       </KeepAlive>
     </main>
 
