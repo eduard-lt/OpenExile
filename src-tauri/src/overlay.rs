@@ -7,7 +7,7 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow};
 
-use crate::{game, hotkeys, App};
+use crate::{game, game_active, hotkeys, preset_list, App};
 
 /// What the overlay page shows. Mirrors `Report` in src/Overlay.vue.
 #[derive(Clone, Serialize)]
@@ -33,6 +33,7 @@ fn key_help(app: &App) -> String {
     [
         (hotkeys.toggle_overlay, "show/hide"),
         (hotkeys.copy_item, "copy hovered item"),
+        (hotkeys.open_presets, "saved searches"),
         (hotkeys.quit, "quit"),
     ]
     .into_iter()
@@ -91,8 +92,9 @@ fn place(window: &WebviewWindow, area: game::Area, panel: (f64, f64)) -> tauri::
 }
 
 /// The overlay belongs on screen only if the user left it on and the game is active.
+/// It stays up while the preset list has the focus, since that list sits over the game.
 fn should_be_visible(handle: &AppHandle) -> bool {
-    handle.state::<App>().wanted.load(Ordering::SeqCst) && game::is_foreground()
+    handle.state::<App>().wanted.load(Ordering::SeqCst) && game_active(handle)
 }
 
 /// Shows the overlay over the game, or hides it. Call on the main thread.
@@ -118,15 +120,21 @@ fn update(handle: &AppHandle) {
     }
 }
 
-/// Follows the active window: hides or shows the overlay and releases or claims the
-/// hotkeys. Only asks Windows which window is active; nothing is read from the screen.
+/// Follows the active window: hides or shows the overlay, releases or claims the
+/// hotkeys, and closes the preset list when the user moves to another window. Only asks Windows which window is active; nothing is read from the screen.
 pub fn follow_game(handle: AppHandle) {
     thread::spawn(move || loop {
         sleep(Duration::from_millis(200));
         let visible = window(&handle).is_visible().unwrap_or(false);
-        if visible != should_be_visible(&handle) || hotkeys::out_of_date(&handle) {
+        let close_list = preset_list::lost_focus(&handle);
+        if close_list || visible != should_be_visible(&handle) || hotkeys::out_of_date(&handle)
+        {
             let main = handle.clone();
             let sent = handle.run_on_main_thread(move || {
+                if close_list {
+                    // The user moved to another window; leave the focus where they put it.
+                    preset_list::close(&main, false);
+                }
                 hotkeys::sync(&main);
                 update(&main);
             });

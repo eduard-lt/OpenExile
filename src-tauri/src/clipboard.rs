@@ -160,3 +160,24 @@ pub fn text() -> Option<String> {
         .collect();
     Some(String::from_utf16_lossy(&wide))
 }
+
+/// Puts text on the clipboard, replacing what was there. Used when the user picks a saved
+/// search: they asked for it to be copied, so nothing is put back afterwards.
+pub fn set_text(text: &str) -> bool {
+    let Some(_open) = Open::new() else {
+        return false;
+    };
+    if unsafe { EmptyClipboard() }.is_err() {
+        return false;
+    }
+    let bytes = text
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    write(&Entry {
+        format: CF_UNICODETEXT.0.into(),
+        bytes,
+    })
+    .is_ok()
+}

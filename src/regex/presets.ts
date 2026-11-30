@@ -40,3 +40,31 @@ export function knownChoices(
   const kept = entries.filter(([id]) => known.has(id));
   return { choices: Object.fromEntries(kept), dropped: entries.length - kept.length };
 }
+
+/** The builders in the order the preset list shows them, with their page names. */
+export const presetGroups: { item: string; title: string }[] = [
+  { item: "waystones", title: "Waystones" },
+  { item: "tablets", title: "Tablets" },
+  { item: "relics", title: "Relics" },
+  { item: "campaign", title: "Campaign" },
+  { item: "vendor", title: "Vendor" },
+];
+
+/**
+ * Presets grouped by builder for the list over the game, names in alphabetical order.
+ * Empty groups are left out. Presets of an unknown builder (say, from a newer version)
+ * come last under their stored name, so nothing saved goes missing.
+ */
+export function groupPresets(presets: Preset[]): { title: string; presets: Preset[] }[] {
+  const known = new Set(presetGroups.map((group) => group.item));
+  const others = [...new Set(presets.map((p) => p.item).filter((item) => !known.has(item)))];
+  const groups = [...presetGroups, ...others.map((item) => ({ item, title: item }))];
+  const byName = (a: Preset, b: Preset) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+  return groups
+    .map((group) => ({
+      title: group.title,
+      presets: presets.filter((p) => p.item === group.item).sort(byName),
+    }))
+    .filter((group) => group.presets.length > 0);
+}

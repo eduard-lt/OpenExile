@@ -11,7 +11,7 @@ import SearchBuilder from "./SearchBuilder.vue";
 
 // These mirror `Settings` and `Status` on the Rust side.
 interface Settings {
-  hotkeys: { toggleOverlay: string; copyItem: string; quit: string };
+  hotkeys: { toggleOverlay: string; copyItem: string; openPresets: string; quit: string };
   closeToTray: boolean;
   startMinimized: boolean;
   presets: Preset[];
@@ -29,6 +29,11 @@ const actions: { id: ActionId; name: string; help: string }[] = [
     id: "copyItem",
     name: "Copy hovered item",
     help: "Sends one Ctrl+C to the game, reads the item once, puts your clipboard back.",
+  },
+  {
+    id: "openPresets",
+    name: "Saved searches",
+    help: "Lists your presets over the game. Click one to copy it, then paste with Ctrl+V.",
   },
   { id: "quit", name: "Quit OpenExile", help: "Same as Quit in the tray menu." },
 ];

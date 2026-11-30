@@ -8,6 +8,7 @@ mod game;
 mod hotkeys;
 mod item_copy;
 mod overlay;
+mod preset_list;
 mod settings;
 mod tray;
 
@@ -39,6 +40,13 @@ pub struct App {
     wanted: AtomicBool,
     /// Stops a second copy from starting while one is running.
     copying: AtomicBool,
+    preset_list: preset_list::ListState,
+}
+
+/// The game counts as active while it is the active window, and also while the preset
+/// list over it is: hotkeys stay claimed and the overlay stays up.
+pub fn game_active(handle: &AppHandle) -> bool {
+    game::is_foreground() || preset_list::has_focus(handle)
 }
 
 /// What the main window shows. Mirrors `Status` in src/MainWindow.vue.
@@ -91,6 +99,7 @@ pub fn run() {
                     match hotkeys::action_for(handle, shortcut) {
                         Some(Action::ToggleOverlay) => overlay::toggle(handle),
                         Some(Action::CopyItem) => item_copy::on_hotkey(handle.clone()),
+                        Some(Action::OpenPresets) => preset_list::toggle(handle),
                         Some(Action::Quit) => handle.exit(0),
                         None => {}
                     }
@@ -101,7 +110,11 @@ pub fn run() {
             get_status,
             save_settings,
             overlay::current_report,
-            overlay::panel_size
+            overlay::panel_size,
+            preset_list::saved_presets,
+            preset_list::use_preset,
+            preset_list::close_presets,
+            preset_list::preset_list_size
         ])
         .setup(|app| {
             let settings_path = app.path().app_config_dir()?.join("settings.json");
@@ -121,6 +134,7 @@ pub fn run() {
                 panel: Mutex::default(),
                 wanted: AtomicBool::new(false),
                 copying: AtomicBool::new(false),
+                preset_list: Default::default(),
             });
             // Windows are created only now ("create": false in tauri.conf.json): a page can
             // call in while another window is still being built, so the state must exist.
