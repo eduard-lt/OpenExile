@@ -256,9 +256,11 @@ Settings.
 - **Stash tab scroll:** while the chosen key (Ctrl by default; Ctrl, Shift or Alt) is
   held, each wheel notch over the game sends one Left (wheel up) or Right (wheel down)
   arrow key press, which switches one stash tab.
-- **Scroll click:** while its key (Shift by default; Ctrl, Shift or Alt) is held, each
+- **Scroll click:** while its key (Ctrl by default; Ctrl, Shift or Alt) is held, each
   wheel notch over the game sends one left click where the mouse is. The click carries
-  the keys the player is holding, so holding Ctrl as well gives the game a Ctrl+click.
+  the keys the player is holding, so with Ctrl the game gets a Ctrl+click, which moves
+  an item between the stash and the inventory. The two features cannot share a key
+  while both are on; turning on the second one picks a free key for it.
 
 How both follow [RULES.md](RULES.md):
 

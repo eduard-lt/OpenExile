@@ -11,6 +11,7 @@ mod links;
 mod notes;
 mod overlay;
 mod preset_list;
+mod scroll;
 mod settings;
 mod tray;
 
@@ -74,6 +75,7 @@ fn get_status(app: State<'_, App>) -> Status {
 fn save_settings(handle: AppHandle, settings: Settings) -> Result<(), String> {
     let app = handle.state::<App>();
     let bindings = hotkeys::parse(&settings.hotkeys)?;
+    scroll::check(&settings.scroll)?;
     for favorite in &settings.favorites {
         links::check_url(&favorite.url)
             .map_err(|reason| format!("Favorite \"{}\": {reason}", favorite.name))?;
@@ -86,6 +88,7 @@ fn save_settings(handle: AppHandle, settings: Settings) -> Result<(), String> {
     }
     settings::save(&app.settings_path, &settings)
         .map_err(|error| format!("Could not save your settings: {error}"))?;
+    scroll::configure(&settings.scroll);
     *app.settings.lock().unwrap() = settings;
     overlay::refresh(&handle);
     notes::refresh(&handle);
@@ -136,6 +139,11 @@ pub fn run() {
                 settings.hotkeys = Default::default();
                 warning = Some(format!("{reason} The default hotkeys are in use."));
             }
+            if let Err(reason) = scroll::check(&settings.scroll) {
+                settings.scroll = Default::default();
+                warning = Some(format!("{reason} Both scroll features are off."));
+            }
+            scroll::configure(&settings.scroll);
             let start_minimized = settings.start_minimized;
             app.manage(App {
                 settings: Mutex::new(settings),

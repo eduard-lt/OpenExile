@@ -7,7 +7,7 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow};
 
-use crate::{game, game_active, hotkeys, notes, preset_list, App};
+use crate::{game, game_active, hotkeys, notes, preset_list, scroll, App};
 
 /// What the overlay page shows. Mirrors `Report` in src/Overlay.vue.
 #[derive(Clone, Serialize)]
@@ -128,6 +128,8 @@ fn update(handle: &AppHandle) {
 pub fn follow_game(handle: AppHandle) {
     thread::spawn(move || loop {
         sleep(Duration::from_millis(200));
+        // The wheel is watched only while the game is active (see scroll.rs).
+        scroll::sync();
         let visible = window(&handle).is_visible().unwrap_or(false);
         let close_list = preset_list::lost_focus(&handle);
         let notes_changed = notes::is_visible(&handle) != notes::should_be_visible(&handle);
