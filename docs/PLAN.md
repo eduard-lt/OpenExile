@@ -1,6 +1,6 @@
 # OpenExile plan
 
-Last updated: 2026-12-01
+Last updated: 2026-12-15
 
 ## Why
 
@@ -247,6 +247,63 @@ decision before 0.2; see [RULES.md](RULES.md)).
   sent keys to it. Still to check: everything in game, and the notes window's
   click-through and placement.
 - Tests: `npm test`, `cargo test`. Checklist: [QUICK-TOOLS-TEST.md](QUICK-TOOLS-TEST.md).
+
+#### Scroll features and RULES.md
+
+Written before the code (2026-12-15). Both features are off by default and turned on in
+Settings.
+
+- **Stash tab scroll:** while the chosen key (Ctrl by default; Ctrl, Shift or Alt) is
+  held, each wheel notch over the game sends one Left (wheel up) or Right (wheel down)
+  arrow key press, which switches one stash tab.
+- **Scroll click:** while its key (Ctrl by default; Ctrl, Shift or Alt) is held, each
+  wheel notch over the game sends one left click where the mouse is. The click carries
+  the keys the player is holding, so with Ctrl the game gets a Ctrl+click, which moves
+  an item between the stash and the inventory. The two features cannot share a key
+  while both are on; turning on the second one picks a free key for it.
+
+How both follow [RULES.md](RULES.md):
+
+- Started by hand: only a real wheel notch from the player's mouse starts an action.
+  Wheel input sent by other programs is ignored. Nothing runs on a timer, repeats or
+  waits in a queue.
+- One fixed function, one action: one notch gives at most one arrow press or one click.
+  A notch that comes less than 30 ms after the last one is dropped, not saved for later,
+  so one flick of a free-spinning wheel cannot turn into many actions (owner,
+  2026-12-15, for scroll click; the same cap is used for stash tab scroll). Mice that
+  report part-notches add them up to one full notch first.
+- Scroll click fits "one invocation, one action" because each notch is the invocation,
+  not the held key (owner's decision, 2026-12-15).
+- Only while Path of Exile 2 is the active window and the mouse is over it. The wheel
+  is only watched while a feature is on and the game is active; otherwise the app does
+  not look at the mouse at all.
+- While the chosen key is held over the game, the wheel notch itself is kept from the
+  game, so the game sees only the one action, not a scroll as well.
+- No screen, clipboard, log, memory or game file is read.
+
+#### Scroll features result
+
+**Status: stash tab scroll and scroll click built, waiting for the owner's in-game
+test.**
+
+- Settings has a new **Scroll features** section: a box to turn each feature on and the
+  key to hold (Ctrl, Shift or Alt). Older settings files load with both off.
+- How it works: while a feature is on and the game is the active window, the app installs
+  a Windows mouse hook (checked five times a second, with the overlay). It is removed
+  when the game is not active or both features are off.
+- Stash tab scroll lets go of the held key around the arrow press and presses it again,
+  so the game gets a plain Left or Right. Whether the game would also take Ctrl+arrow is
+  not known; the in-game test shows if this matters.
+- Debug builds only: setting `OPENEXILE_ACCEPT_SIMULATED_WHEEL` lets a test drive the
+  hook with simulated wheel input. Release builds always ignore it.
+- Checked on 2026-12-15: unit tests for the notch counting (part-notches, one action per
+  event, the 30 ms cap, a free-spinning burst giving one action), which key picks which
+  feature, refusing one key for both, and older settings files. `cargo test` (38 tests)
+  compiles and passes on the owner's PC; `npm test` (39) and the page build pass. Not
+  checked against a stand-in
+  window: the real game was running, and a stand-in with the same title, or simulated
+  wheel and clicks, could have reached it. Still to check: everything in game.
+- Tests: `npm test`, `cargo test`. Checklist: [SCROLL-TEST.md](SCROLL-TEST.md).
 
 ### 0.2 Trade and economy
 

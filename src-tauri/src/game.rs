@@ -1,4 +1,4 @@
-//! Finding the game window and sending the copy keys. Nothing here reads game memory
+//! Finding the game window and sending the copy keys, arrow keys and clicks. Nothing here reads game memory
 //! or game files; it only asks Windows about windows and sends a key press.
 
 use std::mem::size_of;
@@ -9,13 +9,16 @@ use windows::core::w;
 use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT,
-    KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, VIRTUAL_KEY, VK_C, VK_CONTROL, VK_LWIN,
-    VK_MENU, VK_RWIN, VK_SHIFT,
+    GetAsyncKeyState, MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE,
+    KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC,
+    MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEINPUT, MOUSE_EVENT_FLAGS, VIRTUAL_KEY, VK_C,
+    VK_CONTROL, VK_LEFT, VK_LWIN, VK_MENU, VK_RIGHT, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowW, GetClientRect, GetForegroundWindow, IsIconic, SetForegroundWindow,
 };
+
+use crate::settings::HeldKey;
 
 /// The game's drawing area in physical screen pixels.
 pub struct Area {
@@ -116,4 +119,52 @@ pub fn send_copy() -> bool {
     ];
     let sent = unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
     sent as usize == inputs.len()
+}
+
+fn send(inputs: &[INPUT]) -> bool {
+    let sent = unsafe { SendInput(inputs, size_of::<INPUT>() as i32) };
+    sent as usize == inputs.len()
+}
+
+/// Sends one Left (previous) or Right (next) arrow key press, which switches one stash
+/// tab. The held key is let go around the arrow and pressed again right after, so the
+/// game sees a plain arrow and not, say, Ctrl+Right. All four inputs go in one batch, so
+/// no other input can land in between.
+pub fn send_tab_switch(previous: bool, held: HeldKey) -> bool {
+    let arrow = if previous { VK_LEFT } else { VK_RIGHT };
+    let held = match held {
+        HeldKey::Ctrl => VK_CONTROL,
+        HeldKey::Shift => VK_SHIFT,
+        HeldKey::Alt => VK_MENU,
+    };
+    send(&[
+        key(held, KEYEVENTF_KEYUP),
+        // Arrow keys are "extended" keys; without the flag Windows may read the
+        // number pad's arrows.
+        key(arrow, KEYEVENTF_EXTENDEDKEY),
+        key(arrow, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP),
+        key(held, KEYBD_EVENT_FLAGS(0)),
+    ])
+}
+
+fn mouse(flags: MOUSE_EVENT_FLAGS) -> INPUT {
+    INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 {
+            mi: MOUSEINPUT {
+                dx: 0,
+                dy: 0,
+                mouseData: 0,
+                dwFlags: flags,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    }
+}
+
+/// Sends one left click where the mouse is. It does not move the mouse, and the keys the
+/// player holds (such as Ctrl) stay held, so the game reads it as, say, Ctrl+click.
+pub fn send_click() -> bool {
+    send(&[mouse(MOUSEEVENTF_LEFTDOWN), mouse(MOUSEEVENTF_LEFTUP)])
 }

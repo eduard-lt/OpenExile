@@ -8,6 +8,7 @@ import { searchItems } from "./regex/items.ts";
 import type { Preset } from "./regex/presets.ts";
 import type { Favorite } from "./quick/favorites.ts";
 import type { Note } from "./quick/notes.ts";
+import { type HeldKey, heldKeys, type Scroll, withFeature } from "./scroll.ts";
 import FavoritesPage from "./FavoritesPage.vue";
 import GearBuilder from "./GearBuilder.vue";
 import NotesPage from "./NotesPage.vue";
@@ -29,6 +30,7 @@ interface Settings {
   favorites: Favorite[];
   notes: Note[];
   shownNote: number;
+  scroll: Scroll;
 }
 interface Status {
   settings: Settings;
@@ -114,6 +116,16 @@ function setNotes(notes: Note[], shownNote: number) {
 function setOption(name: "closeToTray" | "startMinimized", event: Event) {
   const checked = (event.target as HTMLInputElement).checked;
   void save({ ...settings.value!, [name]: checked });
+}
+
+function setScrollFeature(feature: "stashTabs" | "scrollClick", event: Event) {
+  const on = (event.target as HTMLInputElement).checked;
+  void save({ ...settings.value!, scroll: withFeature(settings.value!.scroll, feature, on) });
+}
+
+function setScrollKey(name: "stashTabsKey" | "scrollClickKey", event: Event) {
+  const key = (event.target as HTMLSelectElement).value as HeldKey;
+  void save({ ...settings.value!, scroll: { ...settings.value!.scroll, [name]: key } });
 }
 
 function onKey(event: KeyboardEvent) {
@@ -224,6 +236,58 @@ onUnmounted(() => window.removeEventListener("keydown", onKey, true));
             </button>
           </li>
         </ul>
+      </section>
+
+      <section>
+        <h2>Scroll features</h2>
+        <p class="muted">
+          Off until you turn them on. They work only while Path of Exile 2 is the active window
+          and the mouse is over it. Each wheel notch does one thing; notches that come faster
+          than a hand can turn a wheel are skipped.
+        </p>
+        <div class="scroll-row">
+          <label>
+            <input
+              type="checkbox"
+              :checked="settings.scroll.stashTabs"
+              @change="setScrollFeature('stashTabs', $event)"
+            />
+            Stash tab scroll
+          </label>
+          <select
+            aria-label="Key to hold for stash tab scroll"
+            :value="settings.scroll.stashTabsKey"
+            @change="setScrollKey('stashTabsKey', $event)"
+          >
+            <option v-for="key in heldKeys" :key="key" :value="key">Hold {{ key }}</option>
+          </select>
+        </div>
+        <p class="muted">
+          Hold the key and turn the wheel: up goes one stash tab to the left, down one to the
+          right.
+        </p>
+        <div class="scroll-row">
+          <label>
+            <input
+              type="checkbox"
+              :checked="settings.scroll.scrollClick"
+              @change="setScrollFeature('scrollClick', $event)"
+            />
+            Scroll click
+          </label>
+          <select
+            aria-label="Key to hold for scroll click"
+            :value="settings.scroll.scrollClickKey"
+            @change="setScrollKey('scrollClickKey', $event)"
+          >
+            <option v-for="key in heldKeys" :key="key" :value="key">Hold {{ key }}</option>
+          </select>
+        </div>
+        <p class="muted">
+          Hold the key and turn the wheel: each notch clicks once where the mouse is. The game
+          sees the keys you hold, so with Ctrl it is a Ctrl+click, which moves an item between
+          stash and inventory.
+        </p>
       </section>
 
       <section>
@@ -365,6 +429,22 @@ label {
 
 input {
   accent-color: #3fd0c9;
+}
+
+.scroll-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+select {
+  padding: 5px 8px;
+  border: 1px solid #3a4150;
+  border-radius: 6px;
+  background: #1c2029;
+  color: inherit;
+  font: inherit;
 }
 
 footer {

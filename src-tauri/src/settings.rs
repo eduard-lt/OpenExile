@@ -78,6 +78,38 @@ pub struct Note {
     pub text: String,
 }
 
+/// A key the player holds to turn wheel notches into game actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HeldKey {
+    Ctrl,
+    Shift,
+    Alt,
+}
+
+/// Stash tab scroll and scroll click. Both are off by default (see docs/PLAN.md).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Scroll {
+    /// While `stash_tabs_key` is held, each wheel notch presses Left or Right once.
+    pub stash_tabs: bool,
+    pub stash_tabs_key: HeldKey,
+    /// While `scroll_click_key` is held, each wheel notch clicks once where the mouse is.
+    pub scroll_click: bool,
+    pub scroll_click_key: HeldKey,
+}
+
+impl Default for Scroll {
+    fn default() -> Self {
+        Self {
+            stash_tabs: false,
+            stash_tabs_key: HeldKey::Ctrl,
+            scroll_click: false,
+            // Ctrl+click moves an item between the stash and the inventory.
+            scroll_click_key: HeldKey::Ctrl,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -91,6 +123,7 @@ pub struct Settings {
     pub notes: Vec<Note>,
     /// Which note the notes hotkey shows (an index into `notes`).
     pub shown_note: usize,
+    pub scroll: Scroll,
 }
 
 impl Default for Settings {
@@ -103,6 +136,7 @@ impl Default for Settings {
             favorites: Vec::new(),
             notes: Vec::new(),
             shown_note: 0,
+            scroll: Scroll::default(),
         }
     }
 }
@@ -190,6 +224,12 @@ Then the Grelwood".into(),
             text: String::new(),
         });
         settings.shown_note = 1;
+        settings.scroll = Scroll {
+            stash_tabs: true,
+            stash_tabs_key: HeldKey::Alt,
+            scroll_click: true,
+            scroll_click_key: HeldKey::Ctrl,
+        };
         save(&path, &settings).unwrap();
         assert_eq!(load(&path), (settings, None));
         fs::remove_dir_all(folder).unwrap();
@@ -215,6 +255,25 @@ Then the Grelwood".into(),
         assert!(settings.notes.is_empty());
         assert_eq!(settings.shown_note, 0);
         assert_eq!(settings.hotkeys.toggle_notes, "F9");
+    }
+
+    #[test]
+    fn files_from_before_the_scroll_features_load_with_both_off() {
+        let text = r#"{"hotkeys":{"toggleNotes":"F9"},"notes":[],"shownNote":0}"#;
+        let settings: Settings = serde_json::from_str(text).unwrap();
+        assert_eq!(settings.scroll, Scroll::default());
+        assert!(!settings.scroll.stash_tabs);
+        assert!(!settings.scroll.scroll_click);
+        assert_eq!(settings.scroll.stash_tabs_key, HeldKey::Ctrl);
+    }
+
+    #[test]
+    fn scroll_settings_are_stored_with_readable_key_names() {
+        let text = serde_json::to_string(&Scroll::default()).unwrap();
+        assert_eq!(
+            text,
+            r#"{"stashTabs":false,"stashTabsKey":"Ctrl","scrollClick":false,"scrollClickKey":"Ctrl"}"#
+        );
     }
 
     #[test]
