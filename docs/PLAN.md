@@ -24,6 +24,8 @@ built in the open.
 | Settings | One JSON file in `%APPDATA%\io.github.eduard-lt.openexile` |
 | Closing the main window | Keeps the app in the tray (can be turned off) |
 | Overlay at start | Hidden until its hotkey is pressed, so it costs no frame rate |
+| Installer | NSIS setup.exe, installed per user (no administrator rights), not code-signed in 0.1 (2026-12-15, see [First release result](#first-release-result)) |
+| Releases | A `v*` tag builds a draft GitHub release; the owner publishes it by hand |
 | Regex builder data | [RePoE PoE2 export](https://repoe-fork.github.io/poe2/), shipped with the app (owner, 2026-11-29). See [Regex builder data](#regex-builder-data) |
 
 ## Architecture
@@ -305,6 +307,36 @@ test.**
   wheel and clicks, could have reached it. Still to check: everything in game.
 - Tests: `npm test`, `cargo test`. Checklist: [SCROLL-TEST.md](SCROLL-TEST.md).
 
+#### First release result
+
+**Status: installer, README, contributing guide and the release workflow built, waiting
+for the owner's test. Nothing is released.**
+
+- Installer: Tauri's NSIS `setup.exe`, installed for the current Windows user only, so it
+  needs no administrator rights. It shows the GPL-3.0 license, and downloads WebView2
+  only if Windows lacks it. Settings stay in `%APPDATA%` after uninstalling.
+- Not code-signed: a certificate costs money every year. SmartScreen may warn on the
+  first runs; the README says how to get past it or build from source. Open question
+  below.
+- No automatic app updates in 0.1. Tauri's updater needs a signing key kept as a GitHub
+  secret, and a decision on how updates are offered. Players download new versions from
+  GitHub Releases for now.
+- GitHub Actions (new): **Check** runs `npm test`, `cargo test` and builds the installer
+  on every pull request and keeps it as a download. **Release** runs on a `v*` tag and
+  puts the installer in a draft release; the owner reads it and publishes it.
+- README rewritten for players: install, SmartScreen, what 0.1 does with the default
+  keys, what the app does and does not do under GGG's rules, building from source,
+  credits (RePoE data belongs to GGG) and the GGG notice. CONTRIBUTING.md now covers
+  setup, tests, how a game-facing feature shows it follows RULES.md, clean-room rules and
+  writing style.
+- GGG notice: in the main window footer (since step 2), the README, the release text and
+  the installer's description.
+- Checked on 2026-12-15: the Tauri config is valid against the CLI's schema; the CI
+  results are on the pull request. Not built on the owner's PC: a release build takes
+  minutes of full CPU while the owner was playing.
+- Trade links: see the open question.
+- Checklist: [RELEASE-TEST.md](RELEASE-TEST.md).
+
 ### 0.2 Trade and economy
 
 Price checker, item info overlay, economy overlay, economy heatmap, top 50 early-league
@@ -344,6 +376,8 @@ leaderboard, currency flipping, hideout sharing.
 - How much of Exiled Exchange 2's item parser can be reused for 0.2?
 - What exactly should the stash overlay do?
 - Which donation service, if any?
+- Code-sign the installer (yearly cost), or stay unsigned with SmartScreen warnings?
+- Automatic app updates: when, and with which signing key setup?
 
 ## Related projects
 
