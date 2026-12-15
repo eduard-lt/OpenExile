@@ -1,0 +1,39 @@
+# Pushing a tag such as v0.1.0 builds the installer and puts it in a DRAFT release.
+# Nothing is public until the owner reads the draft and clicks Publish on GitHub.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm test
+      - run: cargo test
+        working-directory: src-tauri
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: OpenExile ${{ github.ref_name }}
+          releaseBody: |
+            Free, open-source companion app for Path of Exile 2. Download the `-setup.exe` below.
+
+            This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+
+            The installer is not code-signed yet, so Windows SmartScreen may warn the first time. Choose "More info", then "Run anyway". See the README for what the app does and does not do.
+          releaseDraft: true
+          prerelease: true

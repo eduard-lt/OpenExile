@@ -79,7 +79,29 @@
     }
   },
   "bundle": {
-    "active": false,
-    "icon": ["icons/icon.ico", "icons/icon.png"]
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "publisher": "OpenExile contributors",
+    "copyright": "OpenExile contributors. GPL-3.0. Not affiliated with or endorsed by Grinding Gear Games.",
+    "homepage": "https://github.com/eduard-lt/OpenExile",
+    "category": "Utility",
+    "shortDescription": "Free, open-source companion app for Path of Exile 2",
+    "longDescription": "Free, open-source companion app for Path of Exile 2. This product isn't affiliated with or endorsed by Grinding Gear Games in any way.",
+    "license": "GPL-3.0-only",
+    "licenseFile": "../LICENSE",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
   }
 }
