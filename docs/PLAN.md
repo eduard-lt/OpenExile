@@ -248,6 +248,37 @@ decision before 0.2; see [RULES.md](RULES.md)).
   click-through and placement.
 - Tests: `npm test`, `cargo test`. Checklist: [QUICK-TOOLS-TEST.md](QUICK-TOOLS-TEST.md).
 
+#### Scroll features and RULES.md
+
+Written before the code (2026-12-15). Both features are off by default and turned on in
+Settings.
+
+- **Stash tab scroll:** while the chosen key (Ctrl by default; Ctrl, Shift or Alt) is
+  held, each wheel notch over the game sends one Left (wheel up) or Right (wheel down)
+  arrow key press, which switches one stash tab.
+- **Scroll click:** while its key (Shift by default; Ctrl, Shift or Alt) is held, each
+  wheel notch over the game sends one left click where the mouse is. The click carries
+  the keys the player is holding, so holding Ctrl as well gives the game a Ctrl+click.
+
+How both follow [RULES.md](RULES.md):
+
+- Started by hand: only a real wheel notch from the player's mouse starts an action.
+  Wheel input sent by other programs is ignored. Nothing runs on a timer, repeats or
+  waits in a queue.
+- One fixed function, one action: one notch gives at most one arrow press or one click.
+  A notch that comes less than 30 ms after the last one is dropped, not saved for later,
+  so one flick of a free-spinning wheel cannot turn into many actions (owner,
+  2026-12-15, for scroll click; the same cap is used for stash tab scroll). Mice that
+  report part-notches add them up to one full notch first.
+- Scroll click fits "one invocation, one action" because each notch is the invocation,
+  not the held key (owner's decision, 2026-12-15).
+- Only while Path of Exile 2 is the active window and the mouse is over it. The wheel
+  is only watched while a feature is on and the game is active; otherwise the app does
+  not look at the mouse at all.
+- While the chosen key is held over the game, the wheel notch itself is kept from the
+  game, so the game sees only the one action, not a scroll as well.
+- No screen, clipboard, log, memory or game file is read.
+
 ### 0.2 Trade and economy
 
 Price checker, item info overlay, economy overlay, economy heatmap, top 50 early-league
