@@ -20,8 +20,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, GetMessageW, PeekMessageW, PostThreadMessageW, SetWindowsHookExW,
-    UnhookWindowsHookEx, HC_ACTION, LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT, PM_NOREMOVE,
-    WH_MOUSE_LL, WM_MOUSEWHEEL, WM_QUIT,
+    UnhookWindowsHookEx, HC_ACTION, LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT, PM_NOREMOVE, WH_MOUSE_LL,
+    WM_MOUSEWHEEL, WM_QUIT,
 };
 
 use crate::game;
@@ -90,7 +90,11 @@ impl Notches {
         if self.partial.abs() < NOTCH {
             return None;
         }
-        let turn = if self.partial > 0 { Turn::Up } else { Turn::Down };
+        let turn = if self.partial > 0 {
+            Turn::Up
+        } else {
+            Turn::Down
+        };
         self.partial = 0;
         let too_soon = self
             .last
@@ -211,8 +215,7 @@ fn on_wheel(info: &MSLLHOOKSTRUCT) -> bool {
     let Some(scroll) = CONFIG.lock().unwrap().clone() else {
         return false;
     };
-    let feature = choose(&scroll, held)
-        .filter(|_| game::is_foreground() && over_game(info.pt));
+    let feature = choose(&scroll, held).filter(|_| game::is_foreground() && over_game(info.pt));
     WHEEL.with(|wheel| {
         let (current, notches) = &mut *wheel.borrow_mut();
         if *current != feature {
@@ -226,7 +229,9 @@ fn on_wheel(info: &MSLLHOOKSTRUCT) -> bool {
         let delta = i32::from((info.mouseData >> 16) as u16 as i16);
         if let Some(turn) = notches.feed(delta, Instant::now()) {
             let sent = match feature {
-                Feature::StashTabs => game::send_tab_switch(turn == Turn::Up, scroll.stash_tabs_key),
+                Feature::StashTabs => {
+                    game::send_tab_switch(turn == Turn::Up, scroll.stash_tabs_key)
+                }
                 Feature::Click => game::send_click(),
             };
             if !sent {
@@ -270,8 +275,14 @@ mod tests {
     fn a_feature_works_only_while_its_key_is_held() {
         let scroll = on(Some(HeldKey::Ctrl), Some(HeldKey::Shift));
         assert_eq!(choose(&scroll, |_| false), None);
-        assert_eq!(choose(&scroll, |key| key == HeldKey::Ctrl), Some(Feature::StashTabs));
-        assert_eq!(choose(&scroll, |key| key == HeldKey::Shift), Some(Feature::Click));
+        assert_eq!(
+            choose(&scroll, |key| key == HeldKey::Ctrl),
+            Some(Feature::StashTabs)
+        );
+        assert_eq!(
+            choose(&scroll, |key| key == HeldKey::Shift),
+            Some(Feature::Click)
+        );
         assert_eq!(choose(&scroll, |key| key == HeldKey::Alt), None);
         // Both held: the click wins.
         assert_eq!(choose(&scroll, |_| true), Some(Feature::Click));
@@ -288,7 +299,10 @@ mod tests {
         let start = Instant::now();
         let mut notches = Notches::default();
         assert_eq!(notches.feed(120, start), Some(Turn::Up));
-        assert_eq!(notches.feed(-120, start + Duration::from_millis(100)), Some(Turn::Down));
+        assert_eq!(
+            notches.feed(-120, start + Duration::from_millis(100)),
+            Some(Turn::Down)
+        );
     }
 
     #[test]
@@ -300,8 +314,14 @@ mod tests {
         assert_eq!(notches.feed(-120, start + Duration::from_millis(20)), None);
         // 30 ms after the last notch (dropped or not), the next one counts again, and
         // the dropped ones do not come back.
-        assert_eq!(notches.feed(-120, start + Duration::from_millis(50)), Some(Turn::Down));
-        assert_eq!(notches.feed(-120, start + Duration::from_millis(100)), Some(Turn::Down));
+        assert_eq!(
+            notches.feed(-120, start + Duration::from_millis(50)),
+            Some(Turn::Down)
+        );
+        assert_eq!(
+            notches.feed(-120, start + Duration::from_millis(100)),
+            Some(Turn::Down)
+        );
     }
 
     #[test]
@@ -332,7 +352,10 @@ mod tests {
         assert_eq!(notches.feed(40, start), None);
         assert_eq!(notches.feed(40, start), Some(Turn::Up));
         // Three notches reported at once are one action, and nothing is left over.
-        assert_eq!(notches.feed(-360, start + Duration::from_millis(100)), Some(Turn::Down));
+        assert_eq!(
+            notches.feed(-360, start + Duration::from_millis(100)),
+            Some(Turn::Down)
+        );
         assert_eq!(notches.feed(-40, start + Duration::from_millis(200)), None);
     }
 

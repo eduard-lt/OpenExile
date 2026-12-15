@@ -1,6 +1,6 @@
 # OpenExile plan
 
-Last updated: 2026-12-01
+Last updated: 2026-12-15
 
 ## Why
 
@@ -280,6 +280,30 @@ How both follow [RULES.md](RULES.md):
 - While the chosen key is held over the game, the wheel notch itself is kept from the
   game, so the game sees only the one action, not a scroll as well.
 - No screen, clipboard, log, memory or game file is read.
+
+#### Scroll features result
+
+**Status: stash tab scroll and scroll click built, waiting for the owner's in-game
+test.**
+
+- Settings has a new **Scroll features** section: a box to turn each feature on and the
+  key to hold (Ctrl, Shift or Alt). Older settings files load with both off.
+- How it works: while a feature is on and the game is the active window, the app installs
+  a Windows mouse hook (checked five times a second, with the overlay). It is removed
+  when the game is not active or both features are off.
+- Stash tab scroll lets go of the held key around the arrow press and presses it again,
+  so the game gets a plain Left or Right. Whether the game would also take Ctrl+arrow is
+  not known; the in-game test shows if this matters.
+- Debug builds only: setting `OPENEXILE_ACCEPT_SIMULATED_WHEEL` lets a test drive the
+  hook with simulated wheel input. Release builds always ignore it.
+- Checked on 2026-12-15: unit tests for the notch counting (part-notches, one action per
+  event, the 30 ms cap, a free-spinning burst giving one action), which key picks which
+  feature, refusing one key for both, and older settings files. `cargo test` (38 tests)
+  compiles and passes on the owner's PC; `npm test` (39) and the page build pass. Not
+  checked against a stand-in
+  window: the real game was running, and a stand-in with the same title, or simulated
+  wheel and clicks, could have reached it. Still to check: everything in game.
+- Tests: `npm test`, `cargo test`. Checklist: [SCROLL-TEST.md](SCROLL-TEST.md).
 
 ### 0.2 Trade and economy
 
