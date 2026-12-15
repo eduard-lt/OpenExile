@@ -334,7 +334,7 @@ for the owner's test. Nothing is released.**
 - Checked on 2026-12-15: the Tauri config is valid against the CLI's schema; the CI
   results are on the pull request. Not built on the owner's PC: a release build takes
   minutes of full CPU while the owner was playing.
-- Trade links: see the open question.
+- Trade links are not part of this step: they wait for the owner's decision on the trade site (asked 2026-12-15).
 - Checklist: [RELEASE-TEST.md](RELEASE-TEST.md).
 
 ### 0.2 Trade and economy
