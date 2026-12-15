@@ -9,7 +9,8 @@
     "build": "vue-tsc --noEmit && vite build",
     "tauri": "tauri",
     "test": "node --test \"src/**/*.test.ts\"",
-    "regex-data": "node scripts/build-regex-data.mjs"
+    "regex-data": "node scripts/build-regex-data.mjs",
+    "trade-data": "node scripts/build-trade-data.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
