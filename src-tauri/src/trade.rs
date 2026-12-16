@@ -365,6 +365,18 @@ pub fn result_page(league: &str, id: &str) -> String {
     format!("{}/{}", search_page(league), encode(id))
 }
 
+/// The league most players are in: the first trade league that is not Standard,
+/// Hardcore or a hardcore version. The trade site lists the current league first.
+pub fn current_league(leagues: &[String]) -> Option<String> {
+    leagues
+        .iter()
+        .find(|league| {
+            let lower = league.to_ascii_lowercase();
+            lower != "standard" && lower != "hardcore" && !lower.starts_with("hc ")
+        })
+        .cloned()
+}
+
 /// How long to send nothing after a response, from the trade site's rate-limit headers.
 /// `header` gets a header by its lower-case name. Each rule lists "max:period:restricted"
 /// and its state "count:period:penalty"; at the limit, wait one full period, and when
@@ -599,6 +611,25 @@ Some line the site does not have 5\r
             result_page("Standard", "Ab12"),
             "https://www.pathofexile.com/trade2/search/poe2/Standard/Ab12"
         );
+    }
+
+    #[test]
+    fn the_current_league_is_the_first_softcore_challenge_league() {
+        let leagues = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            current_league(&leagues(&[
+                "Conquerors of Wraeclast",
+                "HC Conquerors of Wraeclast",
+                "Standard",
+                "Hardcore"
+            ])),
+            Some("Conquerors of Wraeclast".into())
+        );
+        assert_eq!(
+            current_league(&leagues(&["HC Foo", "Standard", "Bar"])),
+            Some("Bar".into())
+        );
+        assert_eq!(current_league(&leagues(&["Standard", "Hardcore"])), None);
     }
 
     #[test]

@@ -367,8 +367,13 @@ added after step 6 because it waited for the decision on the trade site.
   `src-tauri/data/trade.json` (`npm run trade-data`, fetched on the owner's PC on
   2026-12-15), shipped with the app with a notice that the data belongs to GGG.
 - Settings: the league (a text box; **Load leagues** asks the trade site for the list,
-  only when clicked), and the API switch. Older settings files get Standard, API on and
-  F10.
+  only when clicked), and the API switch. Older settings files get the current league,
+  API on and F10.
+- League: empty means the current league. With the API on, the app asks the trade site
+  for its leagues once per run, at the first search, and takes the first one that is not
+  Standard or hardcore. Link mode cannot ask, so empty means Standard there. Changed on
+  2026-12-16 after the owner's first try: the default was Standard, and his search for
+  Cospri's Will found nothing there while the current league had 26 online.
 - Checked on 2026-12-15: unit tests for reading items (rare, magic, unique, currency,
   unidentified, unknown), stat matching (local, reduced, ranges, lines without numbers),
   the query, links and the rate-limit rules, plus a check that the shipped data loads.
