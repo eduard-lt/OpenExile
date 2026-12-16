@@ -477,8 +477,9 @@ took the behaviour, not code).
   show/hide is pressed.
 - Esc does not close it: catching Esc would take it from the game too.
 - New defaults: Ctrl+D price check, Ctrl+Alt+D keep open, as in Exiled Exchange 2 and
-  Awakened PoE Trade. Other keys stay F6 to F9. Saved settings keep their keys; the
-  Hotkeys page offers "Use these keys" for the two price check keys.
+  Awakened PoE Trade (owner's choice, 2026-12-16). Other keys stay F6 to F9. A saved F10
+  moves to Ctrl+D once (`keysVersion` 2 in settings.json); a key the player picked stays,
+  and the Hotkeys page offers "Use these keys" for the two price check keys.
 
 #### Economy page, round 2
 

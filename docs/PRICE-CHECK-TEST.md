@@ -30,9 +30,8 @@ page for the same item helps.
 
 ## 3. Closing and keys
 
-- [ ] On the **Hotkeys** page, press **Use these keys** under "New price check keys". The
-      price check is now Ctrl+D and the keep-open check Ctrl+Alt+D; your other keys did
-      not change.
+- [ ] On the **Hotkeys** page, the price check is now Ctrl+D (your saved F10 moved by
+      itself) and the keep-open check Ctrl+Alt+D; your other keys did not change.
 - [ ] Ctrl+D over an item: the result shows. Move the mouse a little (within one cell): it
       stays. Move it about two cells away: it closes.
 - [ ] Ctrl+D, then Ctrl+D again without moving: it closes. Ctrl+D over the next item in
