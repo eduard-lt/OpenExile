@@ -617,13 +617,14 @@ ex, but 1 div = 25 ex straight is 4 ex better.
   Orb]". It shows the direct trade and the 5 best routes through one other currency, each
   with what it gives, and a verdict on top: "Trade directly: +4 ex (19%)."
 - Rates are GGG's currency exchange for the last finished hour (average of what changed
-  hands), the same download the economy page uses, plus the hour's cheapest and dearest
-  trades. Names and pictures come from poe2scout's Currency list. No new source.
+  hands), the same download the economy page uses. Names and pictures come from poe2scout's Currency list. No new source.
 - Every step has a box for the ratio the game shows right now ("25" or "1:25"). A typed
   step replaces the hour's average and says how it compares with the hour.
-- The verdict is marked a close call (yellow) when the hour's ranges of the two routes
-  overlap, since the edge may be gone by the time the player trades. Typed steps count as
-  exact.
+- The verdict is marked a close call (yellow) when the gap is under 3% and a step still
+  uses the hour's average; when every step is typed it is exact. The roadmap planned to
+  use the hour's lowest and highest ratio instead, but live data (2026-12-16) shows
+  single wild trades: Divine to Exalted ranged from 1:5 to 1:235 around an average of
+  1:222, so the range is not shown or used.
 - A route is left out when one of its steps traded less than 10 times the player's amount
   in the hour (it may not fill); the page says how many were left out. A route the
   player typed into always stays.

@@ -27,13 +27,19 @@ export interface Route {
   legs: Leg[];
   /** How much of the wanted currency the route gives for the amount. */
   result: number;
-  /** The same with the hour's cheapest and dearest trades on each untyped step. */
-  low: number;
-  high: number;
+  /** True when the player typed every step, so the result is what the game shows now. */
+  exact: boolean;
 }
 
 /** Ratios the player typed, by `legKey`. */
 export type Typed = Record<string, number | undefined>;
+
+/**
+ * Below this gap in percent, a verdict built on the last hour's averages is a close call:
+ * the hour's single cheapest and dearest trades are far too wild to judge by (live data on
+ * 2026-12-16: Divine to Exalted from 1:5 to 1:235 around an average of 1:222).
+ */
+export const CLOSE = 3;
 
 /**
  * A step only counts when the last hour moved at least this many times what the player
@@ -96,15 +102,8 @@ export function findLeg(table: Map<string, Leg>, give: string, get: string, type
 }
 
 function walk(via: string | null, legs: Leg[], amount: number): Route {
-  let result = amount;
-  let low = amount;
-  let high = amount;
-  for (const leg of legs) {
-    result *= leg.rate;
-    low *= leg.typed ? leg.rate : Math.min(leg.low ?? leg.rate, leg.rate);
-    high *= leg.typed ? leg.rate : Math.max(leg.high ?? leg.rate, leg.rate);
-  }
-  return { via, legs, result, low, high };
+  const result = legs.reduce((sum, leg) => sum * leg.rate, amount);
+  return { via, legs, result, exact: legs.every((leg) => leg.typed) };
 }
 
 /** Whether the hour moved too little of a step's currency for this amount to fill. */
@@ -166,8 +165,8 @@ export interface Verdict {
   gain: number;
   percent: number;
   /**
-   * False when the hour's ranges of the two overlap: the edge may be gone by the time
-   * the player trades, so they should check the ratios in the game first.
+   * False when the gap is under `CLOSE` percent and a step still uses the last hour's
+   * average: the edge may be gone by the time the player trades.
    */
   clear: boolean;
 }
@@ -178,13 +177,8 @@ export function compare(direct: Route | null, best: Route | null): Verdict | nul
   if (!direct || !best) return { winner: (direct ?? best)!, loser: null, gain: 0, percent: 0, clear: true };
   const [winner, loser] = best.result > direct.result ? [best, direct] : [direct, best];
   const gain = winner.result - loser.result;
-  return {
-    winner,
-    loser,
-    gain,
-    percent: loser.result > 0 ? (gain / loser.result) * 100 : 0,
-    clear: winner.low > loser.high,
-  };
+  const percent = loser.result > 0 ? (gain / loser.result) * 100 : 0;
+  return { winner, loser, gain, percent, clear: (winner.exact && loser.exact) || percent >= CLOSE };
 }
 
 /** How a typed ratio compares with the hour's average, in percent; null without both. */

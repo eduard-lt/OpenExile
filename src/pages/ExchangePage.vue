@@ -12,6 +12,7 @@ import {
   rateTable,
   readRatio,
   routes,
+  CLOSE,
   DEPTH,
   type Leg,
   type Route,
@@ -71,10 +72,6 @@ function routeName(route: Route): string {
 }
 function amountOf(value: number, id: string): string {
   return `${formatNumber(value)} ${unit(id)}`;
-}
-function range(route: Route): string | null {
-  if (route.low === route.high) return null;
-  return `${formatNumber(route.low)} to ${formatNumber(route.high)}`;
 }
 function vsHour(leg: Leg): string | null {
   const percent = againstHour(leg);
@@ -187,8 +184,8 @@ onMounted(() => void load());
           {{ routeName(verdict.loser).toLowerCase() }} about {{ amountOf(verdict.loser.result, to) }}.
         </p>
         <p v-if="!verdict.clear" class="verdict-sub warn">
-          Close call: the last hour's trades overlap, so the edge may be gone. Check the ratios in
-          the game and type them below.
+          Close call: under {{ CLOSE }}% on last hour's averages, so the edge may be gone. Check the
+          ratios in the game and type them below.
         </p>
       </div>
       <p v-else class="muted">
@@ -205,7 +202,6 @@ onMounted(() => void load());
               {{ amountOf(route.result, to) }}
             </span>
           </div>
-          <p v-if="range(route)" class="faint small">Last hour's trades: {{ range(route) }} {{ unit(to) }}</p>
           <ol class="legs">
             <li v-for="leg in route.legs" :key="legKey(leg.give, leg.get)" class="leg">
               <span class="leg-pair">
@@ -248,7 +244,10 @@ onMounted(() => void load());
 
     <Group title="Good to know" id="exchange-limits">
       <ul class="limits">
-        <li>The rates are the average of the last finished hour, not the live order book.</li>
+        <li>
+          The rates are the average of the last finished hour, not the live order book. A gap under
+          {{ CLOSE }}% is called a close call.
+        </li>
         <li>Each extra step is one more order: more gold fees and more waiting for it to fill.</li>
         <li>
           Type a ratio as one number (25 means 25 for one) or the way the game shows it (1:25). An

@@ -61,16 +61,21 @@ test("typed ratios replace the hour's and can turn the verdict round", () => {
   const verdict = compare(found.direct, found.via[0])!;
   assert.equal(verdict.winner.via, "chaos");
   assert.equal(verdict.gain, 2);
-  // The typed route is exact, but the direct trade still has the hour's range 24 to 26.
+  // 8% is more than the close-call gap.
   assert.equal(verdict.clear, true);
 });
 
-test("a gap inside the hour's ranges is not called clear", () => {
-  const typed = { [legKey("div", "chaos")]: 3, [legKey("chaos", "ex")]: 8.5 };
-  const found = routes(table, coins, "div", "ex", 1, typed);
-  const verdict = compare(found.direct, found.via[0])!;
+test("a small gap on last hour's averages is a close call, unless every step is typed", () => {
+  const typed: Record<string, number> = { [legKey("div", "chaos")]: 3, [legKey("chaos", "ex")]: 8.5 };
+  let found = routes(table, coins, "div", "ex", 1, typed);
+  let verdict = compare(found.direct, found.via[0])!;
   assert.equal(verdict.winner.via, "chaos");
   assert.equal(verdict.clear, false);
+  typed[legKey("div", "ex")] = 25;
+  found = routes(table, coins, "div", "ex", 1, typed);
+  verdict = compare(found.direct, found.via[0])!;
+  assert.equal(verdict.winner.exact && verdict.loser!.exact, true);
+  assert.equal(verdict.clear, true);
 });
 
 test("a typed ratio is compared with the hour", () => {
