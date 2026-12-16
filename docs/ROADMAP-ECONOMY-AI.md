@@ -314,6 +314,7 @@ systems between patches, so every rule below must be checked in the game by the 
 | **4b** Currency Exchange route check (direct vs through a third currency) | Yes | Yes. It uses GGG's own public, documented exchange data | Small: the app already downloads this data for the economy page |
 | **4c** Sync inventory and stash into the app | Not as asked | GGG's stash API is Path of Exile 1 only, and GGG is not accepting new apps. Logging in with the website cookie is not allowed by our rules | Small for the allowed parts below |
 | **4d** React when "Set Item Price" opens and suggest a price | Not automatically | No: watching the screen and reacting to it is screen reading as a trigger. A key press that suggests a price is allowed | Small, on top of the price check |
+| **4e** Prices on the Runeshape Combinations menu | Yes, by hotkey | Yes with one screenshot per key press; not by watching the screen | Medium: first screen text reading in the app |
 
 ### 4a. Temple Console helper
 
@@ -455,7 +456,38 @@ modifier and filter step, not as separate code.
 **Rules check.** One key press, one clipboard read, one search and fetch: the decided
 price check limits. Allowed.
 
+### 4e. Prices on the Runeshape Combinations menu
+
+Asked by the owner on 2026-12-16 with a screenshot. The in-game "Runeshape Combinations"
+window lists rewards such as "3x Greater Orb of Augmentation", "1x Uncut Spirit Gem
+(Level 19)", "1x Lesser Jeweller's Orb", "3x Regal Orb" and "2x Exalted Orb". The player
+wants each reward's value next to it, to pick the best one.
+
+**Can the app notice the window by itself?** No, for the same reason as 4d: watching the
+screen is not an allowed trigger. The window shows no item to copy with Ctrl+C.
+
+**What is allowed.**
+
+1. **Hotkey (main option):** with the window open, one key press takes one screenshot of
+   the game, reads the reward lines with Windows' built-in text recognition (the lines
+   are plain, large text), and shows an overlay list: each reward, its quantity times the
+   poe2scout or exchange price, and the best one marked. Nothing is read again until the
+   next press. This is "screen read once per manual key press" in [RULES.md](RULES.md),
+   the first screenshot feature in the app, so it needs the owner's go-ahead (same
+   question as H5).
+2. **Without screen reading:** an in-app or overlay list where the player types or picks
+   the rewards from a search box. Slower, but needs no new rule.
+
+Prices come from the economy data the app already has (currency and gems). Items with no
+market price show "no price" instead of a guess. Where this window comes from (which
+mechanic, how often it appears) is to be confirmed by the owner in the game.
+
+**Rules check.** One screenshot per key press, information only, no game input.
+
 ### Suggested order
+
+Owner (2026-12-16): build in this order, one at a time, each in its own thread, starting
+with the exchange route check (H1).
 
 | Step | What | Depends on |
 |---|---|---|
@@ -463,7 +495,7 @@ price check limits. Allowed.
 | **H2** | "List at" suggestion in the price check (4d) | Price check parity work |
 | **H3** | "My listings" with market price (4c.1) | Price check search and fetch |
 | **H4** | Temple planner and "place my cards" (4a) | Room rules checked by the owner |
-| **H5** | Screenshot hotkeys: temple board, exchange ratio | H1 and H4 proven useful; a decision on screen reading by key press |
+| **H5** | Screenshot hotkeys: temple board, exchange ratio, Runeshape rewards (4e) | H1 and H4 proven useful; a decision on screen reading by key press |
 
 
 ## Phases after 0.1
@@ -481,7 +513,7 @@ price check limits. Allowed.
 | **A3** Build tools | `load_build`, `calc_build`, `compare_builds`, `try_item` | "Is this item an upgrade?" answered with PoB numbers |
 | **A4** In-app chat | Provider picker, both adapters, keys in Credential Manager, cost shown | The owner uses it with two providers next to the game |
 | **A5** LAYA trials | The three trials above | Keep only what beats the plain rule |
-| **H1-H5** Player helpers | Part 4: exchange check, "List at", my listings, temple planner, screenshot hotkeys | Each one tested by the owner in the game |
+| **H1-H5** Player helpers | Part 4: exchange check, "List at", my listings, temple planner, screenshot hotkeys, Runeshape prices | Each one tested by the owner in the game |
 
 E1 to E5 fit in 0.2. A1 can start after E1. A2 goes with the 1.0 PoB work.
 
