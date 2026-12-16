@@ -173,6 +173,14 @@ const MODS: [(&str, &str); 6] = [
     ("desecratedMods", " (desecrated)"),
 ];
 
+/// A modifier's words: PoE 2's trade site sends each one as an object with its
+/// "description" (and its stat hash and tier); older answers send plain strings.
+fn mod_text(entry: &Value) -> Option<&str> {
+    entry
+        .as_str()
+        .or_else(|| entry.get("description").and_then(Value::as_str))
+}
+
 /// The item as the game would copy it, rebuilt from the listing, so the price check's
 /// reader (trade::parse) can make a search from it. No item class: the fetch has none.
 pub fn item_text(item: &Value) -> String {
@@ -219,7 +227,7 @@ pub fn item_text(item: &Value) -> String {
             .and_then(Value::as_array)
             .map(|list| {
                 list.iter()
-                    .filter_map(Value::as_str)
+                    .filter_map(mod_text)
                     .flat_map(|line| plain(line).lines().map(str::to_string).collect::<Vec<_>>())
                     .map(|line| format!("{line}{mark}"))
                     .collect()
@@ -288,7 +296,12 @@ mod tests {
                     "sockets": [{ "type": "rune" }, { "type": "rune" }],
                     "implicitMods": ["+5% to [Resistances|Fire Resistance]"],
                     "explicitMods": [
-                        "+80 to maximum Life",
+                        {
+                            "description": "+80 to maximum Life",
+                            "domain": "explicit",
+                            "hash": "stat.explicit.stat_3299347043",
+                            "mods": [{ "name": "Hale", "tier": "P5" }]
+                        },
                         "+30% to [Resistances|Cold Resistance]"
                     ],
                     "corrupted": true

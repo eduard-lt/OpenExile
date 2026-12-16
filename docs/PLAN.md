@@ -723,8 +723,10 @@ today's price next to each.
   against the rules), changing prices in the game (never: game input).
 - Checked on 2026-12-16: unit tests for the flags (`src/my-listings.test.ts`) and for
   reading the trade site's answer and rebuilding item text (Rust, in a scratch crate,
-  including a round trip through the price check's reader). The account search and the
-  real answer's shape are checked on the owner's PC.
+  including a round trip through the price check's reader). Live check from the owner's
+  PC (2026-12-16, one public seller): the account filter `trade_filters.account.input`
+  with "Name#1234" works in any status, price "desc" sorts by value across currencies,
+  and PoE 2 sends each modifier as an object with a "description", now read.
 - Checklist: [MY-LISTINGS-TEST.md](MY-LISTINGS-TEST.md).
 
 ### 0.3 Leveling and loot
