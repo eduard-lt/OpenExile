@@ -280,6 +280,26 @@ mockIPC(
             { baseId: "Metadata/Items/Currency/CurrencyRerollRare", price: 7.4, volume: 22050 },
           ],
         });
+      case "economy_pairs": {
+        // The owner's example: 1 div is about 410 ex straight, or 55 chaos at 7.2 ex each.
+        const div = "Metadata/Items/Currency/CurrencyModValues";
+        const chaos = "Metadata/Items/Currency/CurrencyRerollRare";
+        const annul = "Metadata/Items/Currency/CurrencyRemoveMod";
+        const regal = "Metadata/Items/Currency/CurrencyUpgradeMagicToRare";
+        const coin = (id: string, name: string, price: number) => ({ id, name, price, icon: `https://web.poecdn.com/${name}.png` });
+        return fetched({
+          hour: hourNow - 3600,
+          coins: [coin(div, "Divine Orb", 410), coin(annul, "Orb of Annulment", 60), coin(chaos, "Chaos Orb", 7.3), coin(exalt, "Exalted Orb", 1), coin(regal, "Regal Orb", 0.4)],
+          pairs: [
+            { a: div, b: exalt, volumeA: 1310, volumeB: 537_100, low: 398, high: 421 },
+            { a: div, b: chaos, volumeA: 800, volumeB: 44_000, low: 54, high: 56.5 },
+            { a: chaos, b: exalt, volumeA: 22_050, volumeB: 158_760, low: 7.1, high: 7.5 },
+            { a: div, b: annul, volumeA: 12, volumeB: 84, low: 6.8, high: 7.1 },
+            { a: annul, b: exalt, volumeA: 90, volumeB: 5_400, low: 58, high: 61 },
+            { a: regal, b: exalt, volumeA: 4000, volumeB: 1600, low: 0.38, high: 0.42 },
+          ],
+        });
+      }
       case "economy_icons": {
         // A plain drawn coin for every item, so the layout shows with pictures.
         const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11" fill="#cdbd92" stroke="#54473a" stroke-width="2"/></svg>`;

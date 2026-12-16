@@ -86,3 +86,32 @@ export interface Starred {
   id: number;
   name: string;
 }
+
+/** One pair of currencies traded in one finished hour, from GGG. Mirrors `Pair` in economy.rs. */
+export interface Pair {
+  a: string;
+  b: string;
+  /** How much of each side changed hands. */
+  volumeA: number;
+  volumeB: number;
+  /** The cheapest and dearest trades of the hour, as `b` per one `a`. */
+  low: number | null;
+  high: number | null;
+}
+
+/** A currency the exchange route check can name. Mirrors `Coin` in economy.rs. */
+export interface Coin {
+  /** The game's base item id, as the exchange names it. */
+  id: string;
+  name: string;
+  icon: string | null;
+  /** One of it in the league's base currency. */
+  price: number | null;
+}
+
+export interface Pairs {
+  /** Start of the hour, unix seconds. */
+  hour: number;
+  coins: Coin[];
+  pairs: Pair[];
+}

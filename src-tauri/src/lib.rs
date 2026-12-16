@@ -163,6 +163,7 @@ pub fn run() {
             economy_api::economy_list,
             economy_api::economy_history,
             economy_api::economy_exchange,
+            economy_api::economy_pairs,
             economy_api::economy_icons,
             economy_api::economy_checks,
             economy_api::economy_search

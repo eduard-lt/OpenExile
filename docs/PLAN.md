@@ -606,6 +606,36 @@ exception for the log.
   card's wording; the overlay cards in a browser with sample data.
 - Checklist: [TRADING-HELPER-TEST.md](TRADING-HELPER-TEST.md).
 
+#### Exchange route check result (roadmap 4b)
+
+**Status: built, waiting for the owner's test.** Asked by the owner (2026-12-16): compare
+a direct trade on the Currency Exchange with a route through a third currency, and let
+the player type the ratio the game shows. Example: 1 div = 3 c and 1 c = 7 ex gives 21
+ex, but 1 div = 25 ex straight is 4 ex better.
+
+- New page **Exchange routes** (In game group): "I have [1] [Divine Orb], I want [Exalted
+  Orb]". It shows the direct trade and the 5 best routes through one other currency, each
+  with what it gives, and a verdict on top: "Trade directly: +4 ex (19%)."
+- Rates are GGG's currency exchange for the last finished hour (average of what changed
+  hands), the same download the economy page uses, plus the hour's cheapest and dearest
+  trades. Names and pictures come from poe2scout's Currency list. No new source.
+- Every step has a box for the ratio the game shows right now ("25" or "1:25"). A typed
+  step replaces the hour's average and says how it compares with the hour.
+- The verdict is marked a close call (yellow) when the hour's ranges of the two routes
+  overlap, since the edge may be gone by the time the player trades. Typed steps count as
+  exact.
+- A route is left out when one of its steps traded less than 10 times the player's amount
+  in the hour (it may not fill); the page says how many were left out. A route the
+  player typed into always stays.
+- Only poe2scout's main Currency group (orbs) for now: other groups (runes, essences,
+  omens) would cost one more request each.
+- Not yet: the same check in the overlay, reading the ratio from the screen on a key
+  press.
+- Checked on 2026-12-16: unit tests for the route maths (`src/economy/routes.test.ts`) and
+  for reading GGG's pairs (Rust, in a scratch crate); the page in a browser with sample
+  data at 1100 and 520 px. The Rust command is checked on the owner's PC.
+- Checklist: [EXCHANGE-TEST.md](EXCHANGE-TEST.md).
+
 ### 0.3 Leveling and loot
 
 Campaign overlay, speedrun timer (local), class and ascendancy picker, selection wheel,
@@ -615,6 +645,13 @@ hourly.
 ### 0.4 Screen reading
 
 Rune rewards, ritual loot, Well of Souls. One screen capture per manual key press.
+
+- **To do (owner, 2026-12-16): Runeshape Combinations prices.** When the Runeshape
+  Combinations menu is open, show the price of each reward on it (for example "3x Greater
+  Orb of Augmentation", "1x Uncut Spirit Gem (Level 19)", "2x Exalted Orb"). By RULES.md
+  the app cannot notice the menu by itself (screen reading as a trigger); the player
+  presses a key while it is open, the app reads the screen once and prices each line
+  from poe2scout. Its own thread.
 
 ### 1.0 Builds and polish
 
