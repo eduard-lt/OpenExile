@@ -514,8 +514,8 @@ has". Plan in three parts, one PR each:
    or any (a setting on the Price check page picks the first choice, default online),
    listed within 1 day to 1 month, one per seller. The window shows each listing's
    seller account and "instant" for merchant listings; the overlay still shows no
-   names. Bulk exchange for currency stacks needs the trade site's exchange endpoint,
-   which docs/RULES.md does not cover yet: waiting for the owner's decision.
+   names. Bulk exchange for currency stacks: not built. Owner's decision (2026-12-16):
+   keep poe2scout's market line for currency; no exchange endpoint.
 3. **Built (PR on top of part 2).** Pseudo totals for magic and rare items, in both
    price checks: total elemental resistance, total resistance (with chaos), total
    life, mana, strength, dexterity, intelligence and attributes, each only when two or
