@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import Icon, { type IconName } from "./Icon.vue";
+import TitleBar from "./TitleBar.vue";
 
-// The main window's frame. Wide windows get a rail of grouped pages on the left; narrow
-// ones (under 760 px) get a top bar whose button opens the same list. The GGG notice
-// stays visible in both.
+// The main window's frame: our own title bar on top, then a rail of grouped pages on the
+// left. Narrow windows (under 760 px) hide the rail and show a page menu button in the
+// title bar that opens the same list. The GGG notice stays visible in both.
 
 export interface NavPage {
   id: string;
@@ -51,11 +52,7 @@ function closeMenu(event: KeyboardEvent) {
 
 <template>
   <div class="shell" @keydown="closeMenu">
-    <header class="topbar">
-      <span class="brand">
-        <span class="mark" aria-hidden="true"></span>
-        OpenExile
-      </span>
+    <TitleBar class="titlebar" :version="version">
       <button
         ref="menuButton"
         type="button"
@@ -68,14 +65,9 @@ function closeMenu(event: KeyboardEvent) {
         <span>{{ currentPage?.name ?? "Pages" }}</span>
         <Icon name="chevron" class="chevron" />
       </button>
-    </header>
+    </TitleBar>
 
     <nav id="app-nav" class="rail" :class="{ open: menuOpen }" aria-label="Pages">
-      <div class="brand rail-brand">
-        <span class="mark" aria-hidden="true"></span>
-        <span>OpenExile</span>
-        <span class="version">{{ version }}</span>
-      </div>
       <div v-for="group in groups" :key="group.title" class="nav-group">
         <h2 class="nav-title">{{ group.title }}</h2>
         <ul>
@@ -114,6 +106,7 @@ function closeMenu(event: KeyboardEvent) {
 .shell {
   display: grid;
   grid-template-columns: 224px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   height: 100vh;
   background: var(--wood-1);
 }
@@ -129,48 +122,6 @@ function closeMenu(event: KeyboardEvent) {
   overflow-y: auto;
   border-right: 1px solid var(--grain);
   background: var(--wood-0);
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-.rail-brand {
-  padding: 0 var(--s2) var(--s1);
-}
-
-/* The app's mark: a small specimen tag. */
-.mark {
-  position: relative;
-  width: 14px;
-  height: 18px;
-  border-radius: 3px 3px 5px 5px;
-  background: var(--label);
-}
-
-.mark::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 5px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--wood-0);
-}
-
-.version {
-  margin-left: auto;
-  color: var(--text-3);
-  font-family: var(--font);
-  font-size: var(--text-xs);
-  font-weight: 400;
 }
 
 .nav-title {
@@ -264,7 +215,11 @@ ul {
   margin: 0 0 var(--s1);
 }
 
-.topbar,
+.titlebar {
+  grid-column: 1 / -1;
+}
+
+.page-menu,
 .scrim {
   display: none;
 }
@@ -274,17 +229,12 @@ ul {
 @media (max-width: 759px) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
   }
 
-  .topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--s3);
-    padding: var(--s2) var(--s4);
-    border-bottom: 1px solid var(--grain);
-    background: var(--wood-0);
+  .page-menu {
+    display: inline-flex;
+    height: 26px;
+    min-height: 0;
   }
 
   .page-menu .chevron {
@@ -298,10 +248,10 @@ ul {
   .rail {
     position: fixed;
     z-index: 20;
-    top: 49px;
+    top: 40px;
     right: var(--s3);
     width: min(280px, calc(100vw - 24px));
-    max-height: calc(100vh - 61px);
+    max-height: calc(100vh - 52px);
     border: 1px solid var(--grain-strong);
     border-radius: var(--radius);
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
@@ -323,7 +273,6 @@ ul {
       transform var(--fast) var(--ease);
   }
 
-  .rail-brand,
   .rail-foot {
     display: none;
   }
@@ -332,7 +281,7 @@ ul {
     display: block;
     position: fixed;
     z-index: 10;
-    inset: 49px 0 0;
+    inset: 33px 0 0;
     background: rgba(0, 0, 0, 0.35);
   }
 

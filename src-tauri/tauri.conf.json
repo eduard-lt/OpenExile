@@ -70,6 +70,7 @@
         "height": 640,
         "minWidth": 480,
         "minHeight": 480,
+        "decorations": false,
         "theme": "Dark",
         "backgroundColor": "#17130f",
         "visible": false
