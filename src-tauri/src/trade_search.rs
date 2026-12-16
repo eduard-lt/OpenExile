@@ -302,10 +302,54 @@ pub fn price_check_open_site(handle: AppHandle, search: Search) -> Result<(), St
     links::open_in_browser(&trade::link(&trade.league, &trade::query(&search)))
 }
 
+/// Wiki or poe2db in the price check window: the item's page, by its unique name or its
+/// base type. Only these two sites; the page sends the name, not a link.
+#[tauri::command]
+pub fn price_check_open_page(site: String, name: String) -> Result<(), String> {
+    links::open_in_browser(&page_link(&site, &name)?)
+}
+
+fn page_link(site: &str, name: &str) -> Result<String, String> {
+    let page = trade::encode(&name.trim().replace(' ', "_"));
+    if page.is_empty() {
+        return Err("The item has no name to look up.".into());
+    }
+    match site {
+        "wiki" => Ok(format!("https://www.poe2wiki.net/wiki/{page}")),
+        "poe2db" => Ok(format!("https://poe2db.tw/us/{page}")),
+        _ => Err("Unknown site.".into()),
+    }
+}
+
 /// The trade site's leagues, for the Settings page. Only on the player's click.
 #[tauri::command]
 pub async fn trade_leagues() -> Result<Vec<String>, String> {
     tauri::async_runtime::spawn_blocking(trade_api::leagues)
         .await
         .map_err(|error| error.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn item_pages_use_underscores_and_only_known_sites() {
+        assert_eq!(
+            page_link("wiki", "Prospero's Coin").unwrap(),
+            "https://www.poe2wiki.net/wiki/Prospero%27s_Coin"
+        );
+        assert_eq!(
+            page_link("poe2db", "Chain Mail").unwrap(),
+            "https://poe2db.tw/us/Chain_Mail"
+        );
+        assert!(page_link("elsewhere", "Chain Mail").is_err());
+        assert!(page_link("wiki", "  ").is_err());
+    }
+
+    #[test]
+    fn the_title_is_the_name_lines() {
+        let item = "Item Class: Body Armours\r\nRarity: Rare\r\nDoom Shell\r\nChain Mail\r\n--------\r\nArmour: 120\r\n";
+        assert_eq!(title(item), "Doom Shell, Chain Mail");
+    }
 }

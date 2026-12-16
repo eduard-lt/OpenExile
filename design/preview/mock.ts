@@ -219,10 +219,11 @@ const priceCheckOpened = {
     skipped: 1,
     corrupted: false,
     stats: [
+      { id: "pseudo.pseudo_total_elemental_resistance", text: "+63 total Elemental Resistance", kind: "pseudo", value: 63, min: 63, max: null, enabled: true },
       { id: "implicit.stat_1", text: "+15% to Cold Resistance", kind: "implicit", value: 15, min: null, max: null, enabled: false },
       { id: "rune.stat_2", text: "+10% to Fire Resistance", kind: "rune", value: 10, min: null, max: null, enabled: false },
       { id: "explicit.stat_3", text: "+84 to maximum Life", kind: "explicit", value: 84, min: 84, max: null, enabled: true },
-      { id: "explicit.stat_4", text: "+38% to Lightning Resistance", kind: "explicit", value: 38, min: 38, max: null, enabled: true },
+      { id: "explicit.stat_4", text: "+38% to Lightning Resistance", kind: "explicit", value: 38, min: 38, max: null, enabled: false },
       { id: "explicit.stat_5", text: "62% increased Armour", kind: "explicit", value: 62, min: 62, max: null, enabled: true },
       { id: "explicit.stat_6", text: "+21 to Strength", kind: "fractured", value: 21, min: 21, max: null, enabled: true },
       { id: "", text: "Some line the trade site does not have 5", kind: "explicit", value: null, min: null, max: null, enabled: false },
@@ -313,6 +314,9 @@ mockIPC(
         return priceCheckOpened;
       case "price_check_search":
         return { message: "Price check: 31 found in Conquerors of Wraeclast.", prices: reports.unique.prices };
+      case "price_check_history":
+        return [priceCheckOpened, { ...priceCheckOpened, title: "Gale Loop, Gold Ring" }, { ...priceCheckOpened, title: "Prospero's Coin" }];
+      case "price_check_open_page":
       case "price_check_open_site":
       case "price_check_close":
       case "price_check_size":

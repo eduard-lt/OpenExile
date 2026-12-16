@@ -516,8 +516,15 @@ has". Plan in three parts, one PR each:
    seller account and "instant" for merchant listings; the overlay still shows no
    names. Bulk exchange for currency stacks needs the trade site's exchange endpoint,
    which docs/RULES.md does not cover yet: waiting for the owner's decision.
-3. Pseudo totals (total resistances, total life), modifier tiers, wiki and poe2db
-   links, search history.
+3. **Built (PR on top of part 2).** Pseudo totals for magic and rare items, in both
+   price checks: total elemental resistance, total resistance (with chaos), total
+   life, mana, strength, dexterity, intelligence and attributes, each only when two or
+   more lines add to it (implicit and rune lines count, as on the trade site). A total
+   starts on and its lines start off, so the search asks for the sum, as Awakened PoE
+   Trade does. Wiki and poe2db buttons open the item's page (unique name, else base
+   type). Recent lists the last 10 price checks while the app runs; picking one shows it
+   again without asking the trade site. Modifier tiers need tier data the app does not
+   have (the trade site's lists have none); left for later.
 
 #### Economy page, round 2
 
