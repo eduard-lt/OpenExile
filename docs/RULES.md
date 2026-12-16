@@ -29,6 +29,12 @@ Source: [GGG developer docs](https://www.pathofexile.com/developer/docs), read o
   per manual key press, never retried; nothing sent while either endpoint's rate-limit
   headers say to wait; User-Agent, no login, no cookies; a setting turns it off. See
   [ROADMAP-ECONOMY-AI.md](ROADMAP-ECONOMY-AI.md).
+- **Decided (owner, 2026-12-16):** the trading helper may follow the game log
+  (`Client.txt`) to show a pop-up when a trade whisper arrives. Exception to "logs read
+  once per key press", for this use only: only new lines are read, only trade whispers
+  are used, the pop-up shows information and never acts in the game, a setting turns it
+  off, and nothing from the log leaves the PC except the normal price lookup for that
+  item. Replying, inviting or trading for the player stays a separate macro decision.
 - GGG does not allow its intellectual property to generate commercial revenue. Donations
   stay optional and unlock nothing.
 - Show this notice in a visible place: "This product isn't affiliated with or endorsed by

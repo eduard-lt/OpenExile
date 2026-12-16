@@ -137,7 +137,8 @@ where one exists.
 ## Part 2b: Trading helper overlay
 
 Asked by the owner on 2026-12-16: an overlay that pops up while trading and helps the
-player make a good economic decision. This is a design to study, not a decision.
+player make a good economic decision. Decided the same day: it opens by hotkey and also
+pops up on trade whispers read from the game log (see [RULES.md](RULES.md)).
 
 ### When a player trades in PoE2
 
@@ -177,11 +178,10 @@ Smart parts, in order of value:
 
 - **Hotkey (fits today's rules):** one key opens the helper for the copied item or the
   last Currency Exchange pair. One press, one read of the clipboard, no game action.
-- **Whisper pop-up (needs a decision):** the app would follow the game log and show the
+- **Whisper pop-up (decided by the owner, 2026-12-16):** the app would follow the game log and show the
   helper when a trade whisper arrives. GGG allows reading logs while the user knows what
-  is done with them. Our [RULES.md](RULES.md) is stricter: it says the overlay rules
-  ("read once per manual key press") also cover game logs. A pop-up from the log would
-  need the owner to change that rule, for this use only: read new log lines for trade
+  is done with them. Our [RULES.md](RULES.md) was stricter, so it now has an exception
+  for this use only: read new log lines for trade
   whispers only, show information only, never act in the game, a setting turns it off,
   and nothing leaves the PC except the normal price lookup.
 - **Never:** reading the Currency Exchange window from the screen on its own, typing
@@ -309,7 +309,7 @@ PC, sending nothing.
 | **E3** Items | Uniques and other categories, search, 24 h and 7 d change | The owner tests in the live league |
 | **E4** Price check | Overlay price check with search and fetch (Part 2) | The owner's in-game test |
 | **E5** Economy in other 0.2 features | Economy overlay, heatmap, top 50 investments | Per the 0.2 plan |
-| **E6** Trading helper | Hotkey helper panel (Part 2b); whisper pop-up only if the owner changes the log rule | The owner uses it for a few real trades |
+| **E6** Trading helper | Hotkey helper panel and whisper pop-up (Part 2b) | The owner uses it for a few real trades |
 | **A1** MCP tools | `prices`, `copied_item`, `search_regex` for MCP apps | The owner asks Claude Desktop and one other app about a copied item |
 | **A2** PoB engine | Headless PoB PoE2 runs a pasted build (shared with 1.0 PoB import) | Numbers match the PoB app for 3 builds |
 | **A3** Build tools | `load_build`, `calc_build`, `compare_builds`, `try_item` | "Is this item an upgrade?" answered with PoB numbers |
@@ -322,8 +322,7 @@ E1 to E5 fit in 0.2. A1 can start after E1. A2 goes with the 1.0 PoB work.
 
 - Economy: list page, currency or item page with chart.
 - Price check panel in the overlay.
-- Trading helper panel (Part 2b): price, trend, volume, verdict; and the whisper pop-up
-  if approved.
+- Trading helper panel (Part 2b): price, trend, volume, verdict; and the whisper pop-up.
 - AI settings: turn on, pick a provider, key or local address, model, what is sent,
   remove key, optional downloads (PoB engine, LAYA), MCP setup steps per app.
 - Chat panel, with tool results such as a chart or a PoB stat table inline.
@@ -331,8 +330,8 @@ E1 to E5 fit in 0.2. A1 can start after E1. A2 goes with the 1.0 PoB work.
 
 ## Open questions
 
-- Trading helper: allow the whisper pop-up from the game log (a RULES.md change), or
-  hotkey only? Should it show a verdict line, or only the numbers?
+- Trading helper: show a verdict line, or only the numbers? (Plan: verdict with its
+  reason.)
 
 - Does poe2scout's author agree to many players calling the API? (The owner may want
   to ask.)
