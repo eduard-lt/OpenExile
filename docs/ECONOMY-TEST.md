@@ -23,8 +23,12 @@ shows for the same item at the same time.
 
 - [ ] Type part of a name in **Find by name**: the list narrows. Esc clears it.
 - [ ] Try each sort. Rows without a price go to the end.
-- [ ] Open the category menu: currency categories and unique categories (Uniques). Pick a
-      unique category, such as Accessories: names and base types show, no exchange column.
+- [ ] With the window wide, the categories are a list on the left with their pictures
+      (Currency, then Uniques); the open one is an ivory label. Narrower, they move into a
+      menu above the list. Pick a unique category, such as Accessories: names and base
+      types show, no exchange column.
+- [ ] Prices show the exalted (or divine) picture next to the number. **Listed** shows how
+      many are listed. Rising prices and trend lines are green, falling ones red.
 
 ## 3. Price chart
 

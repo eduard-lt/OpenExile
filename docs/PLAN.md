@@ -430,6 +430,10 @@ request because the price client cannot be tested without a page.
 - Each row: price in exalted orbs (also in divines when worth one or more), change over 24
   hours and 7 days, a trend line of the last 8 days, and for currency the average price
   and amount traded on GGG's currency exchange in the last finished hour.
+- Look asked by the owner on 2026-12-16 after his first try: categories in a list on the
+  left with their pictures (a menu in narrow windows), item pictures, the currency's
+  picture next to prices, a **Listed** column, and green or red change columns and filled
+  trend lines.
 - Clicking an item opens its chart above the list: hourly prices for a week (currency) or
   every 6 hours for six weeks (uniques), with a readout on hover or the arrow keys.
 - Requests: from the Rust side only (the page may not reach the internet), only while

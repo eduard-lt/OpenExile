@@ -3,7 +3,17 @@ import { computed, onMounted, ref, watch } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import PriceChart from "../economy/PriceChart.vue";
 import Sparkline from "../economy/Sparkline.vue";
-import { arrange, formatAge, formatChange, formatNumber, formatPrice, shortCurrency, type SortKey } from "../economy/format.ts";
+import {
+  arrange,
+  direction,
+  formatAge,
+  formatChange,
+  formatNumber,
+  formatPrice,
+  priceParts,
+  shortCurrency,
+  type SortKey,
+} from "../economy/format.ts";
 import type { Category, Exchange, Fetched, Item, League, Point, SourceCheck, Traded } from "../economy/types.ts";
 import EmptyState from "../ui/EmptyState.vue";
 import FilterField from "../ui/FilterField.vue";
@@ -38,9 +48,10 @@ const checks = ref<SourceCheck[]>([]);
 const icons = ref<Record<string, string>>({});
 let iconRun = 0;
 
-async function loadIcons(list: Item[]) {
-  const run = ++iconRun;
-  const wanted = [...new Set(list.map((item) => item.icon).filter((url): url is string => !!url))];
+async function loadIcons(urls: (string | null)[], replaces = true) {
+  // A new list stops the pictures of the one before; the page's own pictures never stop.
+  const run = replaces ? ++iconRun : iconRun;
+  const wanted = [...new Set(urls.filter((url): url is string => !!url))];
   let missing = wanted.filter((url) => !(url in icons.value));
   // A few at a time, so the first rows fill in quickly; never asks twice for one picture.
   while (missing.length && run === iconRun) {
@@ -73,8 +84,10 @@ function tradedFor(item: Item): Traded | undefined {
   return item.baseId ? traded.value.get(item.baseId) : undefined;
 }
 
+const fallbackLeague = { base: "Exalted Orb", divine: null };
+
 function price(value: number | null) {
-  return formatPrice(value, league.value ?? { base: "Exalted Orb", divine: null });
+  return formatPrice(value, league.value ?? fallbackLeague);
 }
 
 function note<T>(fetched: Fetched<T>): T {
@@ -91,11 +104,13 @@ async function loadList() {
     if (!league.value) league.value = note(await invoke<Fetched<League>>("economy_league"));
     if (!categories.value.length) {
       categories.value = note(await invoke<Fetched<Category[]>>("economy_categories"));
+      const pictures = [league.value?.baseIcon, league.value?.divineIcon, ...categories.value.map((c) => c.icon)];
+      void loadIcons(pictures.filter((url): url is string => !!url), false);
     }
     const list = await invoke<Fetched<Item[]>>("economy_list", { kind: kind.value, category: category.value });
     items.value = note(list);
     fetchedAt.value = list.fetchedAt;
-    void loadIcons(items.value);
+    void loadIcons(items.value.map((item) => item.icon));
     exchange.value = null;
     if (kind.value === "currency") {
       // The cross-check is optional: the page works without it.
@@ -136,9 +151,17 @@ async function open(item: Item) {
   }
 }
 
-function changeTone(value: number | null) {
-  if (value == null || Math.abs(value) < 0.05) return "flat";
-  return value > 0 ? "up" : "down";
+function unitIcon(unit: "base" | "divine") {
+  const url = unit === "divine" ? league.value?.divineIcon : league.value?.baseIcon;
+  return url ? icons.value[url] : undefined;
+}
+
+function unitName(unit: "base" | "divine") {
+  return unit === "divine" ? "div" : unit === "base" ? shortCurrency(league.value?.base ?? "Exalted Orb") : "";
+}
+
+function choose(category: Category) {
+  chosen.value = `${category.kind}:${category.id}`;
 }
 
 watch(chosen, () => void loadList());
@@ -160,7 +183,31 @@ onMounted(() => void loadList());
     <Notice v-for="text in notes" :key="text" tone="warn">{{ text }}</Notice>
   </div>
 
+  <div class="economy-wrap">
+  <div class="economy">
+  <nav v-if="categories.length" class="categories" aria-label="Categories">
+    <template v-for="group in [{ title: 'Currency', list: currencyGroups }, { title: 'Uniques', list: uniqueGroups }]" :key="group.title">
+      <h2 v-if="group.list.length" class="cat-title">{{ group.title }}</h2>
+      <ul v-if="group.list.length">
+        <li v-for="c in group.list" :key="`${c.kind}:${c.id}`">
+          <button
+            type="button"
+            class="cat"
+            :aria-current="chosen === `${c.kind}:${c.id}` ? 'page' : undefined"
+            @click="choose(c)"
+          >
+            <span class="cat-icon" aria-hidden="true">
+              <img v-if="c.icon && icons[c.icon]" :src="icons[c.icon]" alt="" width="24" height="24" />
+            </span>
+            {{ c.label }}
+          </button>
+        </li>
+      </ul>
+    </template>
+  </nav>
+  <div class="main">
   <div class="toolbar">
+    <span class="category-select">
     <label class="sr-only" for="economy-category">Category</label>
     <Select
       id="economy-category"
@@ -176,6 +223,7 @@ onMounted(() => void loadList());
         <option v-for="c in uniqueGroups" :key="c.id" :value="`unique:${c.id}`">{{ c.label }}</option>
       </optgroup>
     </Select>
+    </span>
     <FilterField v-model="query" label="Find by name" />
     <label class="sr-only" for="economy-sort">Sort by</label>
     <Select id="economy-sort" :value="sort" @change="sort = ($event.target as HTMLSelectElement).value as SortKey">
@@ -258,9 +306,10 @@ onMounted(() => void loadList());
         <tr>
           <th scope="col">Item</th>
           <th scope="col" class="num">Price</th>
+          <th scope="col" class="num listed">Listed</th>
           <th scope="col" class="num">24 h</th>
-          <th scope="col" class="num">7 days</th>
           <th scope="col" class="trend">Last 7 days</th>
+          <th scope="col" class="num">7 days</th>
           <th v-if="exchange" scope="col" class="num cx">Exchange, last hour</th>
         </tr>
       </thead>
@@ -285,12 +334,27 @@ onMounted(() => void loadList());
             </button>
           </th>
           <td class="num">
-            {{ price(item.price).main }}
-            <span v-if="price(item.price).sub" class="sub">{{ price(item.price).sub }}</span>
+            <template v-if="priceParts(item.price, league ?? fallbackLeague)">
+              <span class="amount">
+                {{ priceParts(item.price, league ?? fallbackLeague)!.main.amount }}
+                <img
+                  v-if="unitIcon(priceParts(item.price, league ?? fallbackLeague)!.main.unit)"
+                  class="unit"
+                  :src="unitIcon(priceParts(item.price, league ?? fallbackLeague)!.main.unit)"
+                  :alt="unitName(priceParts(item.price, league ?? fallbackLeague)!.main.unit)"
+                  width="20"
+                  height="20"
+                />
+                <template v-else>{{ unitName(priceParts(item.price, league ?? fallbackLeague)!.main.unit) }}</template>
+              </span>
+              <span v-if="price(item.price).sub" class="sub">{{ price(item.price).sub }}</span>
+            </template>
+            <span v-else class="sub">No price</span>
           </td>
-          <td class="num change" :class="changeTone(item.changeDay)">{{ formatChange(item.changeDay) }}</td>
-          <td class="num change" :class="changeTone(item.changeWeek)">{{ formatChange(item.changeWeek) }}</td>
-          <td class="trend"><Sparkline :values="item.trend" /></td>
+          <td class="num listed">{{ item.listed != null ? formatNumber(item.listed) : "" }}</td>
+          <td class="num change" :class="direction(item.changeDay)">{{ formatChange(item.changeDay) }}</td>
+          <td class="trend"><Sparkline :values="item.trend" :tone="direction(item.changeWeek)" /></td>
+          <td class="num change" :class="direction(item.changeWeek)">{{ formatChange(item.changeWeek) }}</td>
           <td v-if="exchange" class="num cx">
             <template v-if="tradedFor(item)">
               {{ formatNumber(tradedFor(item)!.price) }} {{ unit }}
@@ -301,6 +365,9 @@ onMounted(() => void loadList());
       </tbody>
     </table>
   </Group>
+  </div>
+  </div>
+  </div>
 
   <footer class="credits">
     <p>
@@ -458,25 +525,130 @@ onMounted(() => void loadList());
   color: var(--text-3);
 }
 
-.change.up,
+/* Price movement: green up, red down (owner, 2026-12-16; see DESIGN.md). */
+.change.up {
+  color: var(--ok);
+}
+
 .change.down {
-  color: var(--text);
+  color: var(--avoid);
+}
+
+.amount {
+  display: inline-flex;
+  gap: var(--s1);
+  align-items: center;
+}
+
+.unit {
+  object-fit: contain;
 }
 
 .trend {
-  width: 88px;
+  width: 104px;
+}
+
+.economy-wrap {
+  container-type: inline-size;
+}
+
+.economy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+}
+
+.categories {
+  display: none;
+}
+
+@container (min-width: 900px) {
+  .economy {
+    grid-template-columns: 220px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .categories {
+    display: block;
+    position: sticky;
+    top: var(--s4);
+    padding: var(--s2);
+    border: 1px solid var(--grain);
+    border-radius: var(--radius);
+    background: var(--wood-2);
+  }
+
+  .category-select {
+    display: none;
+  }
+}
+
+.cat-title {
+  margin: var(--s2) var(--s2) var(--s1);
+  color: var(--text-3);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.categories ul {
+  margin: 0 0 var(--s2);
+  padding: 0;
+  list-style: none;
+}
+
+.cat {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  width: 100%;
+  min-height: 34px;
+  padding: 2px var(--s2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cat:hover {
+  background: var(--wood-3);
+  color: var(--text);
+}
+
+/* The open category is chosen: an ivory label. */
+.cat[aria-current="page"] {
+  background: var(--label);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.cat-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+
+.cat-icon img {
+  max-width: 24px;
+  max-height: 24px;
+  object-fit: contain;
 }
 
 @container (max-width: 620px) {
   .trend,
-  .cx {
+  .cx,
+  .listed {
     display: none;
   }
 }
 
 @container (max-width: 440px) {
-  .prices th:nth-child(4),
-  .prices td:nth-child(4) {
+  .prices th:nth-child(6),
+  .prices td:nth-child(6) {
     display: none;
   }
 }
