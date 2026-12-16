@@ -204,6 +204,8 @@ for anything with behaviour. The gallery shows each one in its states.
 | Component | Use it for |
 |---|---|
 | `AppShell` | The main window frame. Add a page to `groups` in `MainWindow.vue`. |
+| `TitleBar` | The main window's own title bar (walnut, never the Windows accent colour), with minimize, maximize and close. Empty parts drag the window. |
+| `AppMark` | The app icon (`src/assets/app-icon.svg`), the same drawing as the installer and tray icon. |
 | `PageHeader` | Top of every page: title, one or two sentences, actions on the right. |
 | `Group` + `Row` | Settings and lists: a titled drawer, rows of "what it is / its control". |
 | `BuilderLayout` | Pages that build something from many choices, with the result kept in view. |

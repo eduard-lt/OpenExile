@@ -23,6 +23,7 @@ built in the open.
 | Hotkeys | Claimed only while the game is the active window |
 | Settings | One JSON file in `%APPDATA%\io.github.eduard-lt.openexile` |
 | Closing the main window | Keeps the app in the tray (can be turned off) |
+| Main window title bar | Drawn by the app in the walnut look, so Windows' accent colour never shows (owner, 2026-12-16) |
 | Overlay at start | Hidden until its hotkey is pressed, so it costs no frame rate |
 | Installer | NSIS setup.exe, installed per user (no administrator rights), not code-signed in 0.1 (2026-12-15, see [First release result](#first-release-result)) |
 | Releases | A `v*` tag builds a draft GitHub release; the owner publishes it by hand |
