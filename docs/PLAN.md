@@ -1,6 +1,6 @@
 # OpenExile plan
 
-Last updated: 2026-12-15
+Last updated: 2026-12-16
 
 ## Why
 
@@ -26,6 +26,7 @@ built in the open.
 | Overlay at start | Hidden until its hotkey is pressed, so it costs no frame rate |
 | Installer | NSIS setup.exe, installed per user (no administrator rights), not code-signed in 0.1 (2026-12-15, see [First release result](#first-release-result)) |
 | Releases | A `v*` tag builds a draft GitHub release; the owner publishes it by hand |
+| Look of the app | "Specimen labels": dark walnut ground, chosen things become ivory labels (owner, 2026-12-16). Rules in [DESIGN.md](../DESIGN.md), product brief in [PRODUCT.md](../PRODUCT.md) |
 | Regex builder data | [RePoE PoE2 export](https://repoe-fork.github.io/poe2/), shipped with the app (owner, 2026-11-29). See [Regex builder data](#regex-builder-data) |
 
 ## Architecture
@@ -180,7 +181,7 @@ the owner's in-game test.**
   one after a game update skips modifiers that no longer exist and says how many.
   The stored search text is there for the overlay. Vendor presets also keep the
   lowest values.
-- Saved searches overlay: a new hotkey (default F8, editable on the Settings page) opens
+- Saved searches overlay: a new hotkey (default F8, editable on the Hotkeys page) opens
   a list of the saved presets in the middle of the game, grouped by item. Clicking one
   puts its search text on the clipboard and closes the list; the user pastes it with
   Ctrl+V. The app never types into the game (one action per key press). Esc or the
@@ -374,6 +375,30 @@ added after step 6 because it waited for the decision on the trade site.
   tested: anything in game, whether the browser comes to the front over the game, and
   whether searching for at least every rolled value finds too few items.
 - Tests: `npm test`, `cargo test`. Checklist: [TRADE-TEST.md](TRADE-TEST.md).
+
+#### Redesign result
+
+**Status: built, waiting for the owner's test.** A new look and layout for the main window
+and the three overlays, with no change to what any feature does in the game.
+
+- Look chosen by the owner on 2026-12-16: "Specimen labels" (see Decisions).
+- Main window: pages in a left rail in groups (Overview, Search builders, In game, App);
+  under 760 px wide a top bar with a page menu. The old Settings page is split into
+  Hotkeys, Trade search, Scroll features and Settings. A new **Start** page opens first:
+  the keys in game and where each feature stands, read from the settings.
+- Search builders: the list on the left, the search text, options and presets on the
+  right; narrow windows stack them and keep the search text at the top. A box to find a
+  modifier or stat. Deleting a preset now takes two clicks, like favorites and notes.
+- Overlays: same sizes, places and behaviour. The status overlay colours its message
+  (done, check, failed) and lays out a copied item by rarity. The notes overlay puts the
+  note's name on a label. The saved searches list also moves with the arrow keys.
+- New for later features: components and templates in `src/ui/`, a component gallery and a
+  browser preview of every window with sample data (`design/README.md`), and the rules in
+  `DESIGN.md`.
+- Checked on 2026-12-16 in a browser with sample data only (not in the app, not in game):
+  every page at 480, 600, 1100 and 1440 px wide, keyboard focus, contrast of every text
+  colour, unit tests for reading copied items and colouring messages.
+- Checklist: [UI-TEST.md](UI-TEST.md).
 
 ### 0.2 Trade and economy
 

@@ -1,0 +1,32 @@
+/*
+ * Shared base for the windows over the game. The window is exactly as big as the panel,
+ * so nothing may be drawn outside it (no outer shadows), and nothing blurs the game
+ * behind it (that would cost frame rate). Opaque enough to read over bright scenes.
+ */
+
+html,
+body,
+#app {
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+body {
+  user-select: none;
+}
+
+.ov-panel {
+  border: 1px solid var(--grain-strong);
+  border-radius: var(--radius-lg);
+  background: rgba(17, 14, 11, 0.95);
+  color: var(--text);
+  font-size: var(--text-md);
+}
+
+@media (prefers-contrast: more) {
+  .ov-panel {
+    border-color: var(--text-2);
+    background: var(--wood-0);
+  }
+}

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { deletePreset, knownChoices, savePreset, type Preset } from "./regex/presets.ts";
+import ConfirmButton from "./ui/ConfirmButton.vue";
 
 const props = defineProps<{
   /** All saved presets; undefined while the settings are not loaded. */
@@ -11,6 +12,8 @@ const props = defineProps<{
   current?: Omit<Preset, "name" | "item">;
   /** Choice ids the builder still knows, to spot ones gone after a game update. */
   knownIds: string[];
+  /** The saved searches hotkey, to say where presets show up in game. */
+  listKey?: string;
 }>();
 const emit = defineEmits<{
   "update:presets": [presets: Preset[]];
@@ -53,70 +56,121 @@ defineExpose({ reset });
 </script>
 
 <template>
-  <div v-if="presets" class="presets">
+  <section v-if="presets" class="presets" aria-labelledby="presets-title">
+    <h2 id="presets-title">Presets</h2>
+    <p class="muted">
+      Saved searches show up in game on
+      <template v-if="listKey">{{ listKey }}</template
+      ><template v-else>the saved searches key</template>.
+    </p>
     <form class="save" @submit.prevent="save">
-      <input v-model="name" aria-label="Preset name" placeholder="Preset name" maxlength="40" />
-      <button type="submit" class="small" :disabled="!name.trim() || !current">Save preset</button>
+      <input
+        v-model="name"
+        class="input"
+        aria-label="Preset name"
+        placeholder="Name this search"
+        maxlength="40"
+      />
+      <button type="submit" class="btn" :disabled="!name.trim() || !current">Save</button>
     </form>
-    <p v-if="note" class="muted" role="status">{{ note }}</p>
+    <p v-if="note" class="muted note" role="status">{{ note }}</p>
     <ul v-if="own.length" class="saved">
       <li v-for="preset in own" :key="preset.name">
-        <div>
-          <div>{{ preset.name }}</div>
-          <div class="muted mono">{{ preset.search }}</div>
-        </div>
-        <div class="buttons">
-          <button type="button" class="small" @click="load(preset)">Load</button>
-          <button type="button" class="small" :aria-label="`Delete ${preset.name}`" @click="remove(preset)">
-            Delete
-          </button>
-        </div>
+        <button type="button" class="load" :title="`Load ${preset.name}`" @click="load(preset)">
+          <span class="name">{{ preset.name }}</span>
+          <span class="search">{{ preset.search }}</span>
+        </button>
+        <ConfirmButton :what="preset.name" small @confirm="remove(preset)" />
       </li>
     </ul>
-  </div>
+  </section>
 </template>
 
 <style scoped>
 .presets {
-  margin-top: 8px;
+  padding: var(--s3) var(--s4) var(--s4);
+  border: 1px solid var(--grain);
+  border-radius: var(--radius);
+  background: var(--wood-2);
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.presets > .muted {
+  margin: 2px 0 var(--s3);
 }
 
 .save {
   display: flex;
-  gap: 8px;
+  gap: var(--s2);
 }
 
-.save input {
+.save .input {
   flex: 1;
-  padding: 4px 10px;
-  border: 1px solid #3a4150;
-  border-radius: 6px;
-  background: #0d0f14;
-  color: inherit;
-  font: inherit;
+  min-width: 0;
 }
 
-.saved li {
-  padding: 6px 0;
+.note {
+  margin: var(--s2) 0 0;
 }
 
-.mono {
-  font-family: Consolas, monospace;
-  word-break: break-all;
+.saved {
+  display: grid;
+  gap: var(--s1);
+  margin: var(--s3) 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.buttons {
+li {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: var(--s1);
 }
 
-button.small {
-  min-width: 64px;
-  padding: 4px 10px;
+.load {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  padding: var(--s1) var(--s2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
-button:disabled {
-  cursor: default;
-  opacity: 0.5;
+.load:hover {
+  border-color: var(--grain-strong);
+  background: var(--wood-3);
+}
+
+.name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.search {
+  overflow: hidden;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+li :deep(.btn span) {
+  display: none;
+}
+
+li :deep(.btn-danger span) {
+  display: inline;
 }
 </style>

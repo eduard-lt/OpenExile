@@ -2,6 +2,11 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { move } from "./quick/favorites.ts";
 import { newNoteName, shownAfterDelete, shownAfterMove, type Note } from "./quick/notes.ts";
+import ConfirmButton from "./ui/ConfirmButton.vue";
+import EmptyState from "./ui/EmptyState.vue";
+import Icon from "./ui/Icon.vue";
+import Keys from "./ui/Keys.vue";
+import PageHeader from "./ui/PageHeader.vue";
 
 // Plain-text notes. The chosen one shows over the game on the notes hotkey.
 
@@ -11,13 +16,13 @@ const props = defineProps<{
   notesKey: string;
   nextKey: string;
 }>();
-const emit = defineEmits<{ update: [notes: Note[], shownNote: number] }>();
+const emit = defineEmits<{ update: [notes: Note[], shownNote: number]; navigate: [page: string] }>();
 
 const selected = ref(0);
 // What is being typed; saved shortly after typing stops, and when leaving the note.
 const draftName = ref("");
 const draftText = ref("");
-const deleting = ref(false);
+const saving = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
 // The note shown in game; an old choice past the end means the last note (as in notes.rs).
 const shownIndex = computed(() => Math.min(props.shownNote, props.notes.length - 1));
@@ -37,6 +42,7 @@ function changed(): boolean {
 function flush() {
   clearTimeout(timer);
   timer = undefined;
+  saving.value = false;
   if (!changed()) return;
   const next = [...props.notes];
   next[selected.value] = { name: draftName.value, text: draftText.value };
@@ -45,12 +51,12 @@ function flush() {
 
 function typed() {
   clearTimeout(timer);
+  saving.value = true;
   timer = setTimeout(flush, 600);
 }
 
 function select(index: number) {
   flush();
-  deleting.value = false;
   selected.value = index;
   loadDraft();
 }
@@ -66,13 +72,9 @@ function add() {
 }
 
 function remove() {
-  if (!deleting.value) {
-    deleting.value = true;
-    return;
-  }
   clearTimeout(timer);
   timer = undefined;
-  deleting.value = false;
+  saving.value = false;
   const index = selected.value;
   const next = props.notes.filter((_, at) => at !== index);
   emit("update", next, shownAfterDelete(props.shownNote, index, props.notes.length));
@@ -104,192 +106,227 @@ watch(
   { immediate: true },
 );
 
+const lines = computed(() => (draftText.value ? draftText.value.split("\n").length : 0));
+
 onBeforeUnmount(flush);
 </script>
 
 <template>
-  <section>
-    <h2>Notes</h2>
-    <p class="muted">
-      Plain text, such as a leveling route or a crafting recipe. In game,
-      <template v-if="notesKey">{{ notesKey }}</template
-      ><template v-else>the notes key (not set)</template>
-      shows the chosen note over the game; press it again to hide it. The note cannot be clicked
-      and does not take the focus.
-      <template v-if="nextKey">{{ nextKey }} switches to the next note.</template>
-      <template v-else>A key to switch to the next note can be set on the Settings page.</template>
-    </p>
+  <PageHeader title="Notes">
+    Plain text, such as a leveling route or a crafting recipe. In game,
+    <Keys v-if="notesKey" :keys="notesKey" size="sm" /><template v-else>the notes key (not set)</template>
+    shows the chosen note over the game; press it again to hide it. The note cannot be clicked
+    and does not take the focus.
+    <template v-if="nextKey"><Keys :keys="nextKey" size="sm" /> switches to the next note.</template>
+    <template v-else>
+      A key to switch to the next note can be set on the
+      <button type="button" class="inline-link" @click="emit('navigate', 'hotkeys')">Hotkeys page</button>.
+    </template>
+    <template v-if="notes.length" #actions>
+      <button type="button" class="btn btn-primary" @click="add"><Icon name="plus" />New note</button>
+    </template>
+  </PageHeader>
 
-    <div class="notes">
-      <nav class="list" aria-label="Notes">
+  <EmptyState v-if="notes.length === 0" icon="note" title="No notes yet">
+    Notes are for things you want to glance at while playing: a route, a recipe, a boss's moves.
+    <template #action>
+      <button type="button" class="btn" @click="add"><Icon name="plus" />Write the first note</button>
+    </template>
+  </EmptyState>
+
+  <div v-else class="notes-frame"><div class="notes">
+    <nav class="list" aria-label="Notes">
+      <button
+        v-for="(note, index) in notes"
+        :key="index"
+        type="button"
+        class="note-tab"
+        :aria-current="selected === index ? 'true' : undefined"
+        @click="select(index)"
+      >
+        <span class="name">{{ note.name.trim() || "Untitled note" }}</span>
+        <span v-if="shownIndex === index" class="badge" title="Shown in game">
+          <Icon name="eye" :size="12" />in game
+        </span>
+      </button>
+    </nav>
+
+    <div class="editor">
+      <input
+        v-model="draftName"
+        class="input title"
+        aria-label="Note name"
+        placeholder="Name"
+        @input="typed"
+        @blur="flush"
+      />
+      <textarea
+        v-model="draftText"
+        class="textarea"
+        aria-label="Note text"
+        placeholder="Write your note here."
+        spellcheck="false"
+        @input="typed"
+        @blur="flush"
+      ></textarea>
+      <div class="bar">
         <button
-          v-for="(note, index) in notes"
-          :key="index"
           type="button"
-          :aria-current="selected === index ? 'true' : undefined"
-          @click="select(index)"
+          class="btn"
+          :class="{ 'btn-primary': shownIndex !== selected }"
+          :disabled="shownIndex === selected"
+          @click="showInGame"
         >
-          <span class="name">{{ note.name.trim() || "Untitled note" }}</span>
-          <span v-if="shownIndex === index" class="badge">in game</span>
+          <Icon :name="shownIndex === selected ? 'check' : 'eye'" />
+          {{ shownIndex === selected ? "Shown in game" : "Show this one in game" }}
         </button>
-        <button type="button" class="add" @click="add">+ New note</button>
-      </nav>
-
-      <div v-if="notes.length" class="editor">
-        <input
-          v-model="draftName"
-          aria-label="Note name"
-          placeholder="Name"
-          @input="typed"
-          @blur="flush"
-        />
-        <textarea
-          v-model="draftText"
-          aria-label="Note text"
-          placeholder="Write your note here."
-          spellcheck="false"
-          @input="typed"
-          @blur="flush"
-        ></textarea>
-        <div class="actions">
-          <button type="button" :disabled="shownIndex === selected" @click="showInGame">
-            {{ shownIndex === selected ? "Shown in game" : "Show this one in game" }}
-          </button>
+        <span class="faint status" role="status">
+          {{ saving ? "Saving…" : `Saved · ${lines} ${lines === 1 ? "line" : "lines"}` }}
+        </span>
+        <div class="tools">
           <button
             type="button"
-            class="small"
+            class="btn btn-quiet btn-icon btn-sm"
             :disabled="selected === 0"
             aria-label="Move note up"
+            title="Move up"
             @click="reorder(-1)"
           >
-            ↑
+            <Icon name="up" />
           </button>
           <button
             type="button"
-            class="small"
+            class="btn btn-quiet btn-icon btn-sm"
             :disabled="selected === notes.length - 1"
             aria-label="Move note down"
+            title="Move down"
             @click="reorder(1)"
           >
-            ↓
+            <Icon name="down" />
           </button>
-          <button
-            type="button"
-            :class="{ danger: deleting }"
-            @click="remove"
-            @blur="deleting = false"
-          >
-            {{ deleting ? "Sure?" : "Delete" }}
-          </button>
+          <ConfirmButton :what="draftName.trim() || 'this note'" small @confirm="remove" />
         </div>
       </div>
-      <p v-else class="muted empty">No notes yet. Click "+ New note" to write one.</p>
     </div>
-  </section>
+  </div></div>
 </template>
 
 <style scoped>
+.notes-frame {
+  container: notes / inline-size;
+}
+
 .notes {
-  display: flex;
-  gap: 12px;
-  margin-top: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
 }
 
 .list {
   display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 4px;
-  width: 150px;
+  gap: var(--s1);
+  padding-bottom: var(--s1);
+  overflow-x: auto;
 }
 
-.list button {
+.note-tab {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-  padding: 6px 10px;
+  flex: none;
+  align-items: center;
+  gap: var(--s2);
+  max-width: 220px;
+  min-height: 32px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--grain);
+  border-radius: var(--radius-sm);
+  background: var(--wood-2);
+  color: var(--text-2);
+  font: inherit;
   text-align: left;
+  cursor: pointer;
 }
 
-.list button[aria-current="true"] {
-  border-color: #3fd0c9;
+.note-tab:hover {
+  border-color: var(--grain-strong);
+  color: var(--text);
 }
 
-.list .name {
+.note-tab[aria-current="true"] {
+  border-color: var(--label-edge);
+  background: var(--label);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.name {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .badge {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  gap: 3px;
   margin-left: auto;
-  color: #3fd0c9;
-  font-size: 11px;
+  color: var(--brass);
+  font-size: var(--text-xs);
+  font-weight: 600;
 }
 
-.list .add {
-  border-style: dashed;
-  color: #9aa3ad;
+[aria-current="true"] .badge {
+  color: var(--ink-2);
 }
 
 .editor {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s2);
   min-width: 0;
 }
 
-input,
-textarea {
-  padding: 6px 8px;
-  border: 1px solid #3a4150;
-  border-radius: 6px;
-  background: #1c2029;
-  color: inherit;
-  font: inherit;
+.title {
+  font-weight: 600;
 }
 
-textarea {
-  min-height: 260px;
-  resize: vertical;
-  line-height: 1.4;
+.textarea {
+  min-height: 300px;
+  font-size: var(--text-md);
 }
 
-input:focus,
-textarea:focus {
-  border-color: #3fd0c9;
-  outline: none;
-}
-
-.actions {
+.bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  align-items: center;
+  gap: var(--s2) var(--s3);
 }
 
-.actions button {
-  min-width: 0;
-  padding: 4px 10px;
+.tools {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
 }
 
-.actions button.small {
-  padding: 4px 8px;
-}
+/* Wide: the notes become a column of drawer labels on the left. */
+@container notes (min-width: 640px) {
+  .notes {
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: var(--s4);
+  }
 
-button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
+  .list {
+    flex-direction: column;
+    padding: 0;
+    overflow: visible;
+  }
 
-button.danger {
-  border-color: #f0b45a;
-  color: #f0b45a;
-}
+  .note-tab {
+    max-width: none;
+  }
 
-.empty {
-  flex: 1;
+  .textarea {
+    min-height: 360px;
+  }
 }
 </style>

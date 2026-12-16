@@ -1,0 +1,131 @@
+/*
+ * The result panel and choice list shared by the search builders (SearchBuilder.vue and
+ * GearBuilder.vue), and by any later page built on BuilderLayout.
+ */
+
+.result-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s1);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--grain);
+  border-radius: var(--radius);
+  background: var(--wood-2);
+}
+
+.result-options .muted {
+  margin: 0;
+}
+
+.result-tally {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  margin-top: var(--s2);
+  padding-top: var(--s2);
+  border-top: 1px solid var(--grain);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.no-match {
+  margin: var(--s4) 0;
+}
+
+.mod-section {
+  margin-top: var(--s4);
+}
+
+.mod-section h2 {
+  margin: 0;
+  padding: var(--s2) 0;
+  background: var(--wood-1);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* Wide: section titles stay in view. Narrow: the result label holds that spot. */
+@container builder (min-width: 760px) {
+  .mod-section h2 {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+  }
+}
+
+.mod-section ul {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--grain);
+  border-radius: var(--radius);
+  list-style: none;
+  overflow: hidden;
+}
+
+.mod-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+  padding: var(--s2) var(--s3) var(--s2) var(--s4);
+  background: var(--wood-1);
+  transition: background var(--fast) var(--ease);
+}
+
+.mod-row + .mod-row {
+  border-top: 1px solid var(--grain);
+}
+
+.mod-row:hover {
+  background: var(--wood-2);
+}
+
+.mod-row.want {
+  background: #24201a;
+}
+
+.mod-row.avoid {
+  background: #22130f;
+}
+
+.mod-row.avoid .mod-effect {
+  color: var(--text-2);
+  text-decoration: line-through;
+  text-decoration-color: var(--avoid-edge);
+}
+
+.mod-text {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.mod-effect {
+  color: var(--text);
+}
+
+.mod-meta {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+
+.mod-meta code {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--wood-3);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: pre;
+}
+
+.mod-also {
+  color: var(--warn);
+  font-size: var(--text-xs);
+}
+
+.data-credit {
+  margin-top: var(--s5);
+}

@@ -48,6 +48,6 @@ Write down anything that looks wrong. Screenshots are fine.
 
 ## 5. Settings
 
-- [ ] Settings page: "Saved searches" shows F8. Change it to another key; the new key opens
+- [ ] **Hotkeys** page: "Saved searches" shows F8. Change it to another key; the new key opens
       the list and F8 no longer does.
 - [ ] The status overlay's key line lists the saved searches key.

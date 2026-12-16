@@ -1,0 +1,138 @@
+/*
+ * OpenExile design tokens. Every window imports this file first.
+ * The look: a collector's cabinet. Walnut-dark drawers, and whatever the player has chosen
+ * becomes an ivory label with dark ink. See DESIGN.md for the reasons behind each value.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* Wood: the grounds, darkest to lightest. Tinted warm, never neutral grey. */
+  --wood-0: #0f0c0a; /* rail, overlay list background */
+  --wood-1: #17130f; /* page */
+  --wood-2: #201a15; /* raised drawer: groups, rows on hover */
+  --wood-3: #2a231c; /* controls: buttons, inputs */
+  --wood-4: #352c23; /* controls on hover */
+  --grain: #3a3027; /* hairlines and borders */
+  --grain-strong: #54473a; /* control borders, overlay frame */
+
+  /* Text on wood. Contrast on --wood-1: 14.6, 7.7 and 5.3 to 1. */
+  --text: #ede4d3;
+  --text-2: #b3a58f;
+  --text-3: #958870;
+
+  /* Label stock: the signature. Ink on label 14.2 and 6.4 to 1. */
+  --label: #eee5cf;
+  --label-hover: #f6efdd;
+  --label-edge: #c9bb9b;
+  --ink: #1c1712;
+  --ink-2: #5b4e3d;
+
+  /* Brass: only focus rings, keycap rims and the copy stamp. */
+  --brass: #c8a25e;
+  --brass-soft: rgba(200, 162, 94, 0.28);
+
+  /* States. Each colour means one thing. */
+  --avoid: #e07a62; /* carmine ink: avoided modifiers, errors (6.3:1) */
+  --avoid-fill: #3a1a15;
+  --avoid-edge: #a8483a;
+  --warn: #e0a54a; /* something needs a look (8.5:1) */
+  --warn-fill: #33250f;
+  --ok: #8fbf7a; /* done, on (8.7:1) */
+  --ok-fill: #1d2a17;
+
+  /* Item rarity colours for copied items, toned for the walnut ground. */
+  --rarity-normal: #d9d4c7;
+  --rarity-magic: #8f9cff;
+  --rarity-rare: #e9d66b;
+  --rarity-unique: #d58a4b;
+  --rarity-gem: #4fc1ae;
+  --rarity-currency: #cdbd92;
+
+  /* Type. System faces only: the page may not load fonts from the internet. */
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --text-xs: 0.75rem; /* 12px: captions, counts */
+  --text-sm: 0.8125rem; /* 13px: help text */
+  --text-md: 0.875rem; /* 14px: body and controls */
+  --text-lg: 1rem; /* 16px: group titles */
+  --text-xl: 1.25rem; /* 20px: page titles */
+  --leading: 1.45;
+
+  /* Space: a 4px step. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+
+  --radius-sm: 5px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --control-h: 32px;
+
+  /* Motion: short, ease-out, only to show a state changed. */
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --fast: 120ms;
+  --medium: 220ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --fast: 0ms;
+    --medium: 0ms;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--text-md);
+  line-height: var(--leading);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--label);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 6px;
+  background: var(--grain-strong) padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-3) padding-box;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}

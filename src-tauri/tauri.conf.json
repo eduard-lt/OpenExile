@@ -59,7 +59,7 @@
         "focus": false,
         "visible": false,
         "theme": "Dark",
-        "backgroundColor": "#0c0e12"
+        "backgroundColor": "#0f0c0a"
       },
       {
         "label": "main",
@@ -71,6 +71,7 @@
         "minWidth": 480,
         "minHeight": 480,
         "theme": "Dark",
+        "backgroundColor": "#17130f",
         "visible": false
       }
     ],

@@ -9,14 +9,14 @@ free-spinning wheel mode, note which mouse it is.
 
 ## 1. Off by default
 
-- [ ] Open **Settings**. Under **Scroll features**, both boxes are unticked: stash tab
+- [ ] Open the **Scroll features** page. Both switches are off: stash tab
       scroll shows **Hold Ctrl**, scroll click shows **Hold Ctrl**.
 - [ ] In game, open your stash. Hold **Ctrl** and turn the wheel. The game behaves as
       it does without OpenExile (no tab switch, no click from us).
 
 ## 2. Stash tab scroll
 
-- [ ] In Settings, tick **Stash tab scroll** (Hold Ctrl).
+- [ ] On the Scroll features page, turn on **Stash tab scroll** (Hold Ctrl).
 - [ ] In game with the stash open, hold **Ctrl** and turn the wheel down one notch. The
       stash moves exactly one tab to the right. One notch up: one tab to the left.
 - [ ] Turn the wheel slowly, notch by notch, over 5 notches. Each notch moves exactly one
@@ -40,7 +40,7 @@ free-spinning wheel mode, note which mouse it is.
 
 ## 3. Scroll click
 
-- [ ] In Settings, tick **Scroll click**. Since stash tab scroll uses Ctrl, scroll click
+- [ ] On the Scroll features page, turn on **Scroll click**. Since stash tab scroll uses Ctrl, scroll click
       gets another key (Shift) by itself. Set stash tab scroll to **Hold Shift** and
       scroll click to **Hold Ctrl**: it saves. Setting both to the same key is refused
       with a message.

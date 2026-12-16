@@ -63,14 +63,14 @@ Write down anything that looks wrong. Screenshots are fine.
 
 ## 5. Next note (optional key)
 
-- [ ] On the Settings page, set **Next note** to a key, such as Shift+F9.
+- [ ] On the **Hotkeys** page, set **Next note** to a key, such as Shift+F9.
 - [ ] In game, with the notes shown, press it. The next note appears; after the last one
       it goes back to the first. The **in game** mark in the main window follows.
 - [ ] With the notes hidden, the key does nothing.
 
 ## 6. Hotkeys and frame rate
 
-- [ ] Settings page: **Show or hide notes** shows F9, **Next note** shows "Not set".
+- [ ] **Hotkeys** page: **Show or hide notes** shows F9, **Next note** shows "Not set".
       Change F9 to another key; the new key works and F9 no longer does.
 - [ ] Outside the game, F9 works normally in other programs.
 - [ ] The status overlay's key line lists the notes key.

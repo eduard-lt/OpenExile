@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { keyHelp, reportTone } from "./report-tone.ts";
+
+test("messages that report success", () => {
+  assert.equal(reportTone("Item copied. Previous clipboard restored."), "ok");
+  assert.equal(reportTone("Trade search opened: 248 found in Standard."), "ok");
+  assert.equal(reportTone("Trade search opened as a link in Standard."), "ok");
+});
+
+test("messages that need a look", () => {
+  assert.equal(reportTone("Item copied, but the previous clipboard could NOT be fully restored."), "warn");
+  assert.equal(reportTone("Opened as a link instead: rate limited."), "warn");
+  assert.equal(reportTone("Opened as a link instead: the request failed."), "warn");
+  assert.equal(reportTone("Trade search opened: 3 found in Standard. 1 modifier has no trade stat and was left out."), "warn");
+});
+
+test("messages that report a failure", () => {
+  assert.equal(reportTone("The game copied nothing. Hover an item and try again."), "error");
+  assert.equal(reportTone("No trade search: unknown item."), "error");
+  assert.equal(reportTone("The game copied something that is not text."), "error");
+});
+
+test("anything else stays neutral", () => {
+  assert.equal(reportTone("Ready."), "info");
+});
+
+test("splits the key help line", () => {
+  assert.deepEqual(keyHelp("F6 show/hide · Ctrl+Shift+F6 quit"), [
+    { keys: "F6", does: "show/hide" },
+    { keys: "Ctrl+Shift+F6", does: "quit" },
+  ]);
+  assert.deepEqual(keyHelp(""), []);
+});

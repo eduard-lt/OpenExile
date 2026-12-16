@@ -2,6 +2,11 @@
 import { ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { checkUrl, displayName, move, type Favorite } from "./quick/favorites.ts";
+import ConfirmButton from "./ui/ConfirmButton.vue";
+import EmptyState from "./ui/EmptyState.vue";
+import Icon from "./ui/Icon.vue";
+import Notice from "./ui/Notice.vue";
+import PageHeader from "./ui/PageHeader.vue";
 
 // Saved links. Opening one starts the default browser; the app itself fetches nothing.
 
@@ -16,8 +21,6 @@ const editing = ref<number>();
 const editName = ref("");
 const editUrl = ref("");
 const editError = ref("");
-/** Index of the favorite whose Delete was clicked once. */
-const deleting = ref<number>();
 const openError = ref("");
 
 function add() {
@@ -34,7 +37,6 @@ function add() {
 
 function startEdit(index: number) {
   editing.value = index;
-  deleting.value = undefined;
   editName.value = props.favorites[index].name;
   editUrl.value = props.favorites[index].url;
   editError.value = "";
@@ -53,11 +55,6 @@ function saveEdit(index: number) {
 }
 
 function remove(index: number) {
-  if (deleting.value !== index) {
-    deleting.value = index;
-    return;
-  }
-  deleting.value = undefined;
   editing.value = undefined;
   emit(
     "update:favorites",
@@ -67,7 +64,6 @@ function remove(index: number) {
 
 function reorder(index: number, step: -1 | 1) {
   editing.value = undefined;
-  deleting.value = undefined;
   emit("update:favorites", move(props.favorites, index, step));
 }
 
@@ -79,162 +75,245 @@ async function open(favorite: Favorite) {
     openError.value = String(reason);
   }
 }
+
+const host = (link: string) => link.replace(/^https?:\/\//i, "").split(/[/?#]/)[0];
 </script>
 
 <template>
-  <section>
-    <h2>Favorites</h2>
-    <p class="muted">
-      Links you use often: build guides, poe.ninja pages, trade searches you made on the trade
-      site, wiki pages. They open in your browser. In game, they are at the bottom of the list on
-      <template v-if="listKey">{{ listKey }}</template
-      ><template v-else>the saved searches key (not set)</template>.
-    </p>
-    <p v-if="openError" class="notice" role="alert">{{ openError }}</p>
+  <PageHeader title="Favorites">
+    Links you use often: build guides, poe.ninja pages, trade searches you made on the trade
+    site, wiki pages. They open in your browser. In game, they are at the bottom of the list on
+    <template v-if="listKey">{{ listKey }}</template
+    ><template v-else>the saved searches key (not set)</template>.
+  </PageHeader>
 
-    <p v-if="favorites.length === 0" class="muted empty">No favorites yet. Add one below.</p>
-    <ul>
-      <li v-for="(favorite, index) in favorites" :key="index" class="favorite">
-        <form v-if="editing === index" class="edit" @submit.prevent="saveEdit(index)">
-          <input v-model="editName" aria-label="Name" placeholder="Name" />
-          <input v-model="editUrl" aria-label="Link" placeholder="https://" />
-          <p v-if="editError" class="error" role="alert">{{ editError }}</p>
-          <div class="actions">
-            <button type="submit">Save</button>
-            <button type="button" @click="editing = undefined">Cancel</button>
-          </div>
-        </form>
-        <template v-else>
-          <div class="text">
-            <div class="name">{{ displayName(favorite) }}</div>
-            <div class="muted url" :title="favorite.url">{{ favorite.url }}</div>
-          </div>
-          <div class="actions">
-            <button type="button" @click="open(favorite)">Open</button>
-            <button type="button" @click="startEdit(index)">Edit</button>
-            <button
-              type="button"
-              class="small"
-              :disabled="index === 0"
-              :aria-label="`Move ${displayName(favorite)} up`"
-              @click="reorder(index, -1)"
-            >
-              ↑
-            </button>
-            <button
-              type="button"
-              class="small"
-              :disabled="index === favorites.length - 1"
-              :aria-label="`Move ${displayName(favorite)} down`"
-              @click="reorder(index, 1)"
-            >
-              ↓
-            </button>
-            <button
-              type="button"
-              :class="{ danger: deleting === index }"
-              @click="remove(index)"
-              @blur="deleting = undefined"
-            >
-              {{ deleting === index ? "Sure?" : "Delete" }}
-            </button>
-          </div>
-        </template>
-      </li>
-    </ul>
+  <Notice v-if="openError" tone="error" class="spaced">{{ openError }}</Notice>
 
-    <h2>Add a favorite</h2>
-    <form class="add" @submit.prevent="add">
-      <input v-model="name" aria-label="Name" placeholder="Name, such as My build guide" />
-      <input v-model="url" aria-label="Link" placeholder="https://" />
-      <button type="submit">Add</button>
-    </form>
+  <form class="add" aria-label="Add a favorite" @submit.prevent="add">
+    <input
+      v-model="name"
+      class="input"
+      aria-label="Name"
+      placeholder="Name, such as My build guide"
+    />
+    <input
+      v-model="url"
+      class="input link"
+      aria-label="Link"
+      placeholder="https://"
+      :aria-invalid="formError ? 'true' : undefined"
+      @input="formError = ''"
+    />
+    <button type="submit" class="btn btn-primary"><Icon name="plus" />Add</button>
     <p v-if="formError" class="error" role="alert">{{ formError }}</p>
-  </section>
+  </form>
+
+  <EmptyState v-if="favorites.length === 0" icon="star" title="No favorites yet">
+    Paste a link above and press Add. A name is optional: without one, the site's name is used.
+  </EmptyState>
+
+  <ol v-else class="list">
+    <li v-for="(favorite, index) in favorites" :key="index" class="favorite">
+      <form v-if="editing === index" class="edit" @submit.prevent="saveEdit(index)">
+        <input v-model="editName" class="input" aria-label="Name" placeholder="Name" />
+        <input
+          v-model="editUrl"
+          class="input link"
+          aria-label="Link"
+          placeholder="https://"
+          :aria-invalid="editError ? 'true' : undefined"
+        />
+        <div class="edit-actions">
+          <button type="submit" class="btn btn-primary">Save</button>
+          <button type="button" class="btn btn-quiet" @click="editing = undefined">Cancel</button>
+        </div>
+        <p v-if="editError" class="error" role="alert">{{ editError }}</p>
+      </form>
+      <template v-else>
+        <button type="button" class="open" :title="`Open ${favorite.url}`" @click="open(favorite)">
+          <span class="site" aria-hidden="true">{{ host(favorite.url).replace(/^www\./, "").slice(0, 2) }}</span>
+          <span class="text">
+            <span class="name">{{ displayName(favorite) }}</span>
+            <span class="url">{{ favorite.url }}</span>
+          </span>
+          <Icon name="external" class="ext" />
+        </button>
+        <div class="actions">
+          <button
+            type="button"
+            class="btn btn-quiet btn-icon btn-sm"
+            :aria-label="`Edit ${displayName(favorite)}`"
+            title="Edit"
+            @click="startEdit(index)"
+          >
+            <Icon name="pencil" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-quiet btn-icon btn-sm"
+            :disabled="index === 0"
+            :aria-label="`Move ${displayName(favorite)} up`"
+            title="Move up"
+            @click="reorder(index, -1)"
+          >
+            <Icon name="up" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-quiet btn-icon btn-sm"
+            :disabled="index === favorites.length - 1"
+            :aria-label="`Move ${displayName(favorite)} down`"
+            title="Move down"
+            @click="reorder(index, 1)"
+          >
+            <Icon name="down" />
+          </button>
+          <ConfirmButton :what="displayName(favorite)" small @confirm="remove(index)" />
+        </div>
+      </template>
+    </li>
+  </ol>
 </template>
 
 <style scoped>
-.favorite {
-  align-items: center;
+.spaced {
+  margin-bottom: var(--s4);
 }
 
-.text {
-  flex: 1;
+.add,
+.edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.add {
+  margin-bottom: var(--s4);
+  padding: var(--s3);
+  border: 1px solid var(--grain);
+  border-radius: var(--radius);
+  background: var(--wood-2);
+}
+
+.add .input,
+.edit .input {
+  flex: 1 1 180px;
   min-width: 0;
 }
 
+.add .link,
+.edit .link {
+  flex-grow: 2;
+}
+
+.error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--avoid);
+  font-size: var(--text-sm);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--grain);
+  border-radius: var(--radius);
+  list-style: none;
+  overflow: hidden;
+}
+
+.favorite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s2) var(--s2) var(--s2);
+}
+
+.favorite + .favorite {
+  border-top: 1px solid var(--grain);
+}
+
+.open {
+  display: flex;
+  flex: 1 1 260px;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+  padding: var(--s1) var(--s2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.open:hover {
+  border-color: var(--grain-strong);
+  background: var(--wood-2);
+}
+
+/* A little ivory tag with the site's first letters. */
+.site {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--label-edge);
+  border-radius: var(--radius-sm);
+  background: var(--label);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.text {
+  display: grid;
+  min-width: 0;
+}
+
+.name,
 .url {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
+.url {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+
+.ext {
+  margin-left: auto;
+  color: var(--text-3);
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease);
+}
+
+.open:hover .ext,
+.open:focus-visible .ext {
+  opacity: 1;
+}
+
 .actions {
   display: flex;
   flex: none;
-  gap: 4px;
+  gap: 2px;
+  margin-left: auto;
 }
 
-.actions button {
-  min-width: 0;
-  padding: 4px 10px;
-}
-
-.actions button.small {
-  padding: 4px 8px;
-}
-
-button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-button.danger {
-  border-color: #f0b45a;
-  color: #f0b45a;
-}
-
-.edit,
-.add {
-  display: flex;
+.edit {
   flex: 1;
-  flex-wrap: wrap;
-  gap: 6px;
+  padding: var(--s1);
 }
 
-.edit input,
-.add input {
-  flex: 1 1 180px;
-}
-
-.edit .actions {
-  flex-basis: 100%;
-}
-
-.add button {
-  min-width: 80px;
-}
-
-input {
-  padding: 6px 8px;
-  border: 1px solid #3a4150;
-  border-radius: 6px;
-  background: #1c2029;
-  color: inherit;
-  font: inherit;
-}
-
-input:focus {
-  border-color: #3fd0c9;
-  outline: none;
-}
-
-.error {
-  flex-basis: 100%;
-  color: #f0b45a;
-}
-
-.empty {
-  margin-top: 8px;
+.edit-actions {
+  display: flex;
+  gap: var(--s2);
 }
 </style>

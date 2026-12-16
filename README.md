@@ -36,7 +36,7 @@ To uninstall, use **Settings, Apps** in Windows. Your settings stay in
 
 ## What is in 0.1
 
-All hotkeys can be changed on the Settings page. They only work while Path of Exile 2 is
+All hotkeys can be changed on the Hotkeys page. They only work while Path of Exile 2 is
 the active window, so the same keys keep working normally in other programs.
 
 | Feature | Default key | What it does |

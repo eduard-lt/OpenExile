@@ -2,9 +2,11 @@
 import { onMounted, ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import OverlayPanel from "./ui/OverlayPanel.vue";
 
 // The note over the game (src-tauri/src/notes.rs). Read-only and click-through: the
-// window never takes clicks or the focus, so the game keeps both.
+// window never takes clicks or the focus, so the game keeps both. Long notes are cut off
+// at the bottom of the game: the window cannot scroll, since it takes no clicks.
 
 // Mirrors `Shown` in src-tauri/src/notes.rs.
 interface Shown {
@@ -15,14 +17,8 @@ interface Shown {
 }
 
 const shown = ref<Shown>({ name: "", text: "", position: "", empty: false });
-const panel = ref<HTMLElement>();
 
 onMounted(async () => {
-  // The window is kept exactly as big as the note (up to the game's size).
-  new ResizeObserver(() => {
-    const { offsetWidth: width, offsetHeight: height } = panel.value!;
-    void invoke("notes_size", { width, height });
-  }).observe(panel.value!);
   await listen<Shown>("notes://shown", (event) => {
     shown.value = event.payload;
   });
@@ -31,49 +27,36 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main ref="panel" class="panel" :class="{ empty: shown.empty }">
-    <header>
-      <h1>{{ shown.name }}</h1>
-      <span v-if="shown.position" class="position">{{ shown.position }}</span>
-    </header>
+  <OverlayPanel size-command="notes_size" :width="340" :class="{ empty: shown.empty }">
+    <template #head>
+      <h1 class="label">
+        <span class="name">{{ shown.name }}</span>
+        <span v-if="shown.position" class="position">{{ shown.position }}</span>
+      </h1>
+    </template>
     <p class="text">{{ shown.text }}</p>
-  </main>
+  </OverlayPanel>
 </template>
 
-<style>
-html,
-body,
-#app {
-  margin: 0;
-  overflow: hidden;
-  background: transparent;
-}
-
-/* A fixed width, so the panel's size never depends on the window's size. Long notes are
-   cut off at the bottom of the game: the window cannot scroll, since it takes no clicks. */
-.panel {
-  box-sizing: border-box;
-  width: 340px;
-  padding: 10px 14px 12px;
-  background: rgba(12, 14, 18, 0.85);
-  border: 1px solid #3fd0c9;
-  border-radius: 6px;
-  color: #e8e8e8;
-  font-family: "Segoe UI", sans-serif;
-  font-size: 14px;
-  user-select: none;
-}
-
-header {
+<style scoped>
+/* The note's name on an ivory tag, its place in the list as the catalog number. */
+.label {
   display: flex;
+  flex: 1;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--s2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--s1) var(--s3);
+  border-radius: var(--radius-sm);
+  background: var(--label);
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: 700;
 }
 
-h1 {
-  margin: 0 0 6px;
+.name {
   overflow: hidden;
-  font-size: 15px;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -81,19 +64,25 @@ h1 {
 .position {
   flex: none;
   margin-left: auto;
-  color: #9aa3ad;
-  font-size: 12px;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
 }
 
 .text {
   margin: 0;
-  line-height: 1.4;
+  line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
+.empty .label {
+  background: var(--wood-3);
+  color: var(--text-2);
+}
+
 .empty .text {
-  color: #9aa3ad;
-  font-size: 12px;
+  color: var(--text-2);
+  font-size: var(--text-sm);
 }
 </style>

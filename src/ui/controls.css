@@ -1,0 +1,205 @@
+/*
+ * Standard controls, used by the main window and the saved-searches overlay.
+ * Native elements with classes, so every button stays a real <button> with keyboard
+ * support. Each control has rest, hover, focus, active and disabled states.
+ */
+
+/* Buttons --------------------------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: var(--control-h);
+  padding: 0 var(--s3);
+  border: 1px solid var(--grain-strong);
+  border-radius: var(--radius-sm);
+  background: var(--wood-3);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-md);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--fast) var(--ease),
+    border-color var(--fast) var(--ease),
+    color var(--fast) var(--ease);
+}
+
+.btn:hover {
+  border-color: var(--text-3);
+  background: var(--wood-4);
+}
+
+.btn:active {
+  background: var(--wood-2);
+}
+
+.btn:disabled {
+  border-color: var(--grain);
+  background: transparent;
+  color: var(--text-3);
+  cursor: default;
+}
+
+/* The one main action of a view: an ivory label. */
+.btn-primary {
+  border-color: var(--label-edge);
+  background: var(--label);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.btn-primary:hover {
+  border-color: var(--label);
+  background: var(--label-hover);
+}
+
+.btn-primary:active {
+  background: var(--label-edge);
+}
+
+/* Less important actions: no fill until hovered. */
+.btn-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+}
+
+.btn-quiet:hover {
+  border-color: var(--grain);
+  background: var(--wood-3);
+  color: var(--text);
+}
+
+.btn-quiet:disabled {
+  border-color: transparent;
+  background: transparent;
+  opacity: 0.4;
+}
+
+/* Second step of a delete. */
+.btn-danger,
+.btn-danger:hover {
+  border-color: var(--avoid-edge);
+  background: var(--avoid-fill);
+  color: var(--avoid);
+}
+
+.btn-sm {
+  min-height: 28px;
+  padding: 0 var(--s2);
+  font-size: var(--text-sm);
+}
+
+/* Square button that holds only an icon; it must have an aria-label. */
+.btn-icon {
+  width: var(--control-h);
+  padding: 0;
+}
+
+.btn-icon.btn-sm {
+  width: 28px;
+}
+
+/* Text inputs and selects ------------------------------------------------------------ */
+
+.input,
+.select,
+.textarea {
+  min-height: var(--control-h);
+  padding: 0 var(--s3);
+  border: 1px solid var(--grain-strong);
+  border-radius: var(--radius-sm);
+  background: var(--wood-0);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-md);
+  transition: border-color var(--fast) var(--ease);
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--text-3);
+}
+
+.input:hover,
+.select:hover,
+.textarea:hover {
+  border-color: var(--text-3);
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  border-color: var(--brass);
+  outline: none;
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--avoid-edge);
+}
+
+/* Use the Select component: it draws the chevron (a data: image would break the CSP). */
+.select {
+  padding-right: var(--s6);
+  appearance: none;
+  cursor: pointer;
+}
+
+.select option {
+  background: var(--wood-2);
+  color: var(--text);
+}
+
+.textarea {
+  padding: var(--s2) var(--s3);
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+/* Text helpers ------------------------------------------------------------------------ */
+
+.muted {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.faint {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A link-styled button inside a sentence, for moving to another page. */
+.inline-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--text-3);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.inline-link:hover {
+  text-decoration-color: var(--text);
+}

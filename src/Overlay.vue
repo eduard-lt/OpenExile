@@ -1,7 +1,15 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import Icon from "./ui/Icon.vue";
+import ItemCard from "./ui/ItemCard.vue";
+import Keys from "./ui/Keys.vue";
+import OverlayPanel from "./ui/OverlayPanel.vue";
+import { keyHelp, reportTone } from "./ui/report-tone.ts";
+
+// The status panel in the game's top-left corner: what the last key press did, and the
+// item it copied. Click-through: it never takes clicks or the focus.
 
 // Mirrors `Report` in src-tauri/src/lib.rs.
 interface Report {
@@ -11,14 +19,11 @@ interface Report {
 }
 
 const report = ref<Report>({ keys: "", message: "Starting...", item: null });
-const panel = ref<HTMLElement>();
+const tone = computed(() => reportTone(report.value.message));
+const keys = computed(() => keyHelp(report.value.keys));
+const icons = { ok: "check", warn: "warn", error: "warn", info: "info" } as const;
 
 onMounted(async () => {
-  // The overlay window is kept exactly as big as the panel.
-  new ResizeObserver(() => {
-    const { offsetWidth: width, offsetHeight: height } = panel.value!;
-    void invoke("panel_size", { width, height });
-  }).observe(panel.value!);
   await listen<Report>("overlay://report", (event) => {
     report.value = event.payload;
   });
@@ -27,56 +32,112 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main ref="panel" class="panel">
-    <h1>OpenExile</h1>
-    <p class="keys">{{ report.keys }}</p>
-    <p>{{ report.message }}</p>
-    <pre v-if="report.item">{{ report.item }}</pre>
-  </main>
+  <OverlayPanel size-command="panel_size" :width="440">
+    <template #head>
+      <span class="mark" aria-hidden="true"></span>
+      <span class="brand">OpenExile</span>
+    </template>
+
+    <p class="message" :class="tone" role="status">
+      <span class="icon-wrap"><Icon :name="icons[tone]" /></span>
+      <span>{{ report.message }}</span>
+    </p>
+    <ItemCard v-if="report.item" :text="report.item" class="item" />
+
+    <template v-if="keys.length" #foot>
+      <ul class="keys">
+        <li v-for="key in keys" :key="key.keys"><Keys :keys="key.keys" size="sm" /> {{ key.does }}</li>
+      </ul>
+    </template>
+  </OverlayPanel>
 </template>
 
-<style>
-html,
-body,
-#app {
+<style scoped>
+.mark {
+  position: relative;
+  width: 10px;
+  height: 13px;
+  border-radius: 2px 2px 4px 4px;
+  background: var(--label);
+}
+
+.mark::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 3.5px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--wood-0);
+}
+
+.brand {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.message {
+  display: flex;
+  gap: var(--s2);
+  align-items: flex-start;
   margin: 0;
-  overflow: hidden;
-  background: transparent;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
-/* A fixed width, so the panel's size never depends on the window's size. */
-.panel {
-  box-sizing: border-box;
-  width: 460px;
-  font-family: "Segoe UI", sans-serif;
-  user-select: none;
-  padding: 12px 16px;
-  background: rgba(12, 14, 18, 0.9);
-  border: 1px solid #3fd0c9;
-  border-radius: 6px;
-  color: #e8e8e8;
-  font-size: 14px;
+.icon-wrap {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--wood-3);
+  color: var(--text-2);
 }
 
-.panel h1 {
-  margin: 0 0 4px;
-  font-size: 16px;
+.ok .icon-wrap {
+  background: var(--ok-fill);
+  color: var(--ok);
 }
 
-.panel p {
-  margin: 4px 0;
+.warn {
+  color: var(--warn);
+}
+
+.warn .icon-wrap {
+  background: var(--warn-fill);
+  color: var(--warn);
+}
+
+.error {
+  color: var(--avoid);
+}
+
+.error .icon-wrap {
+  background: var(--avoid-fill);
+  color: var(--avoid);
+}
+
+.item {
+  margin-top: var(--s3);
 }
 
 .keys {
-  color: #9aa3ad;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.panel pre {
-  margin: 8px 0 0;
-  padding-top: 8px;
-  border-top: 1px solid #333a44;
-  white-space: pre-wrap;
-  font-family: Consolas, monospace;
-  font-size: 12px;
+.keys li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  white-space: nowrap;
 }
 </style>

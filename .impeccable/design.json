@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-16T01:30:00Z",
+  "title": "Design System: OpenExile",
+  "extensions": {
+    "colorMeta": {
+      "wood-1": { "role": "neutral", "displayName": "Walnut", "canonical": "#17130f" },
+      "label": { "role": "primary", "displayName": "Label stock", "canonical": "#eee5cf" },
+      "ink": { "role": "neutral", "displayName": "Iron-gall ink", "canonical": "#1c1712" },
+      "brass": { "role": "tertiary", "displayName": "Brass", "canonical": "#c8a25e" },
+      "avoid": { "role": "error", "displayName": "Curator's red ink", "canonical": "#e07a62" }
+    },
+    "typographyMeta": {
+      "page-title": { "displayName": "Page title", "purpose": "One per page, in PageHeader." },
+      "search-text": { "displayName": "Search text", "purpose": "Only text the player pastes into the game, and item text." }
+    },
+    "shadows": [
+      { "name": "floating", "value": "0 12px 32px rgba(0,0,0,0.5)", "purpose": "Narrow-window page menu only." },
+      { "name": "sticky", "value": "0 6px 16px rgba(0,0,0,0.45)", "purpose": "Search label stuck over a scrolling list." }
+    ],
+    "motion": [
+      { "name": "ease", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "All state changes." },
+      { "name": "fast", "value": "120ms", "purpose": "Hover and colour changes." },
+      { "name": "medium", "value": "220ms", "purpose": "Switches and the copy stamp." }
+    ],
+    "breakpoints": [
+      { "name": "rail", "value": "760px", "purpose": "Window width where the rail replaces the top bar." },
+      { "name": "builder-split", "value": "760px", "purpose": "Container width where builders split into list and result." },
+      { "name": "notes-split", "value": "640px", "purpose": "Container width where the notes list moves beside the editor." }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action of a view.",
+      "html": "<button class=\"ds-btn-primary\">Add</button>",
+      "css": ".ds-btn-primary{min-height:32px;padding:0 12px;border:1px solid #c9bb9b;border-radius:5px;background:#eee5cf;color:#1c1712;font:600 14px 'Segoe UI',system-ui,sans-serif;cursor:pointer}.ds-btn-primary:hover{background:#f6efdd}.ds-btn-primary:focus-visible{outline:2px solid #c8a25e;outline-offset:2px}.ds-btn-primary:active{background:#c9bb9b}"
+    },
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Every other action.",
+      "html": "<button class=\"ds-btn\">Load leagues</button>",
+      "css": ".ds-btn{min-height:32px;padding:0 12px;border:1px solid #54473a;border-radius:5px;background:#2a231c;color:#ede4d3;font:14px 'Segoe UI',system-ui,sans-serif;cursor:pointer}.ds-btn:hover{border-color:#958870;background:#352c23}.ds-btn:focus-visible{outline:2px solid #c8a25e;outline-offset:2px}.ds-btn:active{background:#201a15}"
+    },
+    {
+      "name": "Search label",
+      "kind": "custom",
+      "refersTo": "search-label",
+      "description": "The signature: what the player takes into the game.",
+      "html": "<div class=\"ds-label\"><div class=\"ds-top\"><span>Search text</span><b>21 / 250</b></div><p>\"!pen|urs\" \"ed m|hao\"</p><button>Copy</button></div>",
+      "css": ".ds-label{padding:12px 12px 12px 16px;border:1px solid #c9bb9b;border-radius:8px;background:#eee5cf;color:#1c1712;font:14px 'Segoe UI',system-ui,sans-serif}.ds-top{display:flex;justify-content:space-between;font-size:12px;color:#5b4e3d}.ds-label p{margin:4px 0 12px;font-family:'Cascadia Mono',Consolas,monospace}.ds-label button{width:100%;min-height:34px;border:0;border-radius:5px;background:#1c1712;color:#eee5cf;font-weight:600;cursor:pointer}.ds-label button:hover{background:#33291f}.ds-label button:focus-visible{outline:2px solid #c8a25e;outline-offset:2px}"
+    },
+    {
+      "name": "Keycap",
+      "kind": "chip",
+      "refersTo": "keycap",
+      "description": "A hotkey as keys.",
+      "html": "<span class=\"ds-keys\"><kbd>Ctrl</kbd>+<kbd>F6</kbd></span>",
+      "css": ".ds-keys{color:#958870;font:12px 'Segoe UI',system-ui,sans-serif}.ds-keys kbd{display:inline-block;min-width:24px;padding:1px 6px 2px;border:1px solid #c9bb9b;border-bottom-width:2px;border-radius:5px;background:#eee5cf;color:#1c1712;font:600 13px 'Segoe UI',system-ui,sans-serif;text-align:center}"
+    },
+    {
+      "name": "Navigation item",
+      "kind": "nav",
+      "refersTo": "nav-item-current",
+      "description": "A page in the rail; the open one is the label.",
+      "html": "<button class=\"ds-nav\">Notes</button><button class=\"ds-nav\" aria-current=\"page\">Waystones</button>",
+      "css": ".ds-nav{display:block;width:200px;min-height:32px;padding:0 8px;border:1px solid transparent;border-radius:5px;background:transparent;color:#b3a58f;font:14px 'Segoe UI',system-ui,sans-serif;text-align:left;cursor:pointer}.ds-nav:hover{background:#201a15;color:#ede4d3}.ds-nav:focus-visible{outline:2px solid #c8a25e;outline-offset:2px}.ds-nav[aria-current=page]{border-color:#c9bb9b;background:#eee5cf;color:#1c1712;font-weight:600}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The collector's cabinet",
+    "overview": "Walnut drawers; whatever the player has chosen becomes an ivory label with dark ink.",
+    "keyCharacteristics": ["Warm walnut grounds", "Ivory labels for chosen things", "Carmine ink for avoid and errors", "Brass only for focus"],
+    "rules": [
+      { "name": "The Label Rule", "body": "Ivory means chosen, or the thing to take with you. Never decoration.", "section": "colors" },
+      { "name": "Quiet overlays", "body": "No shadows, blur or motion over the game.", "section": "elevation" }
+    ],
+    "dos": ["Do keep one primary button per view.", "Do say what a control sends to the game, the clipboard or the internet."],
+    "donts": ["Don't use glyphs as icons.", "Don't use rarity colours outside items."]
+  }
+}

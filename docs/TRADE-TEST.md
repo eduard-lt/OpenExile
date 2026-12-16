@@ -8,9 +8,9 @@ Write down anything that looks wrong. Screenshots of the item and the trade page
 
 ## 1. Settings
 
-- [ ] Open **Settings**. Under **Hotkeys** there is **Trade search for hovered item**
-      on F10. Under **Trade search**, the league is Standard and **Send the search to
-      the trade site** is ticked.
+- [ ] On the **Hotkeys** page there is **Trade search for hovered item**
+      on F10. On the **Trade search** page, the league is Standard and **Send the search to
+      the trade site** is on.
 - [ ] Click **Load leagues**. Click the league box: the current leagues are offered.
       Pick the league you play in. Close and open the app: it is kept.
 
@@ -36,7 +36,7 @@ Write down anything that looks wrong. Screenshots of the item and the trade page
 
 ## 3. API off
 
-- [ ] Untick **Send the search to the trade site**. Press F10 over a rare item. The
+- [ ] Turn off **Send the search to the trade site**. Press F10 over a rare item. The
       trade page opens with the same search in the link and runs it. Note whether the
       page runs the search by itself or needs a click on Search.
 
