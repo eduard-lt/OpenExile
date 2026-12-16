@@ -15,6 +15,13 @@ test("messages that need a look", () => {
   assert.equal(reportTone("Trade search opened: 3 found in Standard. 1 modifier has no trade stat and was left out."), "warn");
 });
 
+test("price check messages", () => {
+  assert.equal(reportTone("Price check: 248 found in Conquerors of Wraeclast."), "ok");
+  assert.equal(reportTone("Price check: nothing listed in Conquerors of Wraeclast."), "warn");
+  assert.equal(reportTone("Price check: 12 found, but the listings could not be read: HTTP 500."), "warn");
+  assert.equal(reportTone("Price check failed: could not reach the trade site (timeout)."), "error");
+});
+
 test("messages that report a failure", () => {
   assert.equal(reportTone("The game copied nothing. Hover an item and try again."), "error");
   assert.equal(reportTone("No trade search: unknown item."), "error");

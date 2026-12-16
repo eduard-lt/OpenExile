@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 pub const SITE: &str = "https://www.pathofexile.com";
@@ -377,6 +377,57 @@ pub fn current_league(leagues: &[String]) -> Option<String> {
         .cloned()
 }
 
+/// One listing from the trade site's fetch, as the price check shows it. Mirrors
+/// `Listing` in src/price-check.ts. No account or character names: the overlay does not
+/// need them.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Listing {
+    pub amount: f64,
+    /// The trade site's currency id, such as "exalted" or "divine".
+    pub currency: String,
+    /// When it was listed, as the site sends it ("2026-12-16T10:00:00Z").
+    pub listed: Option<String>,
+    /// Whether the seller is online in the league now.
+    pub online: bool,
+    /// How many are in the stack, for currency and other stackable items.
+    pub stack: Option<u64>,
+}
+
+/// Reads the fetch answer: listings with a price, in the order sent (cheapest first).
+pub fn listings(body: &str) -> Option<Vec<Listing>> {
+    let value: Value = serde_json::from_str(body).ok()?;
+    let results = value.get("result")?.as_array()?;
+    Some(
+        results
+            .iter()
+            .filter_map(|result| {
+                let listing = result.get("listing")?;
+                let price = listing.get("price")?;
+                let amount = price.get("amount")?.as_f64()?;
+                let currency = price.get("currency")?.as_str()?.to_string();
+                let online = listing
+                    .get("account")
+                    .and_then(|account| account.get("online"))
+                    .is_some_and(|online| !online.is_null());
+                Some(Listing {
+                    amount,
+                    currency,
+                    listed: listing
+                        .get("indexed")
+                        .and_then(Value::as_str)
+                        .map(str::to_string),
+                    online,
+                    stack: result
+                        .get("item")
+                        .and_then(|item| item.get("stackSize"))
+                        .and_then(Value::as_u64),
+                })
+            })
+            .collect(),
+    )
+}
+
 /// How long to send nothing after a response, from the trade site's rate-limit headers.
 /// `header` gets a header by its lower-case name. Each rule lists "max:period:restricted"
 /// and its state "count:period:penalty"; at the limit, wait one full period, and when
@@ -630,6 +681,31 @@ Some line the site does not have 5\r
             Some("Bar".into())
         );
         assert_eq!(current_league(&leagues(&["Standard", "Hardcore"])), None);
+    }
+
+    #[test]
+    fn reads_listings_without_names_and_skips_unpriced_ones() {
+        let body = r#"{"result":[
+            {"id":"a","listing":{"indexed":"2026-12-16T10:00:00Z","account":{"name":"Someone",
+              "online":{"league":"Conquerors of Wraeclast"},"lastCharacterName":"X"},
+              "price":{"type":"~price","amount":12,"currency":"exalted"}},
+             "item":{"name":"","typeLine":"Divine Orb","stackSize":3}},
+            {"id":"b","listing":{"indexed":"2026-12-15T10:00:00Z","account":{"name":"Other","online":null},
+              "price":{"type":"~b/o","amount":1.5,"currency":"divine"}},"item":{}},
+            {"id":"c","listing":{"account":{"name":"NoPrice"}},"item":{}},
+            null
+        ]}"#;
+        let found = listings(body).unwrap();
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].amount, 12.0);
+        assert_eq!(found[0].currency, "exalted");
+        assert!(found[0].online);
+        assert_eq!(found[0].stack, Some(3));
+        assert_eq!(found[0].listed.as_deref(), Some("2026-12-16T10:00:00Z"));
+        assert!(!found[1].online);
+        assert_eq!(found[1].stack, None);
+        assert_eq!(listings("nonsense"), None);
+        assert_eq!(listings(r#"{"result":[]}"#), Some(vec![]));
     }
 
     #[test]

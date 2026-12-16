@@ -7,10 +7,10 @@ export type Tone = "ok" | "warn" | "error" | "info";
 // Checked in this order: a message that did nothing is an error even if it also mentions
 // the clipboard; one that still got the player there is a warning even if a reason inside
 // it says "failed".
-const NOTHING_DONE = [/^No trade search/i, /copied nothing/i, /not text/i];
-const WARN = [/could NOT/, /instead/i, /left out/i];
+const NOTHING_DONE = [/^No trade search/i, /copied nothing/i, /not text/i, /^Price check failed/i];
+const WARN = [/could NOT/, /instead/i, /left out/i, /could not be read/i, /nothing listed/i];
 const FAILED = [/^Could not/i, /failed/i];
-const OK = [/^Item copied/i, /^Trade search opened/i];
+const OK = [/^Item copied/i, /^Trade search opened/i, /^Price check: /i];
 
 const any = (patterns: RegExp[], message: string) => patterns.some((pattern) => pattern.test(message));
 

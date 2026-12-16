@@ -7,6 +7,7 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow};
 
+use crate::trade::Listing;
 use crate::{game, game_active, hotkeys, notes, preset_list, scroll, App};
 
 /// What the overlay page shows. Mirrors `Report` in src/Overlay.vue.
@@ -15,6 +16,18 @@ pub struct Report {
     keys: String,
     message: String,
     item: Option<String>,
+    prices: Option<PriceCheck>,
+}
+
+/// The cheapest listings for the item under the cursor. Mirrors `PriceCheck` in
+/// src/price-check.ts.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PriceCheck {
+    pub league: String,
+    /// How many the search found in all.
+    pub total: u64,
+    pub listings: Vec<Listing>,
 }
 
 impl Default for Report {
@@ -23,6 +36,7 @@ impl Default for Report {
             keys: String::new(),
             message: "Ready.".into(),
             item: None,
+            prices: None,
         }
     }
 }
@@ -36,6 +50,7 @@ fn key_help(app: &App) -> String {
         (hotkeys.open_presets, "saved searches"),
         (hotkeys.toggle_notes, "notes"),
         (hotkeys.next_note, "next note"),
+        (hotkeys.trade_search, "price check"),
         (hotkeys.quit, "quit"),
     ]
     .into_iter()
@@ -157,11 +172,22 @@ pub fn follow_game(handle: AppHandle) {
 
 /// Replaces what the overlay says and turns it on.
 pub fn show(handle: &AppHandle, message: String, item: Option<String>) {
+    show_prices(handle, message, item, None);
+}
+
+/// Like `show`, with a price check's listings under the message.
+pub fn show_prices(
+    handle: &AppHandle,
+    message: String,
+    item: Option<String>,
+    prices: Option<PriceCheck>,
+) {
     let app = handle.state::<App>();
     *app.report.lock().unwrap() = Report {
         keys: String::new(),
         message,
         item,
+        prices,
     };
     app.wanted.store(true, Ordering::SeqCst);
     refresh(handle);

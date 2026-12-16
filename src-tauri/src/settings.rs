@@ -123,6 +123,9 @@ pub struct Trade {
     /// Send the search to the trade site's API (owner, 2026-12-15). When off, the search
     /// goes inside the link and the app sends nothing.
     pub use_api: bool,
+    /// With the API on, also open the results on the trade site after the price check in
+    /// the overlay (owner, 2026-12-16: the overlay comes first).
+    pub open_browser: bool,
 }
 
 impl Default for Trade {
@@ -130,6 +133,7 @@ impl Default for Trade {
         Self {
             league: String::new(),
             use_api: true,
+            open_browser: false,
         }
     }
 }
@@ -243,7 +247,8 @@ mod tests {
         settings.notes.push(Note {
             name: "Act 1".into(),
             text: "Clearfell: take the waypoint
-Then the Grelwood".into(),
+Then the Grelwood"
+                .into(),
         });
         settings.notes.push(Note {
             name: "Crafting".into(),
@@ -259,6 +264,7 @@ Then the Grelwood".into(),
         settings.trade = Trade {
             league: "HC Conquerors of Wraeclast".into(),
             use_api: false,
+            open_browser: true,
         };
         save(&path, &settings).unwrap();
         assert_eq!(load(&path), (settings, None));
@@ -304,6 +310,7 @@ Then the Grelwood".into(),
         assert_eq!(settings.trade, Trade::default());
         assert_eq!(settings.trade.league, "");
         assert!(settings.trade.use_api);
+        assert!(!settings.trade.open_browser);
         assert_eq!(settings.hotkeys.trade_search, "F10");
     }
 

@@ -47,7 +47,7 @@ const groups: NavGroup[] = [
   {
     title: "In game",
     pages: [
-      { id: "trade", name: "Trade search", icon: "trade" },
+      { id: "trade", name: "Price check", icon: "trade" },
       { id: "economy", name: "Economy", icon: "chart" },
       { id: "favorites", name: "Favorites", icon: "star" },
       { id: "notes", name: "Notes", icon: "note" },

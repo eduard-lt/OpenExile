@@ -47,7 +47,7 @@ const settings = {
       ],
   shownNote: 0,
   scroll: { stashTabs: true, stashTabsKey: "Ctrl", scrollClick: false, scrollClickKey: "Shift" },
-  trade: { league: "Standard", useApi: true },
+  trade: { league: "", useApi: true, openBrowser: false },
 };
 
 const item = `Item Class: Rings
@@ -67,11 +67,27 @@ Item Level: 79
 +14 to Dexterity
 12% increased Rarity of Items found`;
 
-const reports: Record<string, { keys: string; message: string; item: string | null }> = {
+const reports: Record<string, { keys: string; message: string; item: string | null; prices?: unknown }> = {
   ready: { keys: "", message: "Ready.", item: null },
   item: { keys: "", message: "Item copied. Previous clipboard restored.", item },
   trade: { keys: "", message: "Trade search opened: 248 found in Standard.", item: null },
   error: { keys: "", message: "The game copied nothing. Hover an item and try again.", item: null },
+  price: {
+    keys: "",
+    message: "Price check: 248 found in Conquerors of Wraeclast.",
+    item,
+    prices: {
+      league: "Conquerors of Wraeclast",
+      total: 248,
+      listings: [
+        { amount: 30, currency: "exalted", listed: new Date(Date.now() - 3 * 3600e3).toISOString(), online: true, stack: null },
+        { amount: 12, currency: "exalted", listed: new Date(Date.now() - 20 * 60e3).toISOString(), online: true, stack: null },
+        { amount: 15, currency: "exalted", listed: new Date(Date.now() - 26 * 3600e3).toISOString(), online: false, stack: null },
+        { amount: 1, currency: "divine", listed: new Date(Date.now() - 4 * 86400e3).toISOString(), online: true, stack: null },
+        { amount: 18, currency: "exalted", listed: new Date(Date.now() - 50 * 60e3).toISOString(), online: true, stack: null },
+      ],
+    },
+  },
 };
 const report = reports[params.get("report") ?? (empty ? "ready" : "item")] ?? reports.ready;
 const keyHelp = "F6 show/hide · F7 copy hovered item · F8 saved searches · F9 notes · Ctrl+Shift+F6 quit";
@@ -171,7 +187,7 @@ mockIPC(
       case "trade_leagues":
         return ["Standard", "Hardcore", "Rise of the Abyssal", "HC Rise of the Abyssal"];
       case "current_report":
-        return { ...report, keys: keyHelp };
+        return { prices: null, ...report, keys: keyHelp };
       case "current_note":
         return shown(Number(params.get("note") ?? 0));
       case "saved_presets":

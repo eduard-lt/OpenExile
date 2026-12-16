@@ -460,6 +460,30 @@ request because the price client cannot be tested without a page.
   know. The league was 5 days old, so the trend skips the days before its first price.
 - Checklist: [ECONOMY-TEST.md](ECONOMY-TEST.md).
 
+#### Price check result (E4)
+
+**Status: built, waiting for the owner's test.** F10 is now a price check in the overlay
+(owner, 2026-12-16: "everybody uses the way I want, so if we don't, nobody will use it").
+
+- One press: one Ctrl+C, one trade search and one fetch of the first 10 listings (the
+  search sorts by price), never retried; nothing sent while the trade site's rate-limit
+  headers say to wait. Same limits as in RULES.md.
+- The overlay shows the item's name, "Cheapest 12 ex · 10 of 248 listed", and the
+  listings in the currency most of them use, cheapest first, the first one as an ivory
+  label; then any in other currencies. Each with how long ago it was listed and whether
+  the seller is online. No seller names.
+- **Also open the results on the trade site** (Price check page, off by default) opens the
+  same search in the browser as before. With **Price check in the overlay** off, F10 opens
+  the search as a link and sends nothing, as in 0.1.
+- The Trade search page is now called Price check; the hotkey is "Price check hovered
+  item", and the overlay's key help lists it.
+- Not yet: the poe2scout price next to the listings for uniques and currency, and prices
+  converted to one currency.
+- Checked on 2026-12-16: unit tests for reading fetch answers (names dropped, unpriced
+  listings skipped), the messages' colours, amounts, ages and sorting; the overlay and the
+  page in a browser with sample data. Not run against the trade site from the cloud.
+- Checklist: [PRICE-CHECK-TEST.md](PRICE-CHECK-TEST.md).
+
 ### 0.3 Leveling and loot
 
 Campaign overlay, speedrun timer (local), class and ascendancy picker, selection wheel,
