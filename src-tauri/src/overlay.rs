@@ -7,7 +7,9 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow};
 
+use crate::economy_api::Help;
 use crate::trade::Listing;
+use crate::whisper::Whisper;
 use crate::{game, game_active, hotkeys, notes, preset_list, scroll, App};
 
 /// What the overlay page shows. Mirrors `Report` in src/Overlay.vue.
@@ -17,6 +19,15 @@ pub struct Report {
     message: String,
     item: Option<String>,
     prices: Option<PriceCheck>,
+    helper: Option<TradeHelp>,
+}
+
+/// A trade whisper and what the market says about it. Mirrors `TradeHelp` in
+/// src/trade-helper.ts.
+#[derive(Clone, Debug, Serialize)]
+pub struct TradeHelp {
+    pub whisper: Whisper,
+    pub help: Help,
 }
 
 /// The cheapest listings for the item under the cursor. Mirrors `PriceCheck` in
@@ -28,6 +39,8 @@ pub struct PriceCheck {
     /// How many the search found in all.
     pub total: u64,
     pub listings: Vec<Listing>,
+    /// poe2scout's market price for uniques and currency, when it has one.
+    pub market: Option<Help>,
 }
 
 impl Default for Report {
@@ -37,6 +50,7 @@ impl Default for Report {
             message: "Ready.".into(),
             item: None,
             prices: None,
+            helper: None,
         }
     }
 }
@@ -182,13 +196,33 @@ pub fn show_prices(
     item: Option<String>,
     prices: Option<PriceCheck>,
 ) {
+    put(
+        handle,
+        Report {
+            message,
+            item,
+            prices,
+            ..Report::default()
+        },
+    );
+}
+
+/// Shows the trading helper's card for a whisper that just arrived.
+pub fn show_helper(handle: &AppHandle, message: String, helper: TradeHelp) {
+    put(
+        handle,
+        Report {
+            message,
+            helper: Some(helper),
+            ..Report::default()
+        },
+    );
+}
+
+/// Replaces the report and turns the overlay on. Call on the main thread.
+fn put(handle: &AppHandle, report: Report) {
     let app = handle.state::<App>();
-    *app.report.lock().unwrap() = Report {
-        keys: String::new(),
-        message,
-        item,
-        prices,
-    };
+    *app.report.lock().unwrap() = report;
     app.wanted.store(true, Ordering::SeqCst);
     refresh(handle);
     update(handle);

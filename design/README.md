@@ -16,7 +16,7 @@ Then open:
 | http://localhost:1420/design/gallery/ | Every component in its states, and the page and overlay templates |
 | http://localhost:1420/design/preview/main.html | The main window with sample settings |
 | http://localhost:1420/design/preview/main.html?state=empty | The main window on first run |
-| http://localhost:1420/design/preview/overlay.html?report=item | The status overlay after copying an item (also `report=trade`, `report=error`, `report=ready`) |
+| http://localhost:1420/design/preview/overlay.html?report=item | The status overlay after copying an item (also `report=trade`, `report=error`, `report=ready`, `report=price`, `report=unique` with the market line, `report=whisper` and `report=whisper-rare` for the trading helper) |
 | http://localhost:1420/design/preview/notes.html?note=0 | The notes overlay (`note=2` is an empty note, `state=empty` has no notes) |
 | http://localhost:1420/design/preview/presets.html | The saved searches list (`state=empty` for none) |
 

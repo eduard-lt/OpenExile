@@ -10,6 +10,7 @@ mod game;
 mod hotkeys;
 mod item_copy;
 mod links;
+mod log_tail;
 mod notes;
 mod overlay;
 mod preset_list;
@@ -17,8 +18,10 @@ mod scroll;
 mod settings;
 mod trade;
 mod trade_api;
+mod trade_helper;
 mod trade_search;
 mod tray;
+mod whisper;
 
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -138,6 +141,7 @@ pub fn run() {
             notes::current_note,
             notes::notes_size,
             trade_search::trade_leagues,
+            trade_helper::trade_helper_status,
             economy_api::economy_league,
             economy_api::economy_categories,
             economy_api::economy_list,
@@ -184,6 +188,7 @@ pub fn run() {
                 tray::open_main_window(app.handle());
             }
             overlay::follow_game(app.handle().clone());
+            trade_helper::follow(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {

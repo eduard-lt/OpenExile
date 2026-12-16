@@ -126,6 +126,11 @@ pub struct Trade {
     /// With the API on, also open the results on the trade site after the price check in
     /// the overlay (owner, 2026-12-16: the overlay comes first).
     pub open_browser: bool,
+    /// Pop up the market price when a trade whisper arrives, read from the game's log
+    /// (owner, 2026-12-16; see docs/RULES.md). Off means the log is never opened.
+    pub whisper_helper: bool,
+    /// Where the game's Client.txt is. Empty means next to the running game.
+    pub log_path: String,
 }
 
 impl Default for Trade {
@@ -134,6 +139,8 @@ impl Default for Trade {
             league: String::new(),
             use_api: true,
             open_browser: false,
+            whisper_helper: true,
+            log_path: String::new(),
         }
     }
 }
@@ -265,6 +272,8 @@ Then the Grelwood"
             league: "HC Conquerors of Wraeclast".into(),
             use_api: false,
             open_browser: true,
+            whisper_helper: false,
+            log_path: r"D:\Games\Path of Exile 2\logs\Client.txt".into(),
         };
         save(&path, &settings).unwrap();
         assert_eq!(load(&path), (settings, None));
@@ -311,6 +320,8 @@ Then the Grelwood"
         assert_eq!(settings.trade.league, "");
         assert!(settings.trade.use_api);
         assert!(!settings.trade.open_browser);
+        assert!(settings.trade.whisper_helper);
+        assert_eq!(settings.trade.log_path, "");
         assert_eq!(settings.hotkeys.trade_search, "F10");
     }
 

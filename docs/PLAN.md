@@ -481,12 +481,48 @@ request because the price client cannot be tested without a page.
   the search as a link and sends nothing, as in 0.1.
 - The Trade search page is now called Price check; the hotkey is "Price check hovered
   item", and the overlay's key help lists it.
-- Not yet: the poe2scout price next to the listings for uniques and currency, and prices
-  converted to one currency.
+- The poe2scout market price under the listings for uniques and currency came with E6
+  (below). Not yet: listings converted to one currency.
 - Checked on 2026-12-16: unit tests for reading fetch answers (names dropped, unpriced
   listings skipped), the messages' colours, amounts, ages and sorting; the overlay and the
   page in a browser with sample data. Not run against the trade site from the cloud.
 - Checklist: [PRICE-CHECK-TEST.md](PRICE-CHECK-TEST.md).
+
+#### Trading helper result (E6)
+
+**Status: built, waiting for the owner's test.** Owner's choice (2026-12-16): a pop-up on
+trade whispers read from Client.txt, plus help on a key press. RULES.md has the
+exception for the log.
+
+- **Whisper pop-up.** While **Show the market price when someone whispers to buy** is on
+  (Price check page, on by default), the app checks the game's `logs\Client.txt` twice a
+  second. It finds the file next to the running game (asks Windows for the game's program
+  path; nothing else about the process), or uses a path the player types. It starts at
+  the end of the file, so old chat is never read, and reads at most 256 KB at a time.
+  Only lines like "@From Name: Hi, I would like to buy your … listed for … in League" are
+  used (also the "I'd like to buy your 10 Divine Orb for my 2000 Exalted Orb" form);
+  every other line is dropped at once.
+- The overlay then shows the item as an ivory label, the buyer's offer and stash
+  position, and the market line: poe2scout's price (in divines once it is worth one),
+  the 24 h and 7 d change (green up, red down), how many are listed, and a verdict:
+  "18% under today's market price." in yellow, "Close to …" in green, "… over …" plain.
+  The app never answers, invites or trades. Rares and magic items have no market price;
+  the card says so and points to F10.
+- **On a key press.** No new key: F10 now adds the same market line under the listings
+  for uniques (compared with the cheapest listing) and currency (price only, since a
+  stack's price may be for the whole stack). Rares get no line.
+- Requests: the market price uses poe2scout's list of every priced item (one request,
+  kept for 15 minutes) and the item's history (cached); at most 3 cards per check, so a
+  burst of whispers cannot flood it.
+- PoE2 had written no trade whispers into the owner's Client.txt by 2026-12-16 (85 MB,
+  none found), so the wording comes from the trade site's whisper button. To confirm in
+  the owner's test.
+- Not yet: the Currency Exchange ratio helper (needs the player to pick the pair), sell
+  now or hold, the AI "explain this".
+- Checked on 2026-12-16: unit tests for the whisper forms, the log reader (start at end,
+  half-written lines, a shorter file, a big jump), the market lookup and verdicts, and the
+  card's wording; the overlay cards in a browser with sample data.
+- Checklist: [TRADING-HELPER-TEST.md](TRADING-HELPER-TEST.md).
 
 ### 0.3 Leveling and loot
 

@@ -15,6 +15,8 @@ const OK = [/^Item copied/i, /^Trade search opened/i, /^Price check: /i];
 const any = (patterns: RegExp[], message: string) => patterns.some((pattern) => pattern.test(message));
 
 export function reportTone(message: string): Tone {
+  // The words after it are a player's name and an item, which must not change the colour.
+  if (message.startsWith("Trade whisper: ")) return "info";
   if (any(NOTHING_DONE, message)) return "error";
   if (any(WARN, message)) return "warn";
   if (any(FAILED, message)) return "error";

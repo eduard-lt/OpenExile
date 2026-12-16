@@ -22,7 +22,7 @@ export interface Settings {
   notes: Note[];
   shownNote: number;
   scroll: Scroll;
-  trade: { league: string; useApi: boolean; openBrowser: boolean };
+  trade: { league: string; useApi: boolean; openBrowser: boolean; whisperHelper: boolean; logPath: string };
 }
 
 export interface Status {

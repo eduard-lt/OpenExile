@@ -47,7 +47,7 @@ const settings = {
       ],
   shownNote: 0,
   scroll: { stashTabs: true, stashTabsKey: "Ctrl", scrollClick: false, scrollClickKey: "Shift" },
-  trade: { league: "", useApi: true, openBrowser: false },
+  trade: { league: "", useApi: true, openBrowser: false, whisperHelper: true, logPath: "" },
 };
 
 const item = `Item Class: Rings
@@ -67,7 +67,25 @@ Item Level: 79
 +14 to Dexterity
 12% increased Rarity of Items found`;
 
-const reports: Record<string, { keys: string; message: string; item: string | null; prices?: unknown }> = {
+const unique = `Item Class: Belts
+Rarity: Unique
+Headhunter
+Leather Belt
+--------
+Requires: Level 40
+--------
++25 to maximum Life
+--------
++42 to Strength
++38 to Dexterity
++61 to maximum Life
+When you kill a Rare monster, you gain its Modifiers for 20 seconds`;
+
+const icon = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="4" y="12" width="24" height="8" rx="3" fill="#d58a4b" stroke="#54473a" stroke-width="2"/></svg>')}`;
+
+const ago = (hours: number) => new Date(Date.now() - hours * 3600e3).toISOString();
+
+const reports: Record<string, { keys: string; message: string; item: string | null; prices?: unknown; helper?: unknown }> = {
   ready: { keys: "", message: "Ready.", item: null },
   item: { keys: "", message: "Item copied. Previous clipboard restored.", item },
   trade: { keys: "", message: "Trade search opened: 248 found in Standard.", item: null },
@@ -86,6 +104,48 @@ const reports: Record<string, { keys: string; message: string; item: string | nu
         { amount: 1, currency: "divine", listed: new Date(Date.now() - 4 * 86400e3).toISOString(), online: true, stack: null },
         { amount: 18, currency: "exalted", listed: new Date(Date.now() - 50 * 60e3).toISOString(), online: true, stack: null },
       ],
+    },
+  },
+  unique: {
+    keys: "",
+    message: "Price check: 41 found in Conquerors of Wraeclast.",
+    item: unique,
+    prices: {
+      league: "Conquerors of Wraeclast",
+      total: 41,
+      listings: [
+        { amount: 38, currency: "divine", listed: ago(2), online: true, stack: null },
+        { amount: 42, currency: "divine", listed: ago(9), online: true, stack: null },
+        { amount: 45, currency: "divine", listed: ago(30), online: false, stack: null },
+      ],
+      market: {
+        item: "Headhunter", icon, unit: "ex", market: 9120, divine: 201, asked: 7638, changeDay: -3.4, changeWeek: 12.8, listed: 41,
+        verdict: { tone: "under", text: "16% under today's market price." }, note: null, fetchedAt: null,
+      },
+    },
+  },
+  whisper: {
+    keys: "",
+    message: "Trade whisper: SomeBuyer wants to buy Headhunter Leather Belt.",
+    item: null,
+    helper: {
+      whisper: { buyer: "SomeBuyer", item: "Headhunter Leather Belt", count: 1, amount: 50, currency: "divine", league: "Conquerors of Wraeclast", stash: '"Sell"; position: left 3, top 5' },
+      help: {
+        item: "Headhunter Leather Belt", icon, unit: "ex", market: 9120, divine: 201, asked: 10050, changeDay: -3.4, changeWeek: 12.8, listed: 41,
+        verdict: { tone: "fair", text: "Close to today's market price." }, note: null, fetchedAt: null,
+      },
+    },
+  },
+  "whisper-rare": {
+    keys: "",
+    message: "Trade whisper: SomeBuyer wants to buy Gale Coil Sapphire Ring.",
+    item: null,
+    helper: {
+      whisper: { buyer: "SomeBuyer", item: "Gale Coil Sapphire Ring", count: 1, amount: 5, currency: "exalted", league: "Conquerors of Wraeclast", stash: null },
+      help: {
+        item: "Gale Coil Sapphire Ring", icon: null, unit: "ex", market: null, divine: 201, asked: 5, changeDay: null, changeWeek: null, listed: null, verdict: null,
+        note: "poe2scout has no market price for this item. Rares and magic items have none; press the price check key over it instead.", fetchedAt: null,
+      },
     },
   },
 };
@@ -194,7 +254,9 @@ mockIPC(
       case "trade_leagues":
         return ["Standard", "Hardcore", "Rise of the Abyssal", "HC Rise of the Abyssal"];
       case "current_report":
-        return { prices: null, ...report, keys: keyHelp };
+        return { prices: null, helper: null, ...report, keys: keyHelp };
+      case "trade_helper_status":
+        return { path: "D:\\Apps\\Steam\\steamapps\\common\\Path of Exile 2\\logs\\Client.txt", note: null };
       case "current_note":
         return shown(Number(params.get("note") ?? 0));
       case "saved_presets":
