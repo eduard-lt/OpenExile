@@ -30,6 +30,8 @@ export interface Item {
   base: string | null;
   category: string;
   baseId: string | null;
+  /** Picture address on GGG's image server; shown through `economy_icons`. */
+  icon: string | null;
   price: number | null;
   listed: number | null;
   /** Daily prices, oldest first. */

@@ -56,6 +56,7 @@ const item = (name: string, price: number | null, changeDay: number | null = nul
   base,
   category: "currency",
   baseId: null,
+  icon: null,
   price,
   listed: null,
   trend: [],

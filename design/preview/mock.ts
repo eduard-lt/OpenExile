@@ -104,10 +104,10 @@ const sampleUniques = [
 const economyItems = (kind: string) =>
   kind === "unique"
     ? sampleUniques.map(([name, base, price, trend, day, week, listed], i) => ({
-        id: 100 + i, name, base, category: "accessory", baseId: null, price, listed, trend: [...trend], changeDay: day, changeWeek: week,
+        id: 100 + i, name, base, category: "accessory", baseId: null, icon: i < 2 ? `https://web.poecdn.com/u${i}.png` : null, price, listed, trend: [...trend], changeDay: day, changeWeek: week,
       }))
     : sampleCurrency.map(([name, baseId, price, trend, day, week, listed], i) => ({
-        id: 1 + i, name, base: null, category: "currency", baseId, price, listed, trend: [...trend], changeDay: day, changeWeek: week,
+        id: 1 + i, name, base: null, category: "currency", baseId, icon: `https://web.poecdn.com/c${i}.png`, price, listed, trend: [...trend], changeDay: day, changeWeek: week,
       }));
 const economyHistory = (id: number) => {
   const item = [...economyItems("currency"), ...economyItems("unique")].find((i) => i.id === id);
@@ -157,6 +157,12 @@ mockIPC(
             { baseId: "Metadata/Items/Currency/CurrencyRerollRare", price: 7.4, volume: 22050 },
           ],
         });
+      case "economy_icons": {
+        // A plain drawn coin for every item, so the layout shows with pictures.
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11" fill="#cdbd92" stroke="#54473a" stroke-width="2"/></svg>`;
+        const data = `data:image/svg+xml;base64,${btoa(svg)}`;
+        return Object.fromEntries((a.urls as string[]).map((url) => [url, data]));
+      }
       case "economy_checks":
         return [
           { source: "poe2scout", status: 200, at: Math.floor(Date.now() / 1000) - 240, headers: [] },

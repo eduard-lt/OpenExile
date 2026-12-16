@@ -34,6 +34,26 @@ const historyError = ref("");
 const historyLoading = ref(false);
 
 const checks = ref<SourceCheck[]>([]);
+/** Picture address → data URL, filled in after the list shows. */
+const icons = ref<Record<string, string>>({});
+let iconRun = 0;
+
+async function loadIcons(list: Item[]) {
+  const run = ++iconRun;
+  const wanted = [...new Set(list.map((item) => item.icon).filter((url): url is string => !!url))];
+  let missing = wanted.filter((url) => !(url in icons.value));
+  // A few at a time, so the first rows fill in quickly; never asks twice for one picture.
+  while (missing.length && run === iconRun) {
+    const batch = missing.slice(0, 20);
+    missing = missing.slice(20);
+    try {
+      const found = await invoke<Record<string, string>>("economy_icons", { urls: batch });
+      icons.value = { ...icons.value, ...Object.fromEntries(batch.map((url) => [url, found[url] ?? ""])) };
+    } catch {
+      return;
+    }
+  }
+}
 const now = ref(Date.now() / 1000);
 
 const kind = computed(() => chosen.value.split(":")[0] as Category["kind"]);
@@ -75,6 +95,7 @@ async function loadList() {
     const list = await invoke<Fetched<Item[]>>("economy_list", { kind: kind.value, category: category.value });
     items.value = note(list);
     fetchedAt.value = list.fetchedAt;
+    void loadIcons(items.value);
     exchange.value = null;
     if (kind.value === "currency") {
       // The cross-check is optional: the page works without it.
@@ -166,6 +187,7 @@ onMounted(() => void loadList());
   </div>
 
   <Group v-if="selected" id="economy-detail" :title="selected.name">
+
     <template #help>
       <template v-if="selected.base">{{ selected.base }} · </template>
       {{ kind === "currency" ? "Hourly prices for the last week." : "Prices every 6 hours." }}
@@ -177,6 +199,14 @@ onMounted(() => void loadList());
     </template>
     <div class="detail">
       <dl class="facts">
+        <img
+          v-if="selected.icon && icons[selected.icon]"
+          class="detail-icon"
+          :src="icons[selected.icon]"
+          alt=""
+          width="48"
+          height="48"
+        />
         <div>
           <dt>Price now</dt>
           <dd>
@@ -245,8 +275,13 @@ onMounted(() => void loadList());
               aria-controls="economy-detail"
               @click="open(item)"
             >
-              {{ item.name }}
-              <span v-if="item.base" class="base">{{ item.base }}</span>
+              <span class="icon-box" aria-hidden="true">
+                <img v-if="item.icon && icons[item.icon]" :src="icons[item.icon]" alt="" width="32" height="32" />
+              </span>
+              <span class="label-text">
+                {{ item.name }}
+                <span v-if="item.base" class="base">{{ item.base }}</span>
+              </span>
             </button>
           </th>
           <td class="num">
@@ -369,7 +404,9 @@ onMounted(() => void loadList());
 }
 
 .name {
-  display: block;
+  display: flex;
+  gap: var(--s3);
+  align-items: center;
   padding: 0;
   border: 0;
   background: none;
@@ -379,16 +416,34 @@ onMounted(() => void loadList());
   cursor: pointer;
 }
 
+.icon-box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+}
+
+.icon-box img {
+  max-width: 32px;
+  max-height: 32px;
+  object-fit: contain;
+}
+
+.detail-icon {
+  object-fit: contain;
+}
+
+.name:hover .label-text {
+  text-decoration: underline;
+}
+
 .name.currency {
   color: var(--rarity-currency);
 }
 
 .name.unique {
   color: var(--rarity-unique);
-}
-
-.name:hover {
-  text-decoration: underline;
 }
 
 .base,

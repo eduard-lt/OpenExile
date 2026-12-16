@@ -4,7 +4,9 @@
 //! minute from us. When a source cannot be reached, the last saved answer is shown with
 //! its age.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::fs;
+use std::io::Read;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -366,6 +368,58 @@ pub async fn economy_history(handle: AppHandle, item: u32) -> Result<Fetched<Vec
 #[tauri::command]
 pub async fn economy_exchange(handle: AppHandle) -> Result<Fetched<Exchange>, String> {
     blocking(move || exchange(&handle)).await
+}
+
+/// The most pictures fetched for one call; the page asks again for the rest.
+const ICONS_PER_CALL: usize = 40;
+
+fn icon(dir: &std::path::Path, url: &str) -> Option<String> {
+    let path = dir.join(economy::icon_file(url));
+    if let Ok(bytes) = fs::read(&path) {
+        if let Some(data) = economy::data_url(&bytes) {
+            return Some(data);
+        }
+    }
+    let mut response = agent().get(url).call().ok()?;
+    if response.status().as_u16() != 200 {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    response
+        .body_mut()
+        .as_reader()
+        .take(economy::ICON_LIMIT + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    if bytes.len() as u64 > economy::ICON_LIMIT {
+        return None;
+    }
+    let data = economy::data_url(&bytes)?;
+    // Pictures do not change: kept for good.
+    if fs::create_dir_all(dir).is_ok() {
+        let _ = fs::write(path, &bytes);
+    }
+    Some(data)
+}
+
+/// Item pictures as data URLs, from the disk or else from GGG's image server, one at a
+/// time. Only GGG's image server is asked; other addresses are skipped.
+fn icons(handle: &AppHandle, urls: Vec<String>) -> Result<HashMap<String, String>, String> {
+    let dir = cache(handle)?.dir().join("icons");
+    Ok(urls
+        .into_iter()
+        .filter(|url| economy::icon_allowed(url))
+        .take(ICONS_PER_CALL)
+        .filter_map(|url| icon(&dir, &url).map(|data| (url, data)))
+        .collect())
+}
+
+#[tauri::command]
+pub async fn economy_icons(
+    handle: AppHandle,
+    urls: Vec<String>,
+) -> Result<HashMap<String, String>, String> {
+    blocking(move || icons(&handle, urls)).await
 }
 
 /// The last answer from each source this run, for checking their rate limits.

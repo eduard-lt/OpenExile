@@ -441,8 +441,10 @@ request because the price client cannot be tested without a page.
   the public address in GGG's developer docs. Its markets mix every league, so the app
   keeps the current league's pairs with exalted orbs. If the last hour is not out yet, it
   reads the hour before (two requests at most).
-- No item icons: they would load from GGG's image server inside the page, which the app's
-  content rules do not allow.
+- Item pictures (owner asked, 2026-12-16): the Rust side fetches each picture once from
+  GGG's image server (`*.poecdn.com` only, at most 512 KB, 20 at a time as the list shows)
+  and keeps it on disk for good; the page gets it as a data URL, so the page itself still
+  reaches nothing on the internet (`img-src 'self' data:` in the content rules).
 - **Source limits** at the foot of the page lists the rate-limit headers each source sent
   this run, for the owner's check (E1's "done when").
 - Checked on 2026-12-16: unit tests for reading poe2scout and exchange answers, the trend

@@ -15,6 +15,8 @@ shows for the same item at the same time.
       show. Note both numbers.
 - [ ] The **Exchange, last hour** column has numbers for the common orbs (divine, chaos,
       annulment). Note any row where it is far from the poe2scout price.
+- [ ] Each row has the item's picture (they fill in a moment after the list). Open the
+      page again later: pictures show at once (kept on disk).
 - [ ] The 24 h and 7 days changes and the small trend lines look plausible.
 
 ## 2. Find, sort and categories
