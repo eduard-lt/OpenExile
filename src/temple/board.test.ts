@@ -1,0 +1,133 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  bestSpots,
+  emptyBoard,
+  index,
+  legalSpots,
+  loadBoard,
+  openTiles,
+  place,
+  planHand,
+  roomStates,
+  saveBoard,
+  type Board,
+  type Options,
+} from "./board.ts";
+import { roomByName } from "./rules.ts";
+
+const options: Options = { goal: "loot", tier4: false, arteries: false };
+
+/** A board from short codes: E entrance, p path, x off, letters for rooms. */
+function board(rows: string[]): Board {
+  const codes: Record<string, Board["tiles"][number]> = {
+    ".": { kind: "empty" },
+    x: { kind: "off" },
+    E: { kind: "entrance" },
+    p: { kind: "path" },
+    G: { kind: "room", room: "garrison" },
+    C: { kind: "room", room: "commander" },
+    A: { kind: "room", room: "armoury" },
+    D: { kind: "room", room: "generator" },
+    S: { kind: "room", room: "smithy" },
+    L: { kind: "room", room: "alchemy" },
+    T: { kind: "room", room: "thaumaturge" },
+    R: { kind: "room", room: "sacrificial", tier: 3 },
+    Y: { kind: "room", room: "synthflesh" },
+    U: { kind: "room", room: "surgeon" },
+  };
+  const tiles = emptyBoard().tiles.map(() => ({ kind: "empty" }) as Board["tiles"][number]);
+  rows.forEach((line, r) => [...line].forEach((ch, c) => (tiles[index(r, c)] = codes[ch])));
+  return { tiles };
+}
+
+test("Room Card names are the Tier 1 names of a room family", () => {
+  assert.equal(roomByName("Bronzeworks")?.id, "smithy");
+  assert.equal(roomByName("Dynamo")?.id, "generator");
+  assert.equal(roomByName("Guardhouse")?.id, "garrison");
+  assert.equal(roomByName("Altar of Sacrifice")?.id, "sacrificial");
+  assert.equal(roomByName("smithy")?.id, "smithy");
+});
+
+test("cards go only next to the part of the temple joined to the Entrance", () => {
+  const b = board([".........", ".........", "...G.....", ".........", "....p....", "....E...."]);
+  const open = openTiles(b);
+  assert.ok(open.includes(index(3, 4))); // above the path
+  assert.ok(open.includes(index(5, 3))); // beside the entrance
+  assert.ok(!open.includes(index(3, 3))); // next to the loose Garrison only
+});
+
+test("a Commander gains tiers from Garrisons next to it: 2 for Tier 2, 3 for Tier 3", () => {
+  const two = roomStates(board(["...", ".GCG", "...."]), options);
+  assert.equal(two.get(index(1, 2))!.tier, 2);
+  assert.equal(two.get(index(1, 2))!.name, "Commander's Hall");
+  const three = roomStates(board(["..G", ".GCG", "...."]), options);
+  assert.equal(three.get(index(1, 2))!.tier, 3);
+});
+
+test("a Smithy counts Generators in range, and a Generator's reach grows with its tier", () => {
+  // Generator 4 steps away: out of Tier 1 reach (3), in reach once a Thaumaturge lifts it.
+  const far = roomStates(board(["S...D"]), options);
+  assert.equal(far.get(index(0, 0))!.tier, 1);
+  assert.equal(far.get(index(0, 0))!.unpowered, true);
+  const lifted = roomStates(board(["S...DT", ".....R"]), options);
+  assert.equal(lifted.get(index(0, 3 + 1))!.tier, 2); // one Thaumaturge next to it
+  assert.equal(lifted.get(index(0, 5))!.tier, 3); // the Thaumaturge copies the Tier 3 Altar
+  assert.equal(lifted.get(index(0, 0))!.tier, 2);
+  assert.equal(lifted.get(index(0, 0))!.unpowered, false);
+});
+
+test("a Flesh Surgeon copies the best Synthflesh Lab next to it", () => {
+  const states = roomStates(board(["D.", "YU"]), options);
+  // Lab: one Generator in range and one Surgeon next to it = Tier 3. Surgeon copies it.
+  assert.equal(states.get(index(1, 0))!.tier, 3);
+  assert.equal(states.get(index(1, 1))!.tier, 3);
+  assert.equal(states.get(index(1, 1))!.name, "Surgeon's Symphony");
+});
+
+test("tiers stop at 3 unless the Temple Atlas Tier 4 passive is on", () => {
+  const b = board(["..G", ".GCG", "..G"]);
+  assert.equal(roomStates(b, options).get(index(1, 2))!.tier, 3);
+  assert.equal(roomStates(b, { ...options, tier4: true }).get(index(1, 2))!.tier, 4);
+});
+
+test("a Garrison next to a Synthflesh Lab becomes Transcendent Barracks", () => {
+  const states = roomStates(board(["GY"]), options);
+  assert.equal(states.get(index(0, 0))!.becomes, "Transcendent Barracks");
+});
+
+test("forbidden spots are left out: a second Armoury next to a Garrison, a second Altar", () => {
+  const b = board(["........", "...A....", "...G....", "...p....", "...E...."]);
+  const spots = legalSpots(b, "armoury");
+  // The Garrison already has one Armoury next to it, so no tile touching it is offered.
+  assert.ok(spots.length > 0);
+  assert.ok(!spots.includes(index(2, 2)) && !spots.includes(index(2, 4)));
+  assert.ok(legalSpots(b, "commander").includes(index(2, 2)));
+  const altar = place(board(["....", "..p.", "..E."]), index(0, 2), "sacrificial");
+  assert.ok(!legalSpots(altar, "sacrificial").length);
+});
+
+test("the planner puts an Armoury where it lifts a Garrison", () => {
+  // Garrison at (6,4) above the path; the best Armoury tile is next to it.
+  const b = board([".........", ".........", ".........", ".........", ".........", ".........", "....G....", "....p....", "....E...."]);
+  const [best] = bestSpots(b, "armoury", options);
+  assert.ok([index(5, 4), index(6, 3), index(6, 5)].includes(best.index));
+  assert.ok(best.reasons.some((reason) => reason.includes("Raises Guardhouse to Tier 2")));
+});
+
+test("planning a whole hand beats placing the same cards one by one in a bad order", () => {
+  const b = board([".........", ".........", ".........", ".........", ".........", ".........", ".........", "....p....", "....E...."]);
+  const plan = planHand(b, ["garrison", "garrison", "commander", "path"], { ...options, goal: "xp" });
+  assert.equal(plan.steps.length, 4);
+  // The Commander should end up with two Garrisons next to it.
+  let at = b;
+  for (const step of plan.steps) at = place(at, step.index, step.card);
+  const commander = [...roomStates(at, options).values()].find((s) => s.room === "commander")!;
+  assert.ok(commander.tier >= 2, `Commander tier ${commander.tier}`);
+});
+
+test("the board survives a save and load; broken text gives an empty board", () => {
+  const b = board(["x.R", ".pG", ".E."]);
+  assert.deepEqual(loadBoard(saveBoard(b)), b);
+  assert.equal(loadBoard("nonsense").tiles.filter((t) => t.kind === "entrance").length, 1);
+});

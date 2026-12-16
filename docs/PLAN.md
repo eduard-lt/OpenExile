@@ -665,6 +665,39 @@ the app never notices the box by itself and never types into it (GGG rules,
   libraries); to check on the owner's PC.
 - Checklist: [LIST-AT-TEST.md](LIST-AT-TEST.md).
 
+#### Temple planner result (roadmap 4a)
+
+**Status: built, waiting for the owner's test.** Asked by the owner (2026-12-16): help
+place Temple Console Room Cards. Rule-based, no AI (decided in the roadmap: the rules are
+exact and the board is small). Nothing is read from the game or the screen.
+
+- New page **Temple planner** (In game group): a 9 by 9 diamond the player copies from
+  the Console (Path, rooms, Entrance, tiles that are not on the board), the Room Cards in
+  hand, and a goal (loot and currency, experience, crafting benches, balanced).
+- **Where to place them:** every legal tile is tried for every card, the whole board is
+  scored again, and a small beam search finds the best tiles for the whole hand together,
+  in an order that stays legal (a Dynamo before the Smithy it powers where possible).
+  Each step says why: "Raises Guardhouse to Tier 2 (Barracks)", "No Generator in range
+  yet". Other good tiles per card are listed under it.
+- **Room names:** the cards show each room family's Tier 1 name (Guardhouse = Garrison,
+  Bronzeworks = Smithy, Dynamo = Generator, Altar of Sacrifice = Sacrificial Chamber), so
+  the owner's screenshot and the launch guides agree. The page uses the card names.
+- All rules sit in one data file, `src/temple/rules.ts`: tier names, what upgrades what
+  and how many neighbours each tier needs, Generator reach (3/4/5 tiles), forbidden
+  neighbours, one Sacrificial Chamber, the goal values. Sources disagree in places, so
+  every rule is listed on the page under **Rules to check in the game**.
+- Temple Atlas switches: Tier 4 rooms (Transcendent Progress; Tier 4 needs are guessed
+  as one more neighbour) and Efficient Arteries (+20% for rooms with four room
+  neighbours).
+- The board, hand and goal are kept between visits (in the app's own web storage, not in
+  settings.json).
+- Not yet: destabilisation risk, Medallions, vaults and reward rooms (marked as "Other
+  room"), reading the Console from a screenshot on a key press (later, owner's go-ahead
+  needed).
+- Checked on 2026-12-16: unit tests (`src/temple/board.test.ts`), the page in a browser.
+  Rules not yet checked in the game.
+- Checklist: [TEMPLE-TEST.md](TEMPLE-TEST.md).
+
 ### 0.3 Leveling and loot
 
 Campaign overlay, speedrun timer (local), class and ascendancy picker, selection wheel,
