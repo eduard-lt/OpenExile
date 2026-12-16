@@ -41,7 +41,7 @@ const oldPriceKeys = computed(
   <Group v-if="oldPriceKeys" id="hotkeys-price" title="New price check keys">
     <template #help>
       The price check now defaults to <Keys :keys="defaultHotkeys.tradeSearch" size="sm" />, and
-      <Keys :keys="defaultHotkeys.priceCheckPinned" size="sm" /> keeps the result open, as in
+      <Keys :keys="defaultHotkeys.priceCheckPinned" size="sm" /> opens the price check you can click, as in
       Exiled Exchange 2. Your other keys stay as they are.
     </template>
     <template #actions>

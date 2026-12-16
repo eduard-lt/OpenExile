@@ -36,5 +36,20 @@ page for the same item helps.
       stays. Move it about two cells away: it closes.
 - [ ] Ctrl+D, then Ctrl+D again without moving: it closes. Ctrl+D over the next item in
       the inventory: it checks that item instead.
-- [ ] Ctrl+Alt+D: the result stays wherever the mouse goes, until Ctrl+Alt+D or F6.
+- [ ] Ctrl+Alt+D opens the clickable window instead (section 4).
 - [ ] Note whether 150 px feels too short or too long at your resolution.
+
+## 4. The price check you can click (Ctrl+Alt+D)
+
+- [ ] Ctrl+Alt+D over a rare: a window opens on the other half of the game with the
+      item's modifiers. The explicit ones are ivory (on) with their roll as min;
+      implicit and rune ones are plain (off). The cheapest listings are under it.
+- [ ] Click a modifier to turn it off, click an implicit to turn it on, type a max into
+      one, turn Quality on. Press Search: the count on the button matches, and new
+      listings show. Note whether the prices make sense against the trade site.
+- [ ] "Any base type" searches every base of the item's class.
+- [ ] Open on trade site opens the browser with the same modifiers and filters.
+- [ ] Esc closes the window and the game has the focus again (you can move at once).
+      Ctrl+Alt+D again closes it too. Clicking in the game closes it.
+- [ ] A unique: its modifiers are listed off; turning one on narrows to that roll.
+- [ ] A skill gem: Gem level is on with the gem's level.

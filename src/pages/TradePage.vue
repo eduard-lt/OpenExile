@@ -85,8 +85,9 @@ onUnmounted(() => window.clearInterval(timer));
     the same base with at least your rolled values (uniques by name), and shows the cheapest
     listings in the overlay. The result closes when you move the mouse away or press the key
     again on the same spot;
-    <Keys :keys="settings.hotkeys.priceCheckPinned" size="sm" empty="the keep-open key (not set)" />
-    keeps it open until you press it again.
+    <Keys :keys="settings.hotkeys.priceCheckPinned" size="sm" empty="the clickable price check key (not set)" />
+    opens a window where you turn modifiers on and off, change their min and max and the
+    item filters, and search again.
   </PageHeader>
 
   <Group id="trade-league" title="League">

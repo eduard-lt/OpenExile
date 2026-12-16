@@ -15,6 +15,7 @@ mod notes;
 mod overlay;
 mod preset_list;
 mod price_close;
+mod price_window;
 mod scroll;
 mod settings;
 mod trade;
@@ -55,13 +56,15 @@ pub struct App {
     /// The shown price check result, while it may close by itself.
     price_watch: Mutex<Option<price_close::Watch>>,
     preset_list: preset_list::ListState,
+    price_window: price_window::WindowState,
     notes: notes::NotesState,
 }
 
 /// The game counts as active while it is the active window, and also while the preset
-/// list over it is: hotkeys stay claimed and the overlay stays up.
+/// list or the price check window over it is: hotkeys stay claimed and the overlay stays
+/// up.
 pub fn game_active(handle: &AppHandle) -> bool {
-    game::is_foreground() || preset_list::has_focus(handle)
+    game::is_foreground() || preset_list::has_focus(handle) || price_window::has_focus(handle)
 }
 
 /// What the main window shows. Mirrors `Status` in src/MainWindow.vue.
@@ -147,6 +150,11 @@ pub fn run() {
             notes::current_note,
             notes::notes_size,
             trade_search::trade_leagues,
+            trade_search::price_check_search,
+            trade_search::price_check_open_site,
+            price_window::price_check_current,
+            price_window::price_check_close,
+            price_window::price_check_size,
             trade_helper::trade_helper_status,
             economy_api::economy_league,
             economy_api::economy_categories,
@@ -182,6 +190,7 @@ pub fn run() {
                 copying: AtomicBool::new(false),
                 price_watch: Mutex::default(),
                 preset_list: Default::default(),
+                price_window: Default::default(),
                 notes: Default::default(),
             });
             // Windows are created only now ("create": false in tauri.conf.json): a page can
