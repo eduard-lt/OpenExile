@@ -1,12 +1,36 @@
 <script setup lang="ts">
-// The app icon, as drawn for the installer and tray (src/assets/app-icon.svg).
-import icon from "../assets/app-icon.svg";
+// The app icon: Eduard's own artwork, the same files as the installer and tray icon
+// (master image in design/icon/icon-1024.png). The browser picks the size that matches
+// the screen's scale, so the mark stays sharp at 16 px.
+import { computed } from "vue";
+import icon16 from "../assets/app-icon/icon-16.png";
+import icon32 from "../assets/app-icon/icon-32.png";
+import icon64 from "../assets/app-icon/icon-64.png";
+import icon128 from "../assets/app-icon/icon-128.png";
 
-withDefaults(defineProps<{ size?: number }>(), { size: 20 });
+const props = withDefaults(defineProps<{ size?: number }>(), { size: 20 });
+
+const files: [number, string][] = [
+  [16, icon16],
+  [32, icon32],
+  [64, icon64],
+  [128, icon128],
+];
+
+const srcset = computed(() => files.map(([px, url]) => `${url} ${px / props.size}x`).join(", "));
+const src = computed(() => (files.find(([px]) => px >= props.size) ?? files[files.length - 1])[1]);
 </script>
 
 <template>
-  <img class="app-mark" :src="icon" :width="size" :height="size" alt="" draggable="false" />
+  <img
+    class="app-mark"
+    :src="src"
+    :srcset="srcset"
+    :width="size"
+    :height="size"
+    alt=""
+    draggable="false"
+  />
 </template>
 
 <style scoped>
