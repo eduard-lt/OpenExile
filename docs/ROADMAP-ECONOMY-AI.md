@@ -300,6 +300,172 @@ PC, sending nothing.
 - GGG's developer docs say nothing about AI tools (read 2026-12-16). Read again before
   building.
 
+## Part 4: Player helpers (temple, exchange routes, inventory, listing price)
+
+Asked by the owner on 2026-12-16 as a to-do list. This part is a feasibility study:
+nothing is built or decided yet. Sources were read on 2026-12-16; the game changes these
+systems between patches, so every rule below must be checked in the game by the owner.
+
+### At a glance
+
+| Idea | Can we do it? | Allowed by GGG's rules? | Effort |
+|---|---|---|---|
+| **4a** Temple Console planner and "where do I place this card" | Yes | Yes, when the player enters the board by hand. Reading the board from the screen is only allowed once per key press | Medium, plus keeping the room rules current each patch |
+| **4b** Currency Exchange route check (direct vs through a third currency) | Yes | Yes. It uses GGG's own public, documented exchange data | Small: the app already downloads this data for the economy page |
+| **4c** Sync inventory and stash into the app | Not as asked | GGG's stash API is Path of Exile 1 only, and GGG is not accepting new apps. Logging in with the website cookie is not allowed by our rules | Small for the allowed parts below |
+| **4d** React when "Set Item Price" opens and suggest a price | Not automatically | No: watching the screen and reacting to it is screen reading as a trigger. A key press that suggests a price is allowed | Small, on top of the price check |
+
+### 4a. Temple Console helper
+
+**What the content is.** The Temple of Atziri (from 0.4, Fate of the Vaal) is built on
+the Temple Console: a diamond-shaped grid where the player places room and path cards.
+Each run hands out a few Room Cards (guides say six). Paths must connect to existing
+paths; named rooms go next to a path or next to a room they upgrade. Rooms gain tiers from
+the right neighbours (for example a Guardhouse/Garrison is upgraded by a Commander's
+Chamber or Depot/Armoury next to it, Bronzeworks/Smithy by a Workshop/Golem Works), some
+need a Dynamo/Generator in range, and some pairs are not allowed. Ending a run
+"destabilises" the temple and removes some rooms at random. Room names changed between
+patches (the owner's screenshot shows Path, Bronzeworks, Dynamo, Altar of Sacrifice and
+Guardhouse, while launch guides use Garrison, Smithy and Generator), so our rules must
+come from the current game, not old guides.
+
+**What we would build.**
+
+1. **Planner page:** the grid, a palette of rooms and paths, and each room's tier shown
+   live from its neighbours. Goal presets from guides, written in our own words:
+   currency and rarity, experience, boss and Atziri rush, balanced.
+2. **"Place my cards":** the player marks the current board and the cards in hand. The
+   app tries every legal spot for each card and ranks them by the chosen goal: tier
+   gains, rooms that unlock, generator coverage, and how much a room is at risk from
+   destabilisation. It shows the top 3 with the reason in plain words.
+3. **Rules file:** rooms, upgrade neighbours, ranges and forbidden pairs in one data file
+   per patch, so a rule change is a data edit, not a code change. Filled from the wiki,
+   guides and videos, then checked by the owner in the game.
+
+**AI or not.** The rules are exact and the board is small, so a plain search gives the
+right answer every time and runs offline. An AI would guess and could be wrong. Our
+recommendation: no AI in the solver. With the optional AI from Part 3, an "explain this
+layout" button can send the board and the ranked options to the player's chosen AI.
+
+**Reading the board.** Entering the board by hand takes about a minute per run, which may
+be too slow. GGG allows reading the screen once per manual key press, so a later step
+could be one hotkey that takes one screenshot of the Temple Console and recognises the
+room icons on the grid. Never on its own, never repeated. This is harder (the grid is
+drawn at an angle, and icons differ by tier) and should come only after the planner
+proves useful.
+
+**Other tools.** A free web planner exists (the "PoE2 Temple Planner" on
+poe2temple.blog, not open source as far as we can tell). Under the clean-room rules we can
+learn what it does, but not copy its layouts, texts or presets. A simple first step is a
+link to it from our guides page.
+
+**Rules check.** Manual entry: no game data read at all. Screenshot hotkey: fits "screen
+read once per manual key press" in [RULES.md](RULES.md). The app never places rooms in the
+game.
+
+### 4b. Currency Exchange route check
+
+**The owner's example.** Selling 1 Divine Orb: going straight to Exalted Orbs might give
+25, while going Divine to Chaos and Chaos to Exalted might give 3 x 7 = 21. The direct
+route earns 4 more Exalted Orbs. Sometimes it is the other way round, and then the detour
+wins.
+
+**Data we already have.** GGG's public currency exchange endpoint (no login, documented)
+gives, for every currency pair traded in the last finished hour, how much of each side
+changed hands and the lowest and highest ratio. The economy page (E1) already downloads
+it, so this feature needs no new source. poe2scout's currency pair history is a second
+source for the trend.
+
+**What we would build.**
+
+- A small **"Exchange check"** panel (page and overlay): "I have [1] [Divine Orb], I want
+  [Exalted Orb]".
+- It shows the direct rate and the best route through one other currency (Chaos,
+  Exalted, Divine, Annulment and the other common ones), each with its traded volume.
+- One line verdict, for example: "Direct gives about 25 ex. Through Chaos gives about 21
+  ex. Trade directly: +4 ex (19%)."
+- A box to **type the ratio the game shows you right now.** The app then says how that
+  offer compares with the last hour, and whether a detour beats it.
+
+**Limits to show to the player.**
+
+- The data is up to an hour old, not the live order book. A small edge can be gone by
+  the time you trade, so the panel only calls a route better when the gap is larger than
+  the hour's spread between lowest and highest ratio.
+- Each extra step is another order: more gold fees, more waiting for fills, and thin
+  pairs may not fill at all. Routes through pairs with little volume are hidden.
+- It never places orders. The player trades by hand.
+
+**Reading the in-game ratio.** Like 4a, a later hotkey could read the ratio from the open
+exchange window with one screenshot per press. Typing the number is the first step.
+
+**Rules check.** Public documented GGG data, our existing cache and rate limits, no
+game input. Allowed.
+
+### 4c. Syncing inventory and stash
+
+**Short answer: not the way PoE1 tools do it.**
+
+- GGG's account API has stash tabs only for Path of Exile 1. For PoE2 characters it gives
+  equipment, jewels, skills and passives, but not the inventory or stash (developer
+  reference, read 2026-12-16).
+- Every account API needs an OAuth app registered with GGG, and the developer page says
+  GGG is "currently unable to process new applications".
+- Some tools ask for the website session cookie (POESESSID) and read the website's
+  internal stash pages. GGG warns players never to share that cookie, and it uses
+  undocumented endpoints, which [RULES.md](RULES.md) forbids. We will not do this.
+- Reading game memory or files is forbidden.
+
+**What is possible.**
+
+1. **"My listings":** items in a merchant tab or a public premium tab are on the trade
+   site under the player's account name. One button (one manual search and fetch, the
+   same limits as the price check) lists them with today's market price beside each, and
+   flags the ones listed under market. This is the useful core of "sync", for selling.
+2. **"Keep this item":** a key press on a hovered item (Ctrl+C, once per press) saves it
+   to a list in the app, for comparing gear or planning a craft.
+3. **Character gear, later:** if GGG opens OAuth applications again, ask for
+   `account:characters` (read-only) to load equipped gear and skills. We would apply then.
+
+### 4d. Suggesting a price when "Set Item Price" opens
+
+**Can the app notice the dialog by itself?** Only by watching the screen all the time.
+GGG's rules say screen reading may happen once per manual key press, and reading the
+screen is not an allowed trigger. So the app must not open the price suggestion just
+because the dialog appeared. The same goes for typing the price into the box for you:
+that is game input, a macro, and needs its own decision.
+
+**What is allowed and almost as fast.** With the dialog open, hover the item (or hover it
+in the stash just before listing) and press the price check key. One clipboard read,
+one search and fetch. The price check then adds a **"List at"** line:
+
+- A suggested price from comparable listings: just under the cheapest listings that look
+  like real offers, ignoring obvious outliers and price fixers, rounded the way players
+  price (whole Divine Orbs, or Exalted Orbs below 1 Divine).
+- Shown in the currency the player usually picks in the dropdown (a setting), with the
+  other currency beside it.
+- A "low confidence" note when there are few similar listings.
+- Then the player types it in. Merchant tab listings cannot be changed for a while after
+  listing, so a clear confidence note matters.
+
+This builds directly on the price check in the "Build economy view and price check"
+work (E4 and the Awakened PoE Trade parity steps), so it should be done there, after its
+modifier and filter step, not as separate code.
+
+**Rules check.** One key press, one clipboard read, one search and fetch: the decided
+price check limits. Allowed.
+
+### Suggested order
+
+| Step | What | Depends on |
+|---|---|---|
+| **H1** | Exchange check panel with typed ratio (4b) | E1 data, already built |
+| **H2** | "List at" suggestion in the price check (4d) | Price check parity work |
+| **H3** | "My listings" with market price (4c.1) | Price check search and fetch |
+| **H4** | Temple planner and "place my cards" (4a) | Room rules checked by the owner |
+| **H5** | Screenshot hotkeys: temple board, exchange ratio | H1 and H4 proven useful; a decision on screen reading by key press |
+
+
 ## Phases after 0.1
 
 | Phase | Goal | Done when |
@@ -315,10 +481,13 @@ PC, sending nothing.
 | **A3** Build tools | `load_build`, `calc_build`, `compare_builds`, `try_item` | "Is this item an upgrade?" answered with PoB numbers |
 | **A4** In-app chat | Provider picker, both adapters, keys in Credential Manager, cost shown | The owner uses it with two providers next to the game |
 | **A5** LAYA trials | The three trials above | Keep only what beats the plain rule |
+| **H1-H5** Player helpers | Part 4: exchange check, "List at", my listings, temple planner, screenshot hotkeys | Each one tested by the owner in the game |
 
 E1 to E5 fit in 0.2. A1 can start after E1. A2 goes with the 1.0 PoB work.
 
 ## Screens needed (design is for the UI thread)
+
+- Exchange check panel, temple planner grid, "My listings" list (Part 4).
 
 - Economy: list page, currency or item page with chart.
 - Price check panel in the overlay.
@@ -329,6 +498,12 @@ E1 to E5 fit in 0.2. A1 can start after E1. A2 goes with the 1.0 PoB work.
 - Build compare view: before and after stats.
 
 ## Open questions
+
+- Part 4: build our own temple planner, or link to an existing one first?
+- Part 4: allow screenshot hotkeys (one screenshot per key press) for the temple board
+  and the exchange ratio, or stay with typed input?
+- Part 4: "List at" suggestion only, or also a macro that types the price? (Plan:
+  suggestion only.)
 
 - Trading helper: show a verdict line, or only the numbers? (Plan: verdict with its
   reason.)
