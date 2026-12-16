@@ -25,7 +25,7 @@ without notice.
    pick a provider: Claude, OpenAI (Codex), DeepSeek and others. The app has no default
    provider. There are two ways in:
    - **OpenExile as an MCP tool server:** any AI app that supports MCP (Claude Desktop,
-     Claude Code, Codex, opencode and others) can use our prices, the copied item and
+     Claude Code, Codex, opencode, pi and others) can use our prices, the copied item and
      builds. MCP is a standard way to give an AI tools.
    - **Chat inside the app,** with the player's own API key for the provider they
      picked.
@@ -147,7 +147,7 @@ where one exists.
 
 | Way | What the player needs | Cost | Work for us |
 |---|---|---|---|
-| **A. OpenExile as an MCP server** | An AI app that supports MCP: Claude Desktop or Claude Code, OpenAI's Codex, opencode, and others. pi: to check, since it handles tools through its own extensions | The player's existing plan with that app | Small: a few read-only tools, one setup page per app |
+| **A. OpenExile as an MCP server** | An AI app that supports MCP: Claude Desktop or Claude Code, OpenAI's Codex, opencode, pi (owner confirmed, 2026-12-16), and others | The player's existing plan with that app | Small: a few read-only tools, one setup page per app |
 | **B. Chat inside OpenExile** | An API key from the chosen provider | Pay per use, to the provider | Medium: chat window, tool loop, key storage, two provider adapters |
 
 Not proposed: a hosted AI paid by us. It costs money every month and needs a server.
@@ -268,5 +268,4 @@ E1 to E5 fit in 0.2. A1 can start after E1. A2 goes with the 1.0 PoB work.
 
 - Does poe2scout's author agree to many players calling the API? (The owner may want
   to ask.)
-- Does pi support MCP servers, or does it need its own extension?
 - The GGG currency exchange rate limits, read from the owner's PC.
