@@ -20,6 +20,7 @@ import StartPage from "./pages/StartPage.vue";
 import TradePage from "./pages/TradePage.vue";
 import EconomyPage from "./pages/EconomyPage.vue";
 import ExchangePage from "./pages/ExchangePage.vue";
+import MyListingsPage from "./pages/MyListingsPage.vue";
 import TemplePage from "./pages/TemplePage.vue";
 import AppShell, { type NavGroup } from "./ui/AppShell.vue";
 import type { IconName } from "./ui/Icon.vue";
@@ -52,6 +53,7 @@ const groups: NavGroup[] = [
       { id: "trade", name: "Price check", icon: "trade" },
       { id: "economy", name: "Economy", icon: "chart" },
       { id: "exchange", name: "Exchange routes", icon: "trade" },
+      { id: "listings", name: "My listings", icon: "vendor" },
       { id: "temple", name: "Temple planner", icon: "temple" },
       { id: "favorites", name: "Favorites", icon: "star" },
       { id: "notes", name: "Notes", icon: "note" },
@@ -161,6 +163,11 @@ onMounted(async () => {
       />
       <EconomyPage v-else-if="page === 'economy'" :settings="settings" @save="patch({ economy: $event })" />
       <ExchangePage v-else-if="page === 'exchange'" />
+      <MyListingsPage
+        v-else-if="page === 'listings'"
+        :settings="settings"
+        @save="patch({ trade: $event })"
+      />
       <TemplePage v-else-if="page === 'temple'" />
       <FavoritesPage
         v-else-if="page === 'favorites'"

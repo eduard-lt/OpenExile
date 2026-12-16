@@ -38,7 +38,7 @@ impl Done {
 }
 
 /// The trade settings with the league to search in.
-fn trade_settings(handle: &AppHandle) -> Trade {
+pub(crate) fn trade_settings(handle: &AppHandle) -> Trade {
     let mut trade = handle.state::<App>().settings.lock().unwrap().trade.clone();
     trade.league = if trade.use_api {
         trade_api::league_for(&trade.league)

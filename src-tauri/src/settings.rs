@@ -144,6 +144,9 @@ pub struct Trade {
     /// The currency the "List at" line suggests: "auto" (Divine Orbs once worth one),
     /// "exalted" or "divine".
     pub list_in: String,
+    /// The player's account name as the trade site shows it ("Name#1234"), for the My
+    /// listings page. Sent only in that page's search, on the player's click.
+    pub account: String,
 }
 
 impl Default for Trade {
@@ -156,6 +159,7 @@ impl Default for Trade {
             log_path: String::new(),
             listing: "online".into(),
             list_in: "auto".into(),
+            account: String::new(),
         }
     }
 }
@@ -336,6 +340,7 @@ Then the Grelwood"
             log_path: r"D:\Games\Path of Exile 2\logs\Client.txt".into(),
             listing: "securable".into(),
             list_in: "divine".into(),
+            account: "Exile#1234".into(),
         };
         settings.economy = Economy {
             starred: vec![Starred {
