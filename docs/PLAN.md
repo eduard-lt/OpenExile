@@ -698,6 +698,37 @@ exact and the board is small). Nothing is read from the game or the screen.
   Rules not yet checked in the game.
 - Checklist: [TEMPLE-TEST.md](TEMPLE-TEST.md).
 
+#### My listings result (roadmap 4c)
+
+**Status: built, waiting for the owner's test.** Asked by the owner (2026-12-16): "sync
+our inventory to the app". GGG gives no inventory or stash access for PoE 2 (see the
+roadmap), so this is the allowed part: the items the player has listed for sale, with
+today's price next to each.
+
+- New page **My listings** (In game group): type the account name as the trade site
+  shows it ("Name#1234", saved as setting `trade.account`), then **Load my listings**.
+- One click = one trade site search by account (any status, most expensive first) and
+  one fetch of the first 10 items. **Show 10 more** = one more fetch. **Refresh** starts
+  again. Nothing on a timer, never retried (same limits as the price check, RULES.md).
+- Uniques, currency and gems: compared with poe2scout's market price (cached list, no
+  trade request). Stacks are compared per item.
+- Rares and other gear: **Check price** on that row runs the normal price check for the
+  item (one search and one fetch) and works out the List at price from other sellers'
+  listings; the player's own listings are left out.
+- Flag per item: **Listed too cheap** (more than 10% under today's price), **About
+  right**, **Listed too high** (more than 10% over). A tally at the top counts them.
+- The item text for the price check is rebuilt from the trade site's listing (it shows
+  no item class, so "any base" is not offered there).
+- Not yet: checking every rare with one click (would be many requests per click,
+  against the rules), changing prices in the game (never: game input).
+- Checked on 2026-12-16: unit tests for the flags (`src/my-listings.test.ts`) and for
+  reading the trade site's answer and rebuilding item text (Rust, in a scratch crate,
+  including a round trip through the price check's reader). Live check from the owner's
+  PC (2026-12-16, one public seller): the account filter `trade_filters.account.input`
+  with "Name#1234" works in any status, price "desc" sorts by value across currencies,
+  and PoE 2 sends each modifier as an object with a "description", now read.
+- Checklist: [MY-LISTINGS-TEST.md](MY-LISTINGS-TEST.md).
+
 ### 0.3 Leveling and loot
 
 Campaign overlay, speedrun timer (local), class and ascendancy picker, selection wheel,

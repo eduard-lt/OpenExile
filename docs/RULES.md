@@ -40,6 +40,12 @@ Source: [GGG developer docs](https://www.pathofexile.com/developer/docs), read o
   are used, the pop-up shows information and never acts in the game, a setting turns it
   off, and nothing from the log leaves the PC except the normal price lookup for that
   item. Replying, inviting or trading for the player stays a separate macro decision.
+- **My listings (owner's to-do list, 2026-12-16; roadmap Part 4c):** the My listings
+  page searches the trade site for the player's own account name, under the price check
+  limits: each click on Load or Refresh is one search and one fetch, each "Show 10 more"
+  is one fetch, each "Check price" is one price check; never retried, never on a timer,
+  nothing sent while the rate-limit headers say to wait. The account name is typed by
+  the player and sent only in that search. No login, no cookies, no stash access.
 - GGG does not allow its intellectual property to generate commercial revenue. Donations
   stay optional and unlock nothing.
 - Show this notice in a visible place: "This product isn't affiliated with or endorsed by

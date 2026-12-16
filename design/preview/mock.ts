@@ -48,7 +48,7 @@ const settings = {
       ],
   shownNote: 0,
   scroll: { stashTabs: true, stashTabsKey: "Ctrl", scrollClick: false, scrollClickKey: "Shift" },
-  trade: { league: "", useApi: true, openBrowser: false, whisperHelper: true, logPath: "", listing: "online" },
+  trade: { league: "", useApi: true, openBrowser: false, whisperHelper: true, logPath: "", listing: "online", listIn: "auto", account: empty ? "" : "Exile#1234" },
   economy: {
     starred: empty
       ? []
@@ -236,6 +236,24 @@ const priceCheckOpened = {
   prices: params.get("api") === "off" ? null : reports.price.prices,
 };
 
+/** The player's own listings, as the My listings page gets them (src-tauri/src/my_listings.rs). */
+const owned = (id: string, name: string, base: string, rarity: string, amount: number, currency: string, extra: object = {}) => ({
+  id, name, base, rarity, icon: `https://web.poecdn.com/l${id}.png`, itemLevel: rarity === "Currency" ? null : 80, stack: null,
+  corrupted: false, amount, currency, listed: ago(Number(id.replace(/\D/g, "")) * 5 + 1), text: "", ...extra,
+});
+const help = (item: string, market: number, asked: number, tone: "under" | "fair" | "over") => ({
+  item, icon: null, unit: "ex", market, divine: 201, asked, changeDay: null, changeWeek: null, listed: 40,
+  verdict: { tone, text: "" }, note: null, fetchedAt: null,
+});
+const myListings = [
+  { item: owned("a1", "Headhunter", "Leather Belt", "Unique", 30, "divine"), search: { ...priceCheckOpened.search, name: "Headhunter", unique: true }, unreadable: null, market: help("Headhunter", 9120, 6030, "under") },
+  { item: owned("a2", "Doom Shell", "Chain Mail", "Rare", 5, "divine"), search: priceCheckOpened.search, unreadable: null, market: null },
+  { item: owned("a3", "", "Divine Orb", "Currency", 830, "exalted", { stack: 2 }), search: { ...priceCheckOpened.search, unique: null }, unreadable: null, market: help("Divine Orb", 201, 415, "fair") },
+  { item: owned("a4", "Gale Coil", "Sapphire Ring", "Rare", 12, "exalted", { corrupted: true }), search: priceCheckOpened.search, unreadable: null, market: null },
+  { item: owned("a5", "Ingenuity", "Utility Belt", "Unique", 3, "divine"), search: { ...priceCheckOpened.search, name: "Ingenuity", unique: true }, unreadable: null, market: help("Ingenuity", 380, 603, "over") },
+  { item: owned("a6", "", "Uncut Spirit Gem", "Gem", 40, "exalted"), search: null, unreadable: "The trade site does not know Uncut Spirit Gem.", market: null },
+];
+
 const fetched = <T>(data: T) => ({ data, fetchedAt: Math.floor(Date.now() / 1000) - 240, note: null });
 
 mockWindows("main");
@@ -332,6 +350,23 @@ mockIPC(
         return shown(Number(params.get("note") ?? 0));
       case "saved_presets":
         return { presets: settings.presets, favorites: settings.favorites };
+      case "my_listings_load":
+        if (params.get("listings") === "none") {
+          return { league: "Conquerors of Wraeclast", account: settings.trade.account, searchId: "q1", total: 0, more: [], items: [], rates: null };
+        }
+        return {
+          league: "Conquerors of Wraeclast",
+          account: settings.trade.account,
+          searchId: "q1",
+          total: 14,
+          more: ["m1", "m2", "m3", "m4"],
+          items: myListings,
+          rates: { unit: "ex", base: "exalted", prices: { exalted: 1, divine: 201, chaos: 9 }, listIn: "auto" },
+        };
+      case "my_listings_more":
+        return { items: myListings.slice(3, 7).map((m, i) => ({ ...m, item: { ...m.item, id: `more${i}` } })), rates: null };
+      case "my_listings_open":
+        return null;
       case "price_check_current":
         return priceCheckOpened;
       case "price_check_search":

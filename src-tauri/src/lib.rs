@@ -11,8 +11,10 @@ mod hotkeys;
 mod item_copy;
 mod links;
 mod log_tail;
+mod my_listings;
 mod notes;
 mod overlay;
+mod owned;
 mod preset_list;
 mod price_close;
 mod price_window;
@@ -166,7 +168,10 @@ pub fn run() {
             economy_api::economy_pairs,
             economy_api::economy_icons,
             economy_api::economy_checks,
-            economy_api::economy_search
+            economy_api::economy_search,
+            my_listings::my_listings_load,
+            my_listings::my_listings_more,
+            my_listings::my_listings_open
         ])
         .setup(|app| {
             let settings_path = app.path().app_config_dir()?.join("settings.json");

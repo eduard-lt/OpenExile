@@ -34,6 +34,8 @@ export interface Settings {
     listing: string;
     /** The currency the "List at" line suggests: "auto", "exalted" or "divine". */
     listIn: string;
+    /** Account name for the My listings page ("Name#1234"); empty until typed. */
+    account: string;
   };
   economy: { starred: Starred[]; unit: string };
 }

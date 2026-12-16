@@ -104,23 +104,31 @@ pub fn search(league: &str, query: &Value) -> Result<Found, String> {
 /// Fetches the listings of the first items a search found (at most 10, the site's
 /// limit). Sent once, right after the search of the same key press; never retried.
 pub fn fetch(search: &Found) -> Result<Vec<trade::Listing>, String> {
+    let ids: Vec<String> = search.result.iter().take(10).cloned().collect();
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let body = fetch_body(&search.id, &ids)?;
+    trade::listings(&body).ok_or_else(|| "the listings came in an unknown way".to_string())
+}
+
+/// One fetch of up to 10 items of a search, by their ids; the answer as the site sent
+/// it. Sent once per manual action, never retried.
+pub fn fetch_body(search_id: &str, ids: &[String]) -> Result<String, String> {
     if let Some(wait) = waiting() {
         return Err(format!(
             "the trade site asked to wait {} more seconds",
             wait.as_secs() + 1
         ));
     }
-    let ids: Vec<&str> = search.result.iter().take(10).map(String::as_str).collect();
-    if ids.is_empty() {
-        return Ok(Vec::new());
-    }
     let url = format!(
         "{SITE}/api/trade2/fetch/{}?query={}&realm=poe2",
         ids.iter()
+            .take(10)
             .map(|id| trade::encode(id))
             .collect::<Vec<_>>()
             .join(","),
-        trade::encode(&search.id)
+        trade::encode(search_id)
     );
     let mut response = agent()
         .get(&url)
@@ -141,7 +149,7 @@ pub fn fetch(search: &Found) -> Result<Vec<trade::Listing>, String> {
             .unwrap_or_else(|_| format!("HTTP {status}"));
         return Err(format!("the trade site said: {reason}"));
     }
-    trade::listings(&body).ok_or_else(|| "the listings came in an unknown way".to_string())
+    Ok(body)
 }
 
 #[derive(Deserialize)]
