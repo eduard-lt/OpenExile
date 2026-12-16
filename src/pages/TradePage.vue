@@ -48,6 +48,10 @@ function setListing(event: Event) {
   emit("save", { ...props.settings.trade, listing: (event.target as HTMLSelectElement).value });
 }
 
+function setListIn(event: Event) {
+  emit("save", { ...props.settings.trade, listIn: (event.target as HTMLSelectElement).value });
+}
+
 function setWhisperHelper(whisperHelper: boolean) {
   emit("save", { ...props.settings.trade, whisperHelper });
 }
@@ -156,6 +160,18 @@ onUnmounted(() => window.clearInterval(timer));
       </template>
       <select id="trade-listing" class="select" :value="settings.trade.listing" @change="setListing">
         <option v-for="choice in LISTING_CHOICES" :key="choice.value" :value="choice.value">{{ choice.long }}</option>
+      </select>
+    </Row>
+    <Row label="List at in" for="trade-list-in">
+      <template #help>
+        The price check suggests a price to type into the game's Set Item Price box, from
+        the cheapest real offers. Pick the currency you list in. Automatic uses Divine Orbs
+        once whole divines give little away.
+      </template>
+      <select id="trade-list-in" class="select" :value="settings.trade.listIn" @change="setListIn">
+        <option value="auto">Automatic</option>
+        <option value="exalted">Exalted Orbs</option>
+        <option value="divine">Divine Orbs</option>
       </select>
     </Row>
   </Group>

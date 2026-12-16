@@ -543,6 +543,50 @@ pub fn help(handle: &AppHandle, item: &str, asking: Option<(f64, &str)>, count: 
     help
 }
 
+/// What the listing currencies of one price check are worth, for the "List at" line.
+/// Mirrors `Rates` in src/list-at.ts.
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Rates {
+    /// Short name of the base currency, such as "ex".
+    pub unit: String,
+    /// The base currency's trade id, such as "exalted".
+    pub base: String,
+    /// One of each currency (by trade id, such as "divine") in the base currency.
+    pub prices: HashMap<String, f64>,
+    /// The currency the player lists in: "auto", "exalted" or "divine" (setting
+    /// `trade.listIn`).
+    pub list_in: String,
+}
+
+/// Rates for the listing currencies of a price check, plus the Exalted and Divine Orb.
+/// Uses poe2scout's item list, which is cached; nothing extra is sent to the trade site.
+pub fn rates(handle: &AppHandle, currencies: &[&str], list_in: &str) -> Option<Rates> {
+    let league = league(handle).ok()?.data;
+    let items = all_items(handle, &league.name).ok()?.data;
+    let index = MarketIndex::new(items);
+    let base = economy::trade_currency_id(&league.base)?;
+    let mut prices = HashMap::new();
+    prices.insert(base.clone(), 1.0);
+    if let Some(divine) = league.divine.filter(|divine| *divine > 0.0) {
+        prices.insert("divine".to_string(), divine);
+    }
+    for currency in currencies.iter().copied().chain(["exalted", "divine"]) {
+        if prices.contains_key(currency) {
+            continue;
+        }
+        if let Some(price) = index.currency_price(currency) {
+            prices.insert(currency.to_string(), price);
+        }
+    }
+    Some(Rates {
+        unit: economy::short_currency(&league.base),
+        base,
+        prices,
+        list_in: list_in.to_string(),
+    })
+}
+
 /// The most pictures fetched for one call; the page asks again for the rest.
 const ICONS_PER_CALL: usize = 40;
 

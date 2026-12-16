@@ -140,6 +140,8 @@ fn check(handle: &AppHandle, search: &Search, extra: &str) -> (String, Option<Pr
     match trade_api::fetch(&found) {
         Ok(listings) => {
             let market = market(handle, search, &listings);
+            let currencies: Vec<&str> = listings.iter().map(|l| l.currency.as_str()).collect();
+            let rates = economy_api::rates(handle, &currencies, &trade.list_in);
             let message = format!(
                 "Price check: {} found in {}.{skipped}{opened}{extra}",
                 found.total, trade.league
@@ -149,6 +151,7 @@ fn check(handle: &AppHandle, search: &Search, extra: &str) -> (String, Option<Pr
                 total: found.total,
                 listings,
                 market,
+                rates,
             };
             (message, Some(prices))
         }

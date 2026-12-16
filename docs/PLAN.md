@@ -637,6 +637,34 @@ ex, but 1 div = 25 ex straight is 4 ex better.
   data at 1100 and 520 px. The Rust command is checked on the owner's PC.
 - Checklist: [EXCHANGE-TEST.md](EXCHANGE-TEST.md).
 
+#### "List at" price result (roadmap 4d)
+
+**Status: built, waiting for the owner's test.** Asked by the owner (2026-12-16): when
+listing an item (the Set Item Price box), tell me what to ask for it. Suggestion only:
+the app never notices the box by itself and never types into it (GGG rules,
+[RULES.md](RULES.md)).
+
+- Both price checks (Ctrl+D in the overlay, Ctrl+Alt+D the window) show a **List at**
+  line above the listings: a whole-number price for the Set Item Price box, the same
+  price in the other currency, a lower **sell fast** price (about 10% less) and, when it
+  applies, **low confidence** with the reason.
+- Worked out only from the listings the price check already fetched (the cheapest 10).
+  No extra request to the trade site; currency values come from poe2scout's cached list.
+- Listings in every currency count, converted through poe2scout's rates. Offline sellers
+  are left out when at least 3 others can be bought now. Listings under half the middle
+  price are skipped as price fixers or mistakes, and the line says how many.
+- **List at** matches the cheapest real offer, rounded down the way players price: 1 ex
+  steps under 20, 5 under 100, 10 under 1,000, then 50 and 100; whole Divine Orbs.
+- New setting **List at in** (Trade page): Automatic, Exalted Orbs or Divine Orbs.
+  Automatic uses whole divines when that gives at most 10% away, so 1.6 div stays
+  640 ex.
+- Low confidence when fewer than 4 listings are left to compare, or when the cheapest is
+  under 70% of the next one.
+- Checked on 2026-12-16: unit tests (`src/list-at.test.ts`), the overlay in a browser
+  with sample data. The Rust side could not be compiled in the cloud (needs Windows
+  libraries); to check on the owner's PC.
+- Checklist: [LIST-AT-TEST.md](LIST-AT-TEST.md).
+
 ### 0.3 Leveling and loot
 
 Campaign overlay, speedrun timer (local), class and ascendancy picker, selection wheel,

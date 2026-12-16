@@ -32,6 +32,8 @@ export interface Settings {
     logPath: string;
     /** "securable", "available", "online" or "any"; see `Trade` in settings.rs. */
     listing: string;
+    /** The currency the "List at" line suggests: "auto", "exalted" or "divine". */
+    listIn: string;
   };
   economy: { starred: Starred[]; unit: string };
 }

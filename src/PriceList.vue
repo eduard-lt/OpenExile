@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import ListAtLine from "./ListAtLine.vue";
 import MarketLine from "./MarketLine.vue";
 import { cheapestFirst, formatAmount, formatListed, sellerState, summary, type PriceCheck } from "./price-check.ts";
 
@@ -14,6 +15,7 @@ const now = Date.now();
 <template>
   <section class="price-list" aria-label="Cheapest listings">
     <p class="summary">{{ summary(check) }}</p>
+    <ListAtLine :check="check" />
     <ol v-if="listings.length" class="rows" :class="{ sellers }">
       <li v-for="(listing, index) in listings" :key="index" :class="{ first: index === 0 }">
         <span class="amount">{{ formatAmount(listing) }}</span>
