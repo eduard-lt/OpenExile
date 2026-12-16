@@ -315,6 +315,7 @@ systems between patches, so every rule below must be checked in the game by the 
 | **4c** Sync inventory and stash into the app | Not as asked | GGG's stash API is Path of Exile 1 only, and GGG is not accepting new apps. Logging in with the website cookie is not allowed by our rules | Small for the allowed parts below |
 | **4d** React when "Set Item Price" opens and suggest a price | Not automatically | No: watching the screen and reacting to it is screen reading as a trigger. A key press that suggests a price is allowed | Small, on top of the price check |
 | **4e** Prices on the Runeshape Combinations menu | Yes, by hotkey | Yes with one screenshot per key press; not by watching the screen | Medium: first screen text reading in the app |
+| **4f** Ritual Favours: highlight the valuable item | Yes: price on hover now, watch list, grid highlight by hotkey later | Yes, by key press; not by watching the screen | Small for the first two, large for grid highlight |
 
 ### 4a. Temple Console helper
 
@@ -484,6 +485,59 @@ mechanic, how often it appears) is to be confirmed by the owner in the game.
 
 **Rules check.** One screenshot per key press, information only, no game input.
 
+### 4f. Ritual Favours: spot the valuable item
+
+Asked by the owner on 2026-12-16 with a screenshot of the **Favours** window (Ritual:
+Tribute, reroll, defer, "Offer Tribute to the King"). He wants the app to highlight a
+special item there and to know the mechanic's best deals.
+
+**How Favours work (guides read 2026-12-16; check in game).**
+
+- Tribute comes from killing the revived monsters at Ritual altars on a map. Unspent
+  Tribute is lost when you leave the map, so it must be spent or offered to the King.
+- Each Favour has a Tribute price. You can **buy** it, **defer** it (pay a fee of roughly
+  10 to 15% so it comes back cheaper in a later Ritual; it must be deferred again each
+  time or its price climbs back), **reroll** the whole offer (about 1,000 Tribute; one free
+  reroll per Ritual map, cheaper with tablets and atlas passives), or offer leftover
+  Tribute towards **An Audience with the King**, the item that opens the King in the Mists
+  fight.
+- Since 0.5, normal altars offer only Uniques and Omens (the currency filler was removed).
+  The full offer only appears after every altar on the map is done.
+
+**What the best deals are, in our own words.**
+
+- The chase rewards are the Ritual-only Omens: guides name Omen of Dextral and Sinistral
+  Annulment, Dextral Erasure and Whittling. Their market price changes through the league,
+  so the app should rank by today's price, not a fixed list.
+- Most Uniques offered are cheap. A few are worth a lot; that is exactly what a price
+  check tells apart.
+- Common advice: finish all altars first; defer only the valuable items you cannot afford
+  yet; reroll after deferring; keep about 1,000 to 1,500 Tribute for the last page; then
+  buy cheap useful Favours and offer the rest to the King. Audience with the King itself
+  is tradeable and has a market price.
+- The useful number is **value per Tribute**: market price divided by Tribute cost, so the
+  player buys the item that gives the most currency for the Tribute they have.
+
+**What the app can do, under the rules.**
+
+1. **Price check on hover (works with today's rules):** Favours are real items, so hovering
+   one and pressing the price check key should copy it like any item (to confirm in game).
+   The price check would then add a **Ritual line**: the poe2scout price, and, if the player
+   types the Tribute cost, the value per Tribute.
+2. **Ritual watch list (no screen reading):** an app page listing every Ritual Omen and the
+   Ritual-only Uniques with today's price, sorted, with a "worth deferring" mark above a
+   price the player sets. The player glances at it before deciding. Highlights come from
+   our price data, so they stay correct when the market moves.
+3. **Highlight on the grid (hotkey, later):** one key press takes one screenshot of the
+   Favours window, finds the item icons on the grid, matches them against known Omen and
+   Unique art, and draws a frame on the overlay around the valuable ones with their price.
+   Never by watching the screen; nothing is read again until the next press. This is the
+   hardest option (icon matching, many item pictures, resolution and UI scale) and belongs
+   in the same screenshot-hotkey step as 4a, 4b and 4e, after the owner's go-ahead.
+
+**Rules check.** Options 1 and 2 need no new rule. Option 3 is one screenshot per key
+press, information only. The app never buys, defers or rerolls for the player.
+
 ### Suggested order
 
 Owner (2026-12-16): build in this order, one at a time, each in its own thread, starting
@@ -495,7 +549,8 @@ with the exchange route check (H1).
 | **H2** | "List at" suggestion in the price check (4d) | Price check parity work |
 | **H3** | "My listings" with market price (4c.1) | Price check search and fetch |
 | **H4** | Temple planner and "place my cards" (4a) | Room rules checked by the owner |
-| **H5** | Screenshot hotkeys: temple board, exchange ratio, Runeshape rewards (4e) | H1 and H4 proven useful; a decision on screen reading by key press |
+| **H4b** | Ritual line in the price check and Ritual watch list (4f) | Price check, economy data |
+| **H5** | Screenshot hotkeys: temple board, exchange ratio, Runeshape rewards (4e), Favours highlight (4f) | H1 and H4 proven useful; a decision on screen reading by key press |
 
 
 ## Phases after 0.1
@@ -513,7 +568,7 @@ with the exchange route check (H1).
 | **A3** Build tools | `load_build`, `calc_build`, `compare_builds`, `try_item` | "Is this item an upgrade?" answered with PoB numbers |
 | **A4** In-app chat | Provider picker, both adapters, keys in Credential Manager, cost shown | The owner uses it with two providers next to the game |
 | **A5** LAYA trials | The three trials above | Keep only what beats the plain rule |
-| **H1-H5** Player helpers | Part 4: exchange check, "List at", my listings, temple planner, screenshot hotkeys, Runeshape prices | Each one tested by the owner in the game |
+| **H1-H5** Player helpers | Part 4: exchange check, "List at", my listings, temple planner, screenshot hotkeys, Runeshape prices, Ritual Favours | Each one tested by the owner in the game |
 
 E1 to E5 fit in 0.2. A1 can start after E1. A2 goes with the 1.0 PoB work.
 
