@@ -94,13 +94,16 @@ pub struct Search {
     pub stats: Vec<StatFilter>,
     /// Modifier lines that the trade site has no stat for, so they are left out.
     pub skipped: usize,
+    /// The item says "Corrupted": it is searched among corrupted items only, and an
+    /// item without it among uncorrupted ones.
+    pub corrupted: bool,
 }
 
-/// Lines of a property section: "Armour: 120", "Item Level: 45" and so on.
-fn is_property_section(lines: &[&str]) -> bool {
-    lines
-        .iter()
-        .any(|line| line.contains(": ") || line.ends_with(':'))
+/// A property line such as "Armour: 120", "Item Level: 45" or "Requirements:", which is
+/// never a modifier. Judged line by line: a section can hold both (owner's report,
+/// 2026-12-16: a magic coin's modifiers were skipped with its whole section).
+fn is_property_line(line: &str) -> bool {
+    line.ends_with(':') || line.contains(": ")
 }
 
 /// Mods with these marks are not explicit modifiers.
@@ -261,16 +264,18 @@ pub fn parse(text: &str, index: &Index) -> Result<Search, String> {
         return Err(format!("The trade site does not know {base}."));
     }
 
+    let corrupted = sections
+        .iter()
+        .skip(1)
+        .flatten()
+        .any(|line| *line == "Corrupted");
     let mut stats = Vec::new();
     let mut skipped = 0;
     // Uniques are found by name; their modifiers are always the same kind.
     if identified && unique == Some(false) {
         for section in sections.iter().skip(1) {
-            if is_property_section(section) {
-                continue;
-            }
             for line in section {
-                if OTHER_MODS.iter().any(|mark| line.ends_with(mark)) {
+                if is_property_line(line) || OTHER_MODS.iter().any(|mark| line.ends_with(mark)) {
                     continue;
                 }
                 match stat_for(index, line, local) {
@@ -289,6 +294,7 @@ pub fn parse(text: &str, index: &Index) -> Result<Search, String> {
         unique,
         stats,
         skipped,
+        corrupted,
     })
 }
 
@@ -330,8 +336,11 @@ pub fn query(search: &Search) -> Value {
     }
     if let Some(unique) = search.unique {
         let option = if unique { "unique" } else { "nonunique" };
-        query["filters"] =
-            json!({ "type_filters": { "filters": { "rarity": { "option": option } } } });
+        let corrupted = if search.corrupted { "true" } else { "false" };
+        query["filters"] = json!({
+            "type_filters": { "filters": { "rarity": { "option": option } } },
+            "misc_filters": { "filters": { "corrupted": { "option": corrupted } } },
+        });
     }
     json!({ "query": query, "sort": { "price": "asc" } })
 }
@@ -578,6 +587,22 @@ Some line the site does not have 5\r
     }
 
     #[test]
+    fn modifiers_next_to_a_property_line_are_still_searched() {
+        // A section can mix a property line with modifiers; only the property is skipped.
+        let coin = "Item Class: Coins\nRarity: Magic\nHale Leather Boots - Mastery: Ruin\n--------\nItem Level: 68\n--------\nMastery: Ruin\n+60 to maximum Life\nDazes on Hit\n--------\nCorrupted\n";
+        let search = parse(coin, &test_index()).unwrap();
+        assert_eq!(search.base, "Leather Boots");
+        let ids: Vec<&str> = search.stats.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(ids, ["explicit.life", "explicit.daze"]);
+        assert!(search.corrupted);
+        let query = query(&search);
+        assert_eq!(
+            query["query"]["filters"]["misc_filters"]["filters"]["corrupted"]["option"],
+            "true"
+        );
+    }
+
+    #[test]
     fn the_longest_base_wins_and_only_whole_words_count() {
         let index = test_index();
         assert_eq!(
@@ -645,6 +670,10 @@ Some line the site does not have 5\r
         assert_eq!(first["value"]["min"].to_string(), "60");
         assert_eq!(query["sort"]["price"], "asc");
         assert!(query["query"].get("name").is_none());
+        assert_eq!(
+            query["query"]["filters"]["misc_filters"]["filters"]["corrupted"]["option"],
+            "false"
+        );
     }
 
     #[test]

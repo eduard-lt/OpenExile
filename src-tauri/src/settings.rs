@@ -19,8 +19,12 @@ pub struct Hotkeys {
     pub toggle_notes: String,
     /// Switches the shown note to the next one. Not set by default.
     pub next_note: String,
-    /// Copies the hovered item and opens a trade search for it.
+    /// Copies the hovered item and opens a trade search for it. The result closes when the
+    /// mouse moves away.
     pub trade_search: String,
+    /// The same price check, but the result stays until this key, or the show/hide key,
+    /// is pressed again.
+    pub price_check_pinned: String,
     pub quit: String,
 }
 
@@ -32,7 +36,9 @@ impl Default for Hotkeys {
             open_presets: "F8".into(),
             toggle_notes: "F9".into(),
             next_note: String::new(),
-            trade_search: "F10".into(),
+            // Ctrl+D, as in Exiled Exchange 2 and Awakened PoE Trade (2026-12-16).
+            trade_search: "Ctrl+KeyD".into(),
+            price_check_pinned: "Ctrl+Alt+KeyD".into(),
             quit: "Ctrl+Shift+F6".into(),
         }
     }
@@ -184,6 +190,22 @@ pub struct Settings {
     pub scroll: Scroll,
     pub trade: Trade,
     pub economy: Economy,
+    /// Which change of default keys this file has seen. Missing in files from before
+    /// 2026-12-16 (0); see `migrate`.
+    #[serde(default)]
+    pub keys_version: u32,
+}
+
+/// The current `keys_version`: 2 moved the price check from F10 to Ctrl+D.
+pub const KEYS_VERSION: u32 = 2;
+
+/// Moves keys left at an old default to the new one (owner, 2026-12-16: "Ctrl+D, like
+/// Exiled Exchange", saved keys switch too). A key the player chose stays.
+pub fn migrate(settings: &mut Settings) {
+    if settings.keys_version < 2 && settings.hotkeys.trade_search == "F10" {
+        settings.hotkeys.trade_search = Hotkeys::default().trade_search;
+    }
+    settings.keys_version = settings.keys_version.max(KEYS_VERSION);
 }
 
 impl Default for Settings {
@@ -199,6 +221,7 @@ impl Default for Settings {
             scroll: Scroll::default(),
             trade: Trade::default(),
             economy: Economy::default(),
+            keys_version: KEYS_VERSION,
         }
     }
 }
@@ -215,7 +238,10 @@ pub fn load(path: &Path) -> (Settings, Option<String>) {
         }
     };
     match serde_json::from_str(&text) {
-        Ok(settings) => (settings, None),
+        Ok(mut settings) => {
+            migrate(&mut settings);
+            (settings, None)
+        }
         Err(error) => {
             let backup = path.with_extension("json.bad");
             let kept = match fs::rename(path, &backup) {
@@ -315,6 +341,26 @@ Then the Grelwood"
     }
 
     #[test]
+    fn the_old_f10_default_moves_to_ctrl_d_once() {
+        let old = r#"{"hotkeys":{"tradeSearch":"F10","toggleOverlay":"F6"}}"#;
+        let mut settings: Settings = serde_json::from_str(old).unwrap();
+        assert_eq!(settings.keys_version, 0);
+        migrate(&mut settings);
+        assert_eq!(settings.hotkeys.trade_search, "Ctrl+KeyD");
+        assert_eq!(settings.hotkeys.price_check_pinned, "Ctrl+Alt+KeyD");
+        assert_eq!(settings.keys_version, KEYS_VERSION);
+        // Chosen again after the move: it stays.
+        settings.hotkeys.trade_search = "F10".into();
+        migrate(&mut settings);
+        assert_eq!(settings.hotkeys.trade_search, "F10");
+        // A key the player picked before is kept.
+        let picked = r#"{"hotkeys":{"tradeSearch":"Alt+KeyP"}}"#;
+        let mut settings: Settings = serde_json::from_str(picked).unwrap();
+        migrate(&mut settings);
+        assert_eq!(settings.hotkeys.trade_search, "Alt+KeyP");
+    }
+
+    #[test]
     fn missing_fields_take_defaults() {
         let settings: Settings = serde_json::from_str(r#"{"hotkeys":{"copyItem":""}}"#).unwrap();
         assert_eq!(settings.hotkeys.copy_item, "");
@@ -358,7 +404,8 @@ Then the Grelwood"
         assert_eq!(settings.trade.log_path, "");
         assert!(settings.economy.starred.is_empty());
         assert_eq!(settings.economy.unit, "");
-        assert_eq!(settings.hotkeys.trade_search, "F10");
+        assert_eq!(settings.hotkeys.trade_search, "Ctrl+KeyD");
+        assert_eq!(settings.hotkeys.price_check_pinned, "Ctrl+Alt+KeyD");
     }
 
     #[test]

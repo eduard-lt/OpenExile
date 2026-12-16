@@ -83,7 +83,10 @@ onUnmounted(() => window.clearInterval(timer));
     Press <Keys :keys="settings.hotkeys.tradeSearch" size="sm" empty="the price check key (not set)" />
     over an item in game. OpenExile reads the item once, searches the official trade site for
     the same base with at least your rolled values (uniques by name), and shows the cheapest
-    listings in the overlay.
+    listings in the overlay. The result closes when you move the mouse away or press the key
+    again on the same spot;
+    <Keys :keys="settings.hotkeys.priceCheckPinned" size="sm" empty="the keep-open key (not set)" />
+    keeps it open until you press it again.
   </PageHeader>
 
   <Group id="trade-league" title="League">

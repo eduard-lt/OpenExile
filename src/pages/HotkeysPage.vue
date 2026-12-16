@@ -1,15 +1,24 @@
 <script setup lang="ts">
-import { actions, type ActionId, type Settings } from "../settings.ts";
+import { computed } from "vue";
+import { actions, defaultHotkeys, type ActionId, type Settings } from "../settings.ts";
+import Keys from "../ui/Keys.vue";
 import Group from "../ui/Group.vue";
 import HotkeyField from "../ui/HotkeyField.vue";
 import PageHeader from "../ui/PageHeader.vue";
 import Row from "../ui/Row.vue";
 
-defineProps<{ settings: Settings }>();
-const emit = defineEmits<{ change: [id: ActionId, keys: string] }>();
+const props = defineProps<{ settings: Settings }>();
+const emit = defineEmits<{ change: [id: ActionId, keys: string]; reset: [] }>();
 
 const ingame = actions.filter((action) => action.id !== "quit");
 const app = actions.filter((action) => action.id === "quit");
+
+/** Whether the price check keys differ from the new defaults (Ctrl+D, Ctrl+Alt+D). */
+const oldPriceKeys = computed(
+  () =>
+    props.settings.hotkeys.tradeSearch !== defaultHotkeys.tradeSearch ||
+    props.settings.hotkeys.priceCheckPinned !== defaultHotkeys.priceCheckPinned,
+);
 </script>
 
 <template>
@@ -27,6 +36,17 @@ const app = actions.filter((action) => action.id === "quit");
         @change="emit('change', action.id, $event)"
       />
     </Row>
+  </Group>
+
+  <Group v-if="oldPriceKeys" id="hotkeys-price" title="New price check keys">
+    <template #help>
+      The price check now defaults to <Keys :keys="defaultHotkeys.tradeSearch" size="sm" />, and
+      <Keys :keys="defaultHotkeys.priceCheckPinned" size="sm" /> keeps the result open, as in
+      Exiled Exchange 2. Your other keys stay as they are.
+    </template>
+    <template #actions>
+      <button type="button" class="btn" @click="emit('reset')">Use these keys</button>
+    </template>
   </Group>
 
   <Group id="hotkeys-app" title="App">

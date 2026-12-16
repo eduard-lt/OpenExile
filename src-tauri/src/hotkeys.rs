@@ -16,6 +16,7 @@ pub enum Action {
     ToggleNotes,
     NextNote,
     TradeSearch,
+    PriceCheckPinned,
     Quit,
 }
 
@@ -59,6 +60,7 @@ pub fn parse(hotkeys: &Hotkeys) -> Result<Vec<Binding>, String> {
         (Action::ToggleNotes, &hotkeys.toggle_notes),
         (Action::NextNote, &hotkeys.next_note),
         (Action::TradeSearch, &hotkeys.trade_search),
+        (Action::PriceCheckPinned, &hotkeys.price_check_pinned),
         (Action::Quit, &hotkeys.quit),
     ] {
         if keys.is_empty() {
@@ -164,6 +166,7 @@ mod tests {
             toggle_notes: String::new(),
             next_note: String::new(),
             trade_search: String::new(),
+            price_check_pinned: String::new(),
             quit: quit.into(),
         }
     }
@@ -171,7 +174,7 @@ mod tests {
     #[test]
     fn defaults_are_valid() {
         // Next note has no key by default.
-        assert_eq!(parse(&Hotkeys::default()).unwrap().len(), 6);
+        assert_eq!(parse(&Hotkeys::default()).unwrap().len(), 7);
     }
 
     #[test]
@@ -217,6 +220,20 @@ mod tests {
         assert_eq!(action("Shift+F9"), Some(Action::NextNote));
         keys.next_note = "F9".into();
         assert!(parse(&keys).is_err());
+    }
+
+    #[test]
+    fn price_check_keys_are_ctrl_d_and_ctrl_alt_d() {
+        let bindings = parse(&Hotkeys::default()).unwrap();
+        let action = |text: &str| {
+            let wanted: Shortcut = text.parse().unwrap();
+            bindings
+                .iter()
+                .find(|(_, shortcut)| shortcut.id() == wanted.id())
+                .map(|(action, _)| *action)
+        };
+        assert_eq!(action("Ctrl+KeyD"), Some(Action::TradeSearch));
+        assert_eq!(action("Ctrl+Alt+KeyD"), Some(Action::PriceCheckPinned));
     }
 
     #[test]
