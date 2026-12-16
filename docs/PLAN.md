@@ -33,7 +33,9 @@ built in the open.
 - **Rust:** global hotkeys, clipboard, finding and tracking the game window, input for
   scroll features, reading the game log, file access.
 - **Vue + TypeScript:** main window, overlays, item parsing, regex builders.
-- **Data:** poe.ninja economy endpoints, cached on the user's PC.
+- **Data:** public price APIs (poe2scout, GGG's currency exchange; poe.ninja's documented
+  economy endpoints only after a decision), cached on the user's PC. See
+  [ROADMAP-ECONOMY-AI.md](ROADMAP-ECONOMY-AI.md) (owner, 2026-12-16).
 - **GitHub:** code, releases, app updates, community presets, and later hourly loot
   filters built by GitHub Actions.
 - **Game support:** windowed and windowed fullscreen. Overlays are not expected to work
@@ -380,8 +382,9 @@ added after step 6 because it waited for the decision on the trade site.
 Price checker, item info overlay, economy overlay, economy heatmap, top 50 early-league
 investments, stash overlay, instilling and anoint calculator.
 
-Economy view with price history and charts, and the data pipeline behind it: proposed in
-[ROADMAP-ECONOMY-AI.md](ROADMAP-ECONOMY-AI.md) (2026-12-16, waiting for the owner).
+Economy view with price history and charts for the current league, from public APIs,
+and the price check with the trade site's fetch endpoint (owner, 2026-12-16). Plan:
+[ROADMAP-ECONOMY-AI.md](ROADMAP-ECONOMY-AI.md).
 
 ### 0.3 Leveling and loot
 
@@ -403,8 +406,9 @@ layout overlay and hotkey editor, UI customization, tips.
 Community crafts (browse, search, rate, import, replay), service board, speedrun
 leaderboard, currency flipping, hideout sharing.
 
-Optional AI (Claude through MCP or the player's API key, Path of Building engine for build
-maths, LAYA yes or no model): proposed in [ROADMAP-ECONOMY-AI.md](ROADMAP-ECONOMY-AI.md).
+Optional AI, off by default, any provider the player picks (MCP tools for AI apps, or
+in-app chat with the player's own key), Path of Building engine for build maths, LAYA as
+research: [ROADMAP-ECONOMY-AI.md](ROADMAP-ECONOMY-AI.md) (owner, 2026-12-16).
 
 ### Blocked or dropped
 

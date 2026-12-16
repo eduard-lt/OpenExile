@@ -24,6 +24,11 @@ Source: [GGG developer docs](https://www.pathofexile.com/developer/docs), read o
   item lists come from the trade site's data endpoints once per game update, by hand
   (`npm run trade-data`), not while the app runs. Price checking for 0.2 needs its own
   decision.
+- **Decided (owner, 2026-12-16):** the 0.2 price check may also use the trade site's
+  fetch endpoint for the first listings, under the same limits: one search and one fetch
+  per manual key press, never retried; nothing sent while either endpoint's rate-limit
+  headers say to wait; User-Agent, no login, no cookies; a setting turns it off. See
+  [ROADMAP-ECONOMY-AI.md](ROADMAP-ECONOMY-AI.md).
 - GGG does not allow its intellectual property to generate commercial revenue. Donations
   stay optional and unlock nothing.
 - Show this notice in a visible place: "This product isn't affiliated with or endorsed by
