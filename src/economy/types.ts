@@ -15,12 +15,15 @@ export interface League {
   baseId: string | null;
   /** One Divine Orb in the base currency. */
   divine: number | null;
+  baseIcon: string | null;
+  divineIcon: string | null;
 }
 
 export interface Category {
   kind: "currency" | "unique";
   id: string;
   label: string;
+  icon: string | null;
 }
 
 export interface Item {
@@ -30,6 +33,8 @@ export interface Item {
   base: string | null;
   category: string;
   baseId: string | null;
+  /** Picture address on GGG's image server; shown through `economy_icons`. */
+  icon: string | null;
   price: number | null;
   listed: number | null;
   /** Daily prices, oldest first. */

@@ -45,6 +45,35 @@ export function formatPrice(price: number | null, league: Pick<League, "base" | 
   return { main: `${formatNumber(price)} ${base}`, sub: null };
 }
 
+export interface PricePart {
+  amount: string;
+  unit: "base" | "divine";
+}
+
+/**
+ * The same choice as `formatPrice`, split into number and currency so the page can draw
+ * the currency's picture. `sub` is the base currency amount under a divine price.
+ */
+export function priceParts(
+  price: number | null,
+  league: Pick<League, "base" | "divine">,
+): { main: PricePart; sub: PricePart | null } | null {
+  if (price == null) return null;
+  if (league.divine && league.base !== "Divine Orb" && price >= league.divine) {
+    return {
+      main: { amount: formatNumber(price / league.divine), unit: "divine" },
+      sub: { amount: formatNumber(price), unit: "base" },
+    };
+  }
+  return { main: { amount: formatNumber(price), unit: "base" }, sub: null };
+}
+
+/** Rising, falling or flat, for colouring a change. */
+export function direction(percent: number | null): "up" | "down" | "flat" {
+  if (percent == null || !Number.isFinite(percent) || Math.abs(percent) < 0.05) return "flat";
+  return percent > 0 ? "up" : "down";
+}
+
 /** "+4.2%", "−3.1%", "0%"; empty when unknown. */
 export function formatChange(percent: number | null): string {
   if (percent == null || !Number.isFinite(percent)) return "";
@@ -100,6 +129,12 @@ export function sparkPath(values: number[], width: number, height: number): stri
       return `${index === 0 ? "M" : "L"}${round(x)} ${round(y)}`;
     })
     .join(" ");
+}
+
+/** The sparkline closed down to the bottom edge, for its fill. */
+export function sparkArea(values: number[], width: number, height: number): string {
+  const line = sparkPath(values, width, height);
+  return line ? `${line} L${width} ${height} L0 ${height} Z` : "";
 }
 
 function round(value: number): number {

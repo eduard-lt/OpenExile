@@ -104,10 +104,10 @@ const sampleUniques = [
 const economyItems = (kind: string) =>
   kind === "unique"
     ? sampleUniques.map(([name, base, price, trend, day, week, listed], i) => ({
-        id: 100 + i, name, base, category: "accessory", baseId: null, price, listed, trend: [...trend], changeDay: day, changeWeek: week,
+        id: 100 + i, name, base, category: "accessory", baseId: null, icon: i < 2 ? `https://web.poecdn.com/u${i}.png` : null, price, listed, trend: [...trend], changeDay: day, changeWeek: week,
       }))
     : sampleCurrency.map(([name, baseId, price, trend, day, week, listed], i) => ({
-        id: 1 + i, name, base: null, category: "currency", baseId, price, listed, trend: [...trend], changeDay: day, changeWeek: week,
+        id: 1 + i, name, base: null, category: "currency", baseId, icon: `https://web.poecdn.com/c${i}.png`, price, listed, trend: [...trend], changeDay: day, changeWeek: week,
       }));
 const economyHistory = (id: number) => {
   const item = [...economyItems("currency"), ...economyItems("unique")].find((i) => i.id === id);
@@ -137,12 +137,19 @@ mockIPC(
         Object.assign(settings, a.settings as object);
         return null;
       case "economy_league":
-        return fetched({ name: "Conquerors of Wraeclast", base: "Exalted Orb", baseId: exalt, divine: 412 });
+        return fetched({
+          name: "Conquerors of Wraeclast", base: "Exalted Orb", baseId: exalt, divine: 412,
+          baseIcon: "https://web.poecdn.com/ex.png", divineIcon: "https://web.poecdn.com/div.png",
+        });
       case "economy_categories":
         return fetched([
-          { kind: "currency", id: "currency", label: "Currency" },
-          { kind: "currency", id: "fragments", label: "Fragments" },
-          { kind: "unique", id: "accessory", label: "Accessories" },
+          { kind: "currency", id: "currency", label: "Currency", icon: "https://web.poecdn.com/k1.png" },
+          { kind: "currency", id: "fragments", label: "Fragments", icon: "https://web.poecdn.com/k2.png" },
+          { kind: "currency", id: "runes", label: "Runes", icon: "https://web.poecdn.com/k3.png" },
+          { kind: "currency", id: "essences", label: "Essences", icon: "https://web.poecdn.com/k4.png" },
+          { kind: "unique", id: "accessory", label: "Accessories", icon: "https://web.poecdn.com/k5.png" },
+          { kind: "unique", id: "armour", label: "Armour", icon: "https://web.poecdn.com/k6.png" },
+          { kind: "unique", id: "weapon", label: "Weapons", icon: null },
         ]);
       case "economy_list":
         if (empty) throw "No prices yet: could not reach poe2scout (offline).";
@@ -157,6 +164,12 @@ mockIPC(
             { baseId: "Metadata/Items/Currency/CurrencyRerollRare", price: 7.4, volume: 22050 },
           ],
         });
+      case "economy_icons": {
+        // A plain drawn coin for every item, so the layout shows with pictures.
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11" fill="#cdbd92" stroke="#54473a" stroke-width="2"/></svg>`;
+        const data = `data:image/svg+xml;base64,${btoa(svg)}`;
+        return Object.fromEntries((a.urls as string[]).map((url) => [url, data]));
+      }
       case "economy_checks":
         return [
           { source: "poe2scout", status: 200, at: Math.floor(Date.now() / 1000) - 240, headers: [] },

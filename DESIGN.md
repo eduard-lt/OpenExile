@@ -155,6 +155,9 @@ shell; the ivory label carries selection and the one primary action per view.
 - **One colour, one meaning.** `avoid` (carmine ink) is for avoided modifiers, errors and the
   second click of a delete. `warn` is for something to check. `ok` is for done or on. Brass
   is only for keyboard focus and the copy stamp.
+- **Price movement** (owner, 2026-12-16): on the Economy page, a rising price is `ok`
+  green and a falling one `avoid` red, in the change columns and the filled trend lines.
+  Nowhere else.
 - **Rarity colours only on items.** They copy the game's convention so players read items at
   a glance; never use them for UI state.
 - Contrast (checked): `text` on `wood-1` 14.6:1, `text-2` 7.7:1, `text-3` 5.3:1 (4.95:1 on
