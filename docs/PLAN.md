@@ -448,8 +448,14 @@ request because the price client cannot be tested without a page.
 - Checked on 2026-12-16: unit tests for reading poe2scout and exchange answers, the trend
   and changes, times, the request budget and the disk cache (run outside the app, because
   the app builds only on Windows), and for number formats, sorting and chart geometry
-  (`npm test`); the page in a browser with sample data at 560 and 1280 px. Not run against
-  the real APIs: the cloud machine cannot reach them.
+  (`npm test`); the page in a browser with sample data at 560 and 1280 px.
+- Checked on the owner's PC on 2026-12-16 (not yet clicked through): `npm test`,
+  `cargo test` (68), clippy and `tauri build` pass. The live answers of all five
+  requests match what the code reads (38 currencies on one page, history hourly, divine
+  about 201 ex on both poe2scout and the exchange). Neither source sends rate-limit
+  headers: poe2scout is cached by Cloudflare (up to a few minutes old), GGG's past hours
+  never change (cached for a year). So our own cap of 30 a minute is the only limit we
+  know. The league was 5 days old, so the trend skips the days before its first price.
 - Checklist: [ECONOMY-TEST.md](ECONOMY-TEST.md).
 
 ### 0.3 Leveling and loot

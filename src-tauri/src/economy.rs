@@ -170,7 +170,8 @@ pub struct Item {
     pub price: Option<f64>,
     /// How many were listed at the last count, where poe2scout gives it.
     pub listed: Option<i64>,
-    /// Daily prices, oldest first, for the small trend line; gaps carry the day before.
+    /// Daily prices, oldest first, for the small trend line; gaps carry the day before,
+    /// and days before the first price are left out.
     pub trend: Vec<f64>,
     /// Percent change over the last day and the last 7 days.
     pub change_day: Option<f64>,
@@ -275,7 +276,8 @@ pub fn item(found: ScoutItem) -> Item {
     let day_before = logged.get(1).copied().flatten();
     let oldest = logged.iter().rev().find_map(|price| *price);
     let mut trend = Vec::new();
-    let mut last = logged.iter().rev().find_map(|price| *price);
+    // Days before the first price (a young league) are left out, not drawn flat.
+    let mut last = None;
     for price in logged.iter().rev() {
         if price.is_some() {
             last = *price;
@@ -647,6 +649,20 @@ mod tests {
         assert!(item.trend.is_empty());
         assert_eq!(item.change_day, None);
         assert_eq!(item.change_week, None);
+    }
+
+    #[test]
+    fn a_young_league_has_a_shorter_trend() {
+        // Live answer shape on 2026-12-16: the league is 5 days old, older days are null.
+        let found = scout_item(
+            r#"{"ItemId":295,"Text":"Mirror of Kalandra","CategoryApiId":"currency",
+                "PriceLogs":[{"Price":200,"Time":"2026-12-16T00:00:00Z","Quantity":7},
+                  {"Price":100,"Time":"2026-12-15T00:00:00Z","Quantity":7},null,null],
+                "CurrentPrice":210,"CurrentQuantity":7}"#,
+        );
+        let item = item(found);
+        assert_eq!(item.trend, vec![100.0, 200.0]);
+        assert_eq!(item.change_day, Some(100.0));
     }
 
     #[test]

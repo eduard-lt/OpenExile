@@ -34,8 +34,9 @@ shows for the same item at the same time.
 ## 4. Requests and limits (the main check for this step)
 
 - [ ] Open **Source limits** at the bottom. Copy everything it lists for **poe2scout**
-      and **GGG currency exchange** (status and headers) into your notes. This tells us
-      their real rate limits.
+      and **GGG currency exchange** (status and headers) into your notes. A check from
+      the PC found no rate-limit headers from either source, so expect only cache
+      headers (age, cache-control) here.
 - [ ] Switch pages and come back within 15 minutes: the list shows at once ("Prices
       fetched N minutes ago" at the bottom stays the same), because it came from the cache.
 - [ ] Turn off the internet (or Wi-Fi) and open another category you looked at before:
