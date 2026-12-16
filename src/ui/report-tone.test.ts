@@ -43,3 +43,7 @@ test("splits the key help line", () => {
 test("a trade whisper stays neutral whatever the buyer is called", () => {
   assert.equal(reportTone("Trade whisper: FailedHero wants to buy Headhunter Leather Belt."), "info");
 });
+
+test("a loose price check match is a warning", () => {
+  assert.equal(reportTone("Price check: 10000 found in Standard. Loose match: searched by base type only, no modifier was matched."), "warn");
+});

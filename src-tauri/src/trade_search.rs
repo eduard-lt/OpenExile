@@ -55,11 +55,16 @@ fn run(handle: &AppHandle) -> Done {
         trade.league.trim().to_string()
     };
     let query = trade::query(&search);
-    let skipped = match search.skipped {
+    let mut skipped = match search.skipped {
         0 => String::new(),
         1 => " 1 modifier has no trade stat and was left out.".into(),
         n => format!(" {n} modifiers have no trade stat and were left out."),
     };
+    // A magic or rare item found by its base alone can be worth far more than these
+    // prices (owner's report, 2026-12-16).
+    if search.unique == Some(false) && search.stats.is_empty() {
+        skipped.push_str(" Loose match: searched by base type only, no modifier was matched.");
+    }
 
     if !trade.use_api {
         // Link mode: the app sends nothing; the trade site runs the search in the browser.
