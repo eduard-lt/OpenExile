@@ -1,6 +1,6 @@
 # OpenExile plan
 
-Last updated: 2026-12-15
+Last updated: 2026-12-16
 
 ## Why
 
@@ -380,6 +380,9 @@ added after step 6 because it waited for the decision on the trade site.
 Price checker, item info overlay, economy overlay, economy heatmap, top 50 early-league
 investments, stash overlay, instilling and anoint calculator.
 
+Economy view with price history and charts, and the data pipeline behind it: proposed in
+[ROADMAP-ECONOMY-AI.md](ROADMAP-ECONOMY-AI.md) (2026-12-16, waiting for the owner).
+
 ### 0.3 Leveling and loot
 
 Campaign overlay, speedrun timer (local), class and ascendancy picker, selection wheel,
@@ -399,6 +402,9 @@ layout overlay and hotkey editor, UI customization, tips.
 
 Community crafts (browse, search, rate, import, replay), service board, speedrun
 leaderboard, currency flipping, hideout sharing.
+
+Optional AI (Claude through MCP or the player's API key, Path of Building engine for build
+maths, LAYA yes or no model): proposed in [ROADMAP-ECONOMY-AI.md](ROADMAP-ECONOMY-AI.md).
 
 ### Blocked or dropped
 
