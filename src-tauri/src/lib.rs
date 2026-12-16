@@ -13,6 +13,9 @@ mod overlay;
 mod preset_list;
 mod scroll;
 mod settings;
+mod trade;
+mod trade_api;
+mod trade_search;
 mod tray;
 
 use std::path::PathBuf;
@@ -113,6 +116,7 @@ pub fn run() {
                         Some(Action::OpenPresets) => preset_list::toggle(handle),
                         Some(Action::ToggleNotes) => notes::toggle(handle),
                         Some(Action::NextNote) => notes::next(handle),
+                        Some(Action::TradeSearch) => trade_search::on_hotkey(handle.clone()),
                         Some(Action::Quit) => handle.exit(0),
                         None => {}
                     }
@@ -130,7 +134,8 @@ pub fn run() {
             preset_list::preset_list_size,
             links::open_favorite,
             notes::current_note,
-            notes::notes_size
+            notes::notes_size,
+            trade_search::trade_leagues
         ])
         .setup(|app| {
             let settings_path = app.path().app_config_dir()?.join("settings.json");

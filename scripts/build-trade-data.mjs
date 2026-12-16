@@ -4,7 +4,7 @@
 // `npm run trade-data`. The output is committed and shipped with the app.
 // See "Item trade search" in docs/PLAN.md.
 
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 
 const SITE = "https://www.pathofexile.com/api/trade2/data";
 const USER_AGENT = "OpenExile/0.1.0 (+https://github.com/eduard-lt/OpenExile)";
@@ -41,5 +41,7 @@ const data = {
   bases: [...bases].sort(),
   uniques: [...uniques.values()],
 };
-await writeFile(new URL("../src-tauri/data/trade.json", import.meta.url), JSON.stringify(data) + "\n");
+const output = new URL("../src-tauri/data/trade.json", import.meta.url);
+await mkdir(new URL(".", output), { recursive: true });
+await writeFile(output, JSON.stringify(data) + "\n");
 console.log(`${statList.length} stats, ${bases.size} bases, ${uniques.size} uniques`);

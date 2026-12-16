@@ -9,7 +9,9 @@ use tauri::{AppHandle, Manager};
 
 use crate::{clipboard, game, overlay, App};
 
-fn copy() -> Result<(String, bool), &'static str> {
+/// Sends one copy command to the game and reads the item. Gives the item text and
+/// whether the old clipboard came back.
+pub fn copy() -> Result<(String, bool), &'static str> {
     // Only ever send keys to the game.
     if !game::is_foreground() {
         return Err("Nothing sent: Path of Exile 2 is not the active window.");

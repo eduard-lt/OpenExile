@@ -97,8 +97,9 @@ Build order:
    well, revisit the stack before building more.
 2. **App shell:** main window, settings storage, hotkey editor, tray icon.
 3. **Regex:** builders, presets, overlay.
-4. **Quick tools:** trade links, favorites, notes. Trade links wait for the decision on
-   the trade site's endpoints (see [RULES.md](RULES.md)).
+4. **Quick tools:** trade links, favorites, notes. Trade links use the trade site's
+   search endpoint (owner's decision, 2026-12-15, see [RULES.md](RULES.md)); custom
+   trade links are covered by favorites.
 5. **Scroll features:** checked against [RULES.md](RULES.md).
 6. **First public release:** installer, README, contributing guide, GGG notice.
 
@@ -334,8 +335,45 @@ for the owner's test. Nothing is released.**
 - Checked on 2026-12-15: the Tauri config is valid against the CLI's schema; the CI
   results are on the pull request. Not built on the owner's PC: a release build takes
   minutes of full CPU while the owner was playing.
-- Trade links are not part of this step: they wait for the owner's decision on the trade site (asked 2026-12-15).
+- Trade links: see [Item trade search result](#item-trade-search-result).
 - Checklist: [RELEASE-TEST.md](RELEASE-TEST.md).
+
+#### Item trade search result
+
+**Status: built, waiting for the owner's in-game test.** Part of step 4 (quick tools),
+added after step 6 because it waited for the decision on the trade site.
+
+- Decided by the owner on 2026-12-15: send the search to the trade site's API by
+  default, with a setting for link-only. Rules and limits: [RULES.md](RULES.md).
+- A new hotkey, **Trade search for hovered item** (default F10): one Ctrl+C to the game,
+  as F7 does, then the app opens the trade site in the browser and shows what happened
+  in the overlay. It shares F7's guard, so the two never copy at the same time.
+- The search: uniques by name. Rare, magic and normal items by base type (magic items:
+  the longest known base inside the name) and each explicit modifier with at least its
+  rolled value. Ranges such as "Adds 5 to 10" use the average, as the trade site does.
+  "Reduced" and "less" are searched as negative "increased" and "more". On weapons and
+  armour the "(Local)" stat is used where there is one. Implicit, rune, enchant,
+  desecrated and fractured lines are left out. Lines the site has no stat for are left
+  out and counted in the message. Online sellers, cheapest first. Currency, gems and
+  other items: by what they are, with no modifiers.
+- API mode: one POST to the search endpoint, then the browser opens the result page. If
+  it fails, or the rate-limit headers say to wait, the same search opens as a link and
+  the message says why. Link mode: the search goes in the link (`?q=`) and the app
+  sends nothing.
+- The trade site's explicit stats (3683), base types and unique names are in
+  `src-tauri/data/trade.json` (`npm run trade-data`, fetched on the owner's PC on
+  2026-12-15), shipped with the app with a notice that the data belongs to GGG.
+- Settings: the league (a text box; **Load leagues** asks the trade site for the list,
+  only when clicked), and the API switch. Older settings files get Standard, API on and
+  F10.
+- Checked on 2026-12-15: unit tests for reading items (rare, magic, unique, currency,
+  unidentified, unknown), stat matching (local, reduced, ranges, lines without numbers),
+  the query, links and the rate-limit rules, plus a check that the shipped data loads.
+  From the owner's PC, the trade site answered a search without login with our
+  User-Agent (limit 5 searches per 10 seconds, 15 per minute, 30 per 5 minutes). Not
+  tested: anything in game, whether the browser comes to the front over the game, and
+  whether searching for at least every rolled value finds too few items.
+- Tests: `npm test`, `cargo test`. Checklist: [TRADE-TEST.md](TRADE-TEST.md).
 
 ### 0.2 Trade and economy
 

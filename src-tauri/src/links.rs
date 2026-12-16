@@ -64,6 +64,24 @@ pub fn open_favorite(handle: AppHandle, url: String) -> Result<(), String> {
     let url = check_url(&url)?;
     // Opened while our window still has the focus, so Windows lets the browser come
     // to the front.
+    open_in_browser(&url)?;
+    // The browser takes the focus, so the game does not get it back.
+    preset_list::close(&handle, false);
+    Ok(())
+}
+
+/// Opens a web link in the default browser. Only http and https links without spaces
+/// or quotes pass. Longer than favorites may be, since a trade search can sit inside the link.
+pub fn open_in_browser(url: &str) -> Result<(), String> {
+    let web = url.starts_with("https://") || url.starts_with("http://");
+    if !web
+        || url.len() > 8192
+        || url
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || c == '"' || c == '\\')
+    {
+        return Err("That link cannot be opened.".into());
+    }
     let result = unsafe {
         ShellExecuteW(
             None,
@@ -78,8 +96,6 @@ pub fn open_favorite(handle: AppHandle, url: String) -> Result<(), String> {
     if result.0 as usize <= 32 {
         return Err("Windows could not open the link in your browser.".into());
     }
-    // The browser takes the focus, so the game does not get it back.
-    preset_list::close(&handle, false);
     Ok(())
 }
 

@@ -19,6 +19,8 @@ pub struct Hotkeys {
     pub toggle_notes: String,
     /// Switches the shown note to the next one. Not set by default.
     pub next_note: String,
+    /// Copies the hovered item and opens a trade search for it.
+    pub trade_search: String,
     pub quit: String,
 }
 
@@ -30,6 +32,7 @@ impl Default for Hotkeys {
             open_presets: "F8".into(),
             toggle_notes: "F9".into(),
             next_note: String::new(),
+            trade_search: "F10".into(),
             quit: "Ctrl+Shift+F6".into(),
         }
     }
@@ -110,6 +113,26 @@ impl Default for Scroll {
     }
 }
 
+/// The item trade search (see docs/PLAN.md).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Trade {
+    /// The league to search in, as the trade site names it.
+    pub league: String,
+    /// Send the search to the trade site's API (owner, 2026-12-15). When off, the search
+    /// goes inside the link and the app sends nothing.
+    pub use_api: bool,
+}
+
+impl Default for Trade {
+    fn default() -> Self {
+        Self {
+            league: "Standard".into(),
+            use_api: true,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -124,6 +147,7 @@ pub struct Settings {
     /// Which note the notes hotkey shows (an index into `notes`).
     pub shown_note: usize,
     pub scroll: Scroll,
+    pub trade: Trade,
 }
 
 impl Default for Settings {
@@ -137,6 +161,7 @@ impl Default for Settings {
             notes: Vec::new(),
             shown_note: 0,
             scroll: Scroll::default(),
+            trade: Trade::default(),
         }
     }
 }
@@ -230,6 +255,10 @@ Then the Grelwood".into(),
             scroll_click: true,
             scroll_click_key: HeldKey::Ctrl,
         };
+        settings.trade = Trade {
+            league: "HC Conquerors of Wraeclast".into(),
+            use_api: false,
+        };
         save(&path, &settings).unwrap();
         assert_eq!(load(&path), (settings, None));
         fs::remove_dir_all(folder).unwrap();
@@ -265,6 +294,16 @@ Then the Grelwood".into(),
         assert!(!settings.scroll.stash_tabs);
         assert!(!settings.scroll.scroll_click);
         assert_eq!(settings.scroll.stash_tabs_key, HeldKey::Ctrl);
+    }
+
+    #[test]
+    fn files_from_before_the_trade_search_use_the_api_in_standard() {
+        let text = r#"{"hotkeys":{"toggleNotes":"F9"},"scroll":{"stashTabs":true}}"#;
+        let settings: Settings = serde_json::from_str(text).unwrap();
+        assert_eq!(settings.trade, Trade::default());
+        assert_eq!(settings.trade.league, "Standard");
+        assert!(settings.trade.use_api);
+        assert_eq!(settings.hotkeys.trade_search, "F10");
     }
 
     #[test]
