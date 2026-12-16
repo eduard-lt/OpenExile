@@ -15,6 +15,7 @@ pub enum Action {
     OpenPresets,
     ToggleNotes,
     NextNote,
+    TradeSearch,
     Quit,
 }
 
@@ -57,6 +58,7 @@ pub fn parse(hotkeys: &Hotkeys) -> Result<Vec<Binding>, String> {
         (Action::OpenPresets, &hotkeys.open_presets),
         (Action::ToggleNotes, &hotkeys.toggle_notes),
         (Action::NextNote, &hotkeys.next_note),
+        (Action::TradeSearch, &hotkeys.trade_search),
         (Action::Quit, &hotkeys.quit),
     ] {
         if keys.is_empty() {
@@ -161,6 +163,7 @@ mod tests {
             open_presets: String::new(),
             toggle_notes: String::new(),
             next_note: String::new(),
+            trade_search: String::new(),
             quit: quit.into(),
         }
     }
@@ -168,7 +171,7 @@ mod tests {
     #[test]
     fn defaults_are_valid() {
         // Next note has no key by default.
-        assert_eq!(parse(&Hotkeys::default()).unwrap().len(), 5);
+        assert_eq!(parse(&Hotkeys::default()).unwrap().len(), 6);
     }
 
     #[test]

@@ -15,6 +15,15 @@ Source: [GGG developer docs](https://www.pathofexile.com/developer/docs), read o
 - Do not reverse-engineer undocumented GGG endpoints. Price checking with trade site
   endpoints is common among community tools but is not approved; decide on it openly
   before 0.2.
+- **Decided (owner, 2026-12-15):** the item trade search may send its search to the
+  trade site's search endpoint, as many community tools do. Accepted risk: GGG has not
+  approved it and can change or block it. Limits: one request per manual key press,
+  never retried or repeated; nothing is sent while the trade site's rate-limit headers
+  say to wait; the app names itself in its User-Agent; no login and no cookies. A
+  setting turns it off, and then the search only goes inside the link. The stat and
+  item lists come from the trade site's data endpoints once per game update, by hand
+  (`npm run trade-data`), not while the app runs. Price checking for 0.2 needs its own
+  decision.
 - GGG does not allow its intellectual property to generate commercial revenue. Donations
   stay optional and unlock nothing.
 - Show this notice in a visible place: "This product isn't affiliated with or endorsed by

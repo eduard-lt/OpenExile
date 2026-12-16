@@ -22,6 +22,7 @@ interface Settings {
     openPresets: string;
     toggleNotes: string;
     nextNote: string;
+    tradeSearch: string;
     quit: string;
   };
   closeToTray: boolean;
@@ -31,6 +32,7 @@ interface Settings {
   notes: Note[];
   shownNote: number;
   scroll: Scroll;
+  trade: { league: string; useApi: boolean };
 }
 interface Status {
   settings: Settings;
@@ -60,6 +62,11 @@ const actions: { id: ActionId; name: string; help: string }[] = [
     id: "nextNote",
     name: "Next note",
     help: "While the notes are shown, switches to your next note.",
+  },
+  {
+    id: "tradeSearch",
+    name: "Trade search for hovered item",
+    help: "Sends one Ctrl+C to the game, makes a search from the item and opens it on the trade site in your browser.",
   },
   { id: "quit", name: "Quit OpenExile", help: "Same as Quit in the tray menu." },
 ];
@@ -126,6 +133,31 @@ function setScrollFeature(feature: "stashTabs" | "scrollClick", event: Event) {
 function setScrollKey(name: "stashTabsKey" | "scrollClickKey", event: Event) {
   const key = (event.target as HTMLSelectElement).value as HeldKey;
   void save({ ...settings.value!, scroll: { ...settings.value!.scroll, [name]: key } });
+}
+
+const leagues = ref<string[]>([]);
+const leaguesStatus = ref("");
+
+async function loadLeagues() {
+  leaguesStatus.value = "Asking the trade site…";
+  try {
+    leagues.value = await invoke<string[]>("trade_leagues");
+    leaguesStatus.value = "Pick one from the list.";
+  } catch (reason) {
+    leaguesStatus.value = String(reason);
+  }
+}
+
+function setLeague(event: Event) {
+  // Empty means the current league.
+  const league = (event.target as HTMLInputElement).value.trim();
+  if (league === settings.value!.trade.league) return;
+  void save({ ...settings.value!, trade: { ...settings.value!.trade, league } });
+}
+
+function setUseApi(event: Event) {
+  const useApi = (event.target as HTMLInputElement).checked;
+  void save({ ...settings.value!, trade: { ...settings.value!.trade, useApi } });
 }
 
 function onKey(event: KeyboardEvent) {
@@ -236,6 +268,47 @@ onUnmounted(() => window.removeEventListener("keydown", onKey, true));
             </button>
           </li>
         </ul>
+      </section>
+
+      <section>
+        <h2>Trade search</h2>
+        <p class="muted">
+          Press the trade search hotkey over an item in game. OpenExile reads the item once and
+          opens a search for it on the official trade site: same base, at least your rolled
+          values. Uniques are searched by name. Change the search on the trade page as you like.
+        </p>
+        <p class="muted">
+          Leave the league empty to search the current league (asked from the trade site once
+          each time OpenExile starts). Without sending to the trade site, an empty league means
+          Standard.
+        </p>
+        <div class="scroll-row">
+          <label for="trade-league">League</label>
+          <span class="league">
+            <input
+              id="trade-league"
+              list="trade-leagues"
+              placeholder="Current league"
+              :value="settings.trade.league"
+              @change="setLeague"
+            />
+            <datalist id="trade-leagues">
+              <option v-for="league in leagues" :key="league" :value="league" />
+            </datalist>
+            <button type="button" class="small" @click="loadLeagues">Load leagues</button>
+          </span>
+        </div>
+        <p v-if="leaguesStatus" class="muted">{{ leaguesStatus }}</p>
+        <label>
+          <input type="checkbox" :checked="settings.trade.useApi" @change="setUseApi" />
+          Send the search to the trade site
+        </label>
+        <p class="muted">
+          On: OpenExile sends the search to the trade site once per key press and opens the
+          results. GGG has not approved tools doing this, though many do. Off: the search goes
+          inside the link and the trade site runs it when the page opens; OpenExile sends
+          nothing.
+        </p>
       </section>
 
       <section>
@@ -436,6 +509,25 @@ input {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+}
+
+.league {
+  display: flex;
+  gap: 8px;
+}
+
+#trade-league {
+  width: 220px;
+  padding: 5px 8px;
+  border: 1px solid #3a4150;
+  border-radius: 6px;
+  background: #1c2029;
+  color: inherit;
+  font: inherit;
+}
+
+button.small {
+  min-width: 0;
 }
 
 select {
