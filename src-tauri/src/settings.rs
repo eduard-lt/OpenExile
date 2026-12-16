@@ -137,6 +137,10 @@ pub struct Trade {
     pub whisper_helper: bool,
     /// Where the game's Client.txt is. Empty means next to the running game.
     pub log_path: String,
+    /// Which listings price checks search first: "securable" (instant buyout),
+    /// "available" (instant buyout or seller online), "online" or "any". The clickable
+    /// price check can change it for one item.
+    pub listing: String,
 }
 
 impl Default for Trade {
@@ -147,6 +151,7 @@ impl Default for Trade {
             open_browser: false,
             whisper_helper: true,
             log_path: String::new(),
+            listing: "online".into(),
         }
     }
 }
@@ -325,6 +330,7 @@ Then the Grelwood"
             open_browser: true,
             whisper_helper: false,
             log_path: r"D:\Games\Path of Exile 2\logs\Client.txt".into(),
+            listing: "securable".into(),
         };
         settings.economy = Economy {
             starred: vec![Starred {

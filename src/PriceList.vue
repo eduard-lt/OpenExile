@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import MarketLine from "./MarketLine.vue";
-import { cheapestFirst, formatAmount, formatListed, summary, type PriceCheck } from "./price-check.ts";
+import { cheapestFirst, formatAmount, formatListed, sellerState, summary, type PriceCheck } from "./price-check.ts";
 
-// The cheapest listings from a price check, inside the click-through overlay. Read-only:
-// the price to beat on top as a label, then the rest. No seller names.
-const props = defineProps<{ check: PriceCheck }>();
+// The cheapest listings from a price check. Read-only: the price to beat on top as a
+// label, then the rest. The overlay shows no seller names; the clickable price check
+// (`sellers`) shows account names, as the trade site does.
+const props = defineProps<{ check: PriceCheck; sellers?: boolean }>();
 const listings = computed(() => cheapestFirst(props.check.listings));
 const now = Date.now();
 </script>
@@ -13,12 +14,13 @@ const now = Date.now();
 <template>
   <section class="price-list" aria-label="Cheapest listings">
     <p class="summary">{{ summary(check) }}</p>
-    <ol v-if="listings.length" class="rows">
+    <ol v-if="listings.length" class="rows" :class="{ sellers }">
       <li v-for="(listing, index) in listings" :key="index" :class="{ first: index === 0 }">
         <span class="amount">{{ formatAmount(listing) }}</span>
         <span class="stack">{{ listing.stack && listing.stack > 1 ? `for ${listing.stack}` : "" }}</span>
         <span class="age">{{ formatListed(listing.listed, now) }}</span>
-        <span class="seller" :class="{ online: listing.online }">{{ listing.online ? "online" : "offline" }}</span>
+        <span v-if="sellers" class="account" :title="listing.seller ?? ''">{{ listing.seller ?? "" }}</span>
+        <span class="seller" :class="sellerState(listing)">{{ sellerState(listing) }}</span>
       </li>
     </ol>
     <MarketLine v-if="check.market" :help="check.market" class="market" />
@@ -48,6 +50,21 @@ const now = Date.now();
   padding: 3px var(--s2);
   border-radius: var(--radius-sm);
   font-size: var(--text-sm);
+}
+
+.rows.sellers li {
+  grid-template-columns: 1fr auto auto minmax(0, 110px) 56px;
+}
+
+.account {
+  overflow: hidden;
+  color: var(--text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.first .account {
+  color: var(--ink-2);
 }
 
 /* The price to beat: the one thing to take back to the game. */
@@ -82,12 +99,14 @@ const now = Date.now();
   text-align: right;
 }
 
-.seller.online {
+.seller.online,
+.seller.instant {
   color: var(--ok);
 }
 
 .first .seller,
-.first .seller.online {
+.first .seller.online,
+.first .seller.instant {
   color: var(--ink-2);
 }
 </style>

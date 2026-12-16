@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
+import { LISTING_CHOICES } from "../price-check.ts";
 import type { Settings } from "../settings.ts";
 import Group from "../ui/Group.vue";
 import Keys from "../ui/Keys.vue";
@@ -41,6 +42,10 @@ function setUseApi(useApi: boolean) {
 
 function setOpenBrowser(openBrowser: boolean) {
   emit("save", { ...props.settings.trade, openBrowser });
+}
+
+function setListing(event: Event) {
+  emit("save", { ...props.settings.trade, listing: (event.target as HTMLSelectElement).value });
 }
 
 function setWhisperHelper(whisperHelper: boolean) {
@@ -143,6 +148,15 @@ onUnmounted(() => window.clearInterval(timer));
         Opens the same search in your browser after the price check, for buying or a closer
         look. Off by default, so the game keeps the focus.
       </template>
+    </Row>
+    <Row label="Listings to search" for="trade-listing">
+      <template #help>
+        Instant buyout finds what you can buy from a merchant right away. The clickable price
+        check can change it for one item.
+      </template>
+      <select id="trade-listing" class="select" :value="settings.trade.listing" @change="setListing">
+        <option v-for="choice in LISTING_CHOICES" :key="choice.value" :value="choice.value">{{ choice.long }}</option>
+      </select>
     </Row>
   </Group>
 

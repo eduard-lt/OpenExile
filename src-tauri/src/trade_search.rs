@@ -70,8 +70,9 @@ fn left_out(search: &Search) -> String {
     notes
 }
 
-/// Copies the hovered item (the one thing sent to the game) and reads it.
-fn copy_and_parse() -> Result<(String, Search, &'static str), String> {
+/// Copies the hovered item (the one thing sent to the game) and reads it, with the
+/// player's listing choice from the settings.
+fn copy_and_parse(handle: &AppHandle) -> Result<(String, Search, &'static str), String> {
     let (item, restored) = item_copy::copy().map_err(|reason| reason.to_string())?;
     let clipboard = if restored {
         ""
@@ -79,7 +80,17 @@ fn copy_and_parse() -> Result<(String, Search, &'static str), String> {
         " The previous clipboard could NOT be fully restored."
     };
     match trade::parse(&item, trade::index()) {
-        Ok(search) => Ok((item, search, clipboard)),
+        Ok(mut search) => {
+            search.filters.listing = handle
+                .state::<App>()
+                .settings
+                .lock()
+                .unwrap()
+                .trade
+                .listing
+                .clone();
+            Ok((item, search, clipboard))
+        }
         Err(reason) => Err(format!("No trade search: {reason}{clipboard}")),
     }
 }
@@ -153,7 +164,7 @@ fn check(handle: &AppHandle, search: &Search, extra: &str) -> (String, Option<Pr
 
 /// The quick price check (Ctrl+D) for the overlay.
 fn run(handle: &AppHandle) -> Done {
-    let (item, search, clipboard) = match copy_and_parse() {
+    let (item, search, clipboard) = match copy_and_parse(handle) {
         Ok(parsed) => parsed,
         Err(reason) => return Done::text(reason),
     };
@@ -183,7 +194,7 @@ fn title(item: &str) -> String {
 /// opens the window with the item's modifiers. An item that cannot be read goes to the
 /// overlay as a message instead.
 fn run_window(handle: &AppHandle) -> Result<Opened, Done> {
-    let (item, search, clipboard) = copy_and_parse().map_err(Done::text)?;
+    let (item, search, clipboard) = copy_and_parse(handle).map_err(Done::text)?;
     let api = trade_settings(handle).use_api;
     // In link mode the first search waits for the player's click, so the browser does
     // not open before the modifiers are chosen.

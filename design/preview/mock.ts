@@ -48,7 +48,7 @@ const settings = {
       ],
   shownNote: 0,
   scroll: { stashTabs: true, stashTabsKey: "Ctrl", scrollClick: false, scrollClickKey: "Shift" },
-  trade: { league: "", useApi: true, openBrowser: false, whisperHelper: true, logPath: "" },
+  trade: { league: "", useApi: true, openBrowser: false, whisperHelper: true, logPath: "", listing: "online" },
   economy: {
     starred: empty
       ? []
@@ -109,10 +109,10 @@ const reports: Record<string, { keys: string; message: string; item: string | nu
       total: 248,
       listings: [
         { amount: 30, currency: "exalted", listed: new Date(Date.now() - 3 * 3600e3).toISOString(), online: true, stack: null },
-        { amount: 12, currency: "exalted", listed: new Date(Date.now() - 20 * 60e3).toISOString(), online: true, stack: null },
-        { amount: 15, currency: "exalted", listed: new Date(Date.now() - 26 * 3600e3).toISOString(), online: false, stack: null },
+        { amount: 12, currency: "exalted", listed: new Date(Date.now() - 20 * 60e3).toISOString(), online: false, stack: null, seller: "MerchantOfKalguur", instant: true },
+        { amount: 15, currency: "exalted", listed: new Date(Date.now() - 26 * 3600e3).toISOString(), online: false, stack: null, seller: "SleepyExile" },
         { amount: 1, currency: "divine", listed: new Date(Date.now() - 4 * 86400e3).toISOString(), online: true, stack: null },
-        { amount: 18, currency: "exalted", listed: new Date(Date.now() - 50 * 60e3).toISOString(), online: true, stack: null },
+        { amount: 18, currency: "exalted", listed: new Date(Date.now() - 50 * 60e3).toISOString(), online: true, stack: null, seller: "a_very_long_account_name_here" },
       ],
     },
   },
@@ -228,7 +228,7 @@ const priceCheckOpened = {
       { id: "", text: "Some line the trade site does not have 5", kind: "explicit", value: null, min: null, max: null, enabled: false },
     ],
     info: { itemClass: "Body Armours", category: "armour.chest", itemLevel: 82, quality: 20, runeSockets: 2, gemLevel: null, waystoneTier: null },
-    filters: { anyBase: false, itemLevel: null, quality: null, runeSockets: null, gemLevel: null, waystoneTier: null, corrupted: false },
+    filters: { anyBase: false, itemLevel: null, quality: null, runeSockets: null, gemLevel: null, waystoneTier: null, corrupted: false, listing: "online", listed: null, onePerSeller: false },
   },
   prices: params.get("api") === "off" ? null : reports.price.prices,
 };

@@ -510,8 +510,12 @@ has". Plan in three parts, one PR each:
    - Implicit, rune and enchant stats: `npm run trade-data` now keeps them. Until it is
      run again after a game update, they use the explicit stat's number (the trade
      site uses the same number for every kind).
-2. Listing filters (instant buyout or in person, online only), seller and age, bulk
-   exchange for currency stacks.
+2. **Built (PR on top of part 1).** Listings: instant buyout, instant or online, online,
+   or any (a setting on the Price check page picks the first choice, default online),
+   listed within 1 day to 1 month, one per seller. The window shows each listing's
+   seller account and "instant" for merchant listings; the overlay still shows no
+   names. Bulk exchange for currency stacks needs the trade site's exchange endpoint,
+   which docs/RULES.md does not cover yet: waiting for the owner's decision.
 3. Pseudo totals (total resistances, total life), modifier tiers, wiki and poe2db
    links, search history.
 

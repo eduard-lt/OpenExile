@@ -11,6 +11,10 @@ export interface Listing {
   listed: string | null;
   online: boolean;
   stack: number | null;
+  /** The seller's account name, if the site said. */
+  seller?: string | null;
+  /** Sold by the seller's merchant, without a whisper. */
+  instant?: boolean;
 }
 
 export interface PriceCheck {
@@ -109,6 +113,35 @@ export interface ItemFilters {
   gemLevel: number | null;
   waystoneTier: number | null;
   corrupted: boolean | null;
+  /** "securable", "available", "online" or "any". */
+  listing: string;
+  /** "1day" … "2months", or null for any time. */
+  listed: string | null;
+  onePerSeller: boolean;
+}
+
+/** The listing choices, as the trade site names them. Mirrors `LISTING` in trade.rs. */
+export const LISTING_CHOICES = [
+  { value: "securable", label: "Instant", long: "Instant buyout" },
+  { value: "available", label: "Instant or online", long: "Instant buyout or seller online" },
+  { value: "online", label: "Online", long: "Seller online" },
+  { value: "any", label: "Any", long: "Any, offline sellers too" },
+];
+
+/** How recent listings must be. Mirrors `LISTED` in trade.rs. */
+export const LISTED_CHOICES: { value: string | null; label: string }[] = [
+  { value: null, label: "Any time" },
+  { value: "1day", label: "1 day" },
+  { value: "3days", label: "3 days" },
+  { value: "1week", label: "1 week" },
+  { value: "2weeks", label: "2 weeks" },
+  { value: "1month", label: "1 month" },
+];
+
+/** How a listing is sold, for the listing's last column. */
+export function sellerState(listing: Listing): "instant" | "online" | "offline" {
+  if (listing.instant) return "instant";
+  return listing.online ? "online" : "offline";
 }
 
 /** Mirrors `Search` in src-tauri/src/trade.rs. */
