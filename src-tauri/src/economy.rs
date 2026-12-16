@@ -46,6 +46,10 @@ pub struct ScoutLeague {
     pub base_currency_text: String,
     #[serde(default)]
     pub base_currency_base_item_type_id: Option<String>,
+    #[serde(default)]
+    pub base_currency_icon_url: Option<String>,
+    #[serde(default)]
+    pub divine_currency_icon_url: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -62,6 +66,8 @@ pub struct ScoutCategories {
 pub struct ScoutCategory {
     pub api_id: String,
     pub label: String,
+    #[serde(default)]
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -89,6 +95,11 @@ pub struct ScoutItem {
     pub kind: Option<String>,
     #[serde(default)]
     pub category_api_id: String,
+    #[serde(default)]
+    pub icon_url: Option<String>,
+    /// Holds an `icon` too, used when `IconUrl` is empty.
+    #[serde(default)]
+    pub item_metadata: Option<Value>,
     /// Newest first, one per day; missing days are null.
     #[serde(default)]
     pub price_logs: Vec<Option<ScoutLog>>,
@@ -146,6 +157,9 @@ pub struct League {
     pub base_id: Option<String>,
     /// One Divine Orb in the base currency.
     pub divine: Option<f64>,
+    /// Pictures of the base currency and of the Divine Orb, for prices.
+    pub base_icon: Option<String>,
+    pub divine_icon: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -155,6 +169,7 @@ pub struct Category {
     pub kind: String,
     pub id: String,
     pub label: String,
+    pub icon: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -167,6 +182,8 @@ pub struct Item {
     pub category: String,
     /// For matching the currency exchange.
     pub base_id: Option<String>,
+    /// The item's picture on GGG's image server; the page gets it through `economy_icons`.
+    pub icon: Option<String>,
     pub price: Option<f64>,
     /// How many were listed at the last count, where poe2scout gives it.
     pub listed: Option<i64>,
@@ -240,20 +257,32 @@ pub fn current_league(leagues: &[ScoutLeague]) -> Option<League> {
         },
         base_id: league.base_currency_base_item_type_id.clone(),
         divine: (league.divine_price > 0.0).then_some(league.divine_price),
+        base_icon: league
+            .base_currency_icon_url
+            .clone()
+            .filter(|url| icon_allowed(url)),
+        divine_icon: league
+            .divine_currency_icon_url
+            .clone()
+            .filter(|url| icon_allowed(url)),
     })
 }
 
 pub fn categories(found: ScoutCategories) -> Vec<Category> {
-    let currency = found.currency_categories.into_iter().map(|c| Category {
-        kind: "currency".into(),
+    let category = |kind: &str, c: ScoutCategory| Category {
+        kind: kind.into(),
         id: c.api_id,
         label: c.label,
-    });
-    let unique = found.unique_categories.into_iter().map(|c| Category {
-        kind: "unique".into(),
-        id: c.api_id,
-        label: c.label,
-    });
+        icon: c.icon.filter(|url| icon_allowed(url)),
+    };
+    let currency = found
+        .currency_categories
+        .into_iter()
+        .map(|c| category("currency", c));
+    let unique = found
+        .unique_categories
+        .into_iter()
+        .map(|c| category("unique", c));
     currency.chain(unique).collect()
 }
 
@@ -294,12 +323,17 @@ pub fn item(found: ScoutItem) -> Item {
         (Some(name), Some(kind)) if !name.is_empty() => (name.clone(), Some(kind.clone())),
         _ => (found.text.clone(), None),
     };
+    let icon = found.icon_url.filter(|url| icon_allowed(url)).or_else(|| {
+        let url = found.item_metadata.as_ref()?.get("icon")?.as_str()?;
+        icon_allowed(url).then(|| url.to_string())
+    });
     Item {
         id: found.item_id,
         name,
         base,
         category: found.category_api_id,
         base_id: found.base_item_type_id,
+        icon,
         price,
         listed: found.current_quantity,
         change_day: newest
@@ -388,6 +422,71 @@ pub fn traded(hour: &ExchangeHour, league: &str, base_id: &str) -> Vec<Traded> {
         .collect();
     traded.sort_by_key(|entry| std::cmp::Reverse(entry.volume));
     traded
+}
+
+// ---------------------------------------------------------------------------------------
+// Item pictures.
+
+/// Pictures come only from GGG's image server, over https.
+pub fn icon_allowed(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else {
+        return false;
+    };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    !host.contains(['@', ':']) && (host == "web.poecdn.com" || host.ends_with(".poecdn.com"))
+}
+
+/// The most bytes one picture may have.
+pub const ICON_LIMIT: u64 = 512 * 1024;
+
+/// What kind of picture the bytes are, from their first bytes; None if not a picture.
+pub fn image_type(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if bytes.len() > 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        Some("image/jpeg")
+    } else {
+        None
+    }
+}
+
+/// The picture as a data URL the page can show without reaching the internet.
+pub fn data_url(bytes: &[u8]) -> Option<String> {
+    Some(format!(
+        "data:{};base64,{}",
+        image_type(bytes)?,
+        base64(bytes)
+    ))
+}
+
+pub fn base64(bytes: &[u8]) -> String {
+    const ABC: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let n = (u32::from(chunk[0]) << 16)
+            | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8)
+            | u32::from(*chunk.get(2).unwrap_or(&0));
+        out.push(ABC[(n >> 18) as usize & 63] as char);
+        out.push(ABC[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 {
+            ABC[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            ABC[n as usize & 63] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+/// Where a picture is kept on disk.
+pub fn icon_file(url: &str) -> String {
+    file_name(url).replace(".json", ".img")
 }
 
 // ---------------------------------------------------------------------------------------
@@ -574,6 +673,8 @@ mod tests {
               {"Value":"Conquerors of Wraeclast","IsCurrent":true,"DivinePrice":412.5,
                "BaseCurrencyText":"Exalted Orb","BaseCurrencyApiId":"exalted",
                "BaseCurrencyBaseItemTypeId":"Metadata/Items/Currency/CurrencyAddModToRare",
+               "BaseCurrencyIconUrl":"https://web.poecdn.com//gen/image/ex.png",
+               "DivineCurrencyIconUrl":"https://web.poecdn.com//gen/image/div.png",
                "DefaultCurrency":{"Text":"Exalted Orb","RelativePrice":1}}
             ]"#,
         )
@@ -586,6 +687,11 @@ mod tests {
             league.base_id.as_deref(),
             Some("Metadata/Items/Currency/CurrencyAddModToRare")
         );
+        assert_eq!(
+            league.base_icon.as_deref(),
+            Some("https://web.poecdn.com//gen/image/ex.png")
+        );
+        assert!(league.divine_icon.is_some());
         assert_eq!(current_league(&[]), None);
     }
 
@@ -601,6 +707,7 @@ mod tests {
         assert_eq!(list[0].id, "currency");
         assert_eq!(list[1].kind, "unique");
         assert_eq!(list[1].label, "Accessories");
+        assert_eq!(list[0].icon, None);
     }
 
     #[test]
@@ -663,6 +770,55 @@ mod tests {
         let item = item(found);
         assert_eq!(item.trend, vec![100.0, 200.0]);
         assert_eq!(item.change_day, Some(100.0));
+    }
+
+    #[test]
+    fn pictures_come_only_from_ggg_and_become_data_urls() {
+        assert!(icon_allowed(
+            "https://web.poecdn.com/gen/image/abc/Divine.png"
+        ));
+        assert!(!icon_allowed("http://web.poecdn.com/a.png"));
+        assert!(!icon_allowed("https://web.poecdn.com.evil.example/a.png"));
+        assert!(!icon_allowed("https://evil.example/?web.poecdn.com"));
+        assert!(!icon_allowed("https://user@web.poecdn.com/a.png"));
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+        let png = b"\x89PNG\r\n\x1a\nrest";
+        assert_eq!(image_type(png), Some("image/png"));
+        assert!(data_url(png)
+            .unwrap()
+            .starts_with("data:image/png;base64,iVBORw0KGg"));
+        assert_eq!(data_url(b"<html>"), None);
+        assert_ne!(
+            icon_file("https://web.poecdn.com/a.png"),
+            icon_file("https://web.poecdn.com/b.png")
+        );
+    }
+
+    #[test]
+    fn an_item_takes_its_icon_from_the_url_or_the_metadata() {
+        let found = scout_item(
+            r#"{"ItemId":1,"Text":"Divine Orb","CategoryApiId":"currency",
+                "IconUrl":"https://web.poecdn.com/gen/image/d.png"}"#,
+        );
+        assert_eq!(
+            item(found).icon.as_deref(),
+            Some("https://web.poecdn.com/gen/image/d.png")
+        );
+        let found = scout_item(
+            r#"{"ItemId":2,"Text":"X","CategoryApiId":"currency","IconUrl":null,
+                "ItemMetadata":{"icon":"https://web.poecdn.com/gen/image/x.png"}}"#,
+        );
+        assert_eq!(
+            item(found).icon.as_deref(),
+            Some("https://web.poecdn.com/gen/image/x.png")
+        );
+        let found = scout_item(
+            r#"{"ItemId":3,"Text":"Y","CategoryApiId":"currency","IconUrl":"https://evil.example/y.png"}"#,
+        );
+        assert_eq!(item(found).icon, None);
     }
 
     #[test]

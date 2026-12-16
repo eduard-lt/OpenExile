@@ -7,8 +7,11 @@ import {
   formatChange,
   formatNumber,
   formatPrice,
+  direction,
   nearest,
   niceTicks,
+  priceParts,
+  sparkArea,
   sparkPath,
 } from "./format.ts";
 import type { Item } from "./types.ts";
@@ -56,6 +59,7 @@ const item = (name: string, price: number | null, changeDay: number | null = nul
   base,
   category: "currency",
   baseId: null,
+  icon: null,
   price,
   listed: null,
   trend: [],
@@ -102,4 +106,25 @@ test("a chart maps time to x and price to y", () => {
   assert.equal(chart(points.slice(0, 1), 200, 100), null);
   assert.equal(nearest(points, start + day * 0.4)?.price, 350);
   assert.equal(nearest(points, start + day * 0.6)?.price, 400);
+});
+
+test("price parts split number and currency", () => {
+  assert.deepEqual(priceParts(38, league), { main: { amount: "38", unit: "base" }, sub: null });
+  assert.deepEqual(priceParts(500, league), {
+    main: { amount: "1.25", unit: "divine" },
+    sub: { amount: "500", unit: "base" },
+  });
+  assert.equal(priceParts(null, league), null);
+});
+
+test("changes have a direction", () => {
+  assert.equal(direction(3), "up");
+  assert.equal(direction(-0.2), "down");
+  assert.equal(direction(0.01), "flat");
+  assert.equal(direction(null), "flat");
+});
+
+test("the sparkline fill closes at the bottom", () => {
+  assert.equal(sparkArea([1, 3], 60, 20), "M0 20 L60 0 L60 20 L0 20 Z");
+  assert.equal(sparkArea([1], 60, 20), "");
 });

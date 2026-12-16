@@ -15,14 +15,20 @@ shows for the same item at the same time.
       show. Note both numbers.
 - [ ] The **Exchange, last hour** column has numbers for the common orbs (divine, chaos,
       annulment). Note any row where it is far from the poe2scout price.
+- [ ] Each row has the item's picture (they fill in a moment after the list). Open the
+      page again later: pictures show at once (kept on disk).
 - [ ] The 24 h and 7 days changes and the small trend lines look plausible.
 
 ## 2. Find, sort and categories
 
 - [ ] Type part of a name in **Find by name**: the list narrows. Esc clears it.
 - [ ] Try each sort. Rows without a price go to the end.
-- [ ] Open the category menu: currency categories and unique categories (Uniques). Pick a
-      unique category, such as Accessories: names and base types show, no exchange column.
+- [ ] With the window wide, the categories are a list on the left with their pictures
+      (Currency, then Uniques); the open one is an ivory label. Narrower, they move into a
+      menu above the list. Pick a unique category, such as Accessories: names and base
+      types show, no exchange column.
+- [ ] Prices show the exalted (or divine) picture next to the number. **Listed** shows how
+      many are listed. Rising prices and trend lines are green, falling ones red.
 
 ## 3. Price chart
 
