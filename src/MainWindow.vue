@@ -149,8 +149,9 @@ async function loadLeagues() {
 }
 
 function setLeague(event: Event) {
+  // Empty means the current league.
   const league = (event.target as HTMLInputElement).value.trim();
-  if (!league || league === settings.value!.trade.league) return;
+  if (league === settings.value!.trade.league) return;
   void save({ ...settings.value!, trade: { ...settings.value!.trade, league } });
 }
 
@@ -276,12 +277,18 @@ onUnmounted(() => window.removeEventListener("keydown", onKey, true));
           opens a search for it on the official trade site: same base, at least your rolled
           values. Uniques are searched by name. Change the search on the trade page as you like.
         </p>
+        <p class="muted">
+          Leave the league empty to search the current league (asked from the trade site once
+          each time OpenExile starts). Without sending to the trade site, an empty league means
+          Standard.
+        </p>
         <div class="scroll-row">
           <label for="trade-league">League</label>
           <span class="league">
             <input
               id="trade-league"
               list="trade-leagues"
+              placeholder="Current league"
               :value="settings.trade.league"
               @change="setLeague"
             />

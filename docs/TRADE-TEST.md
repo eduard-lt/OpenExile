@@ -2,17 +2,20 @@
 
 For the trade search hotkey (default **F10**). Start the app as usual and play in
 windowed or windowed fullscreen. Your settings keep everything from before; the trade
-search starts in **Standard** with the API on.
+search uses the current league with the API on.
 
 Write down anything that looks wrong. Screenshots of the item and the trade page help.
 
 ## 1. Settings
 
 - [ ] Open **Settings**. Under **Hotkeys** there is **Trade search for hovered item**
-      on F10. Under **Trade search**, the league is Standard and **Send the search to
-      the trade site** is ticked.
+      on F10. Under **Trade search**, the league box is empty ("Current league") and
+      **Send the search to the trade site** is ticked.
+- [ ] Press F10 over an item before choosing a league. The trade page opens in the
+      current league (Conquerors of Wraeclast now), not Standard.
 - [ ] Click **Load leagues**. Click the league box: the current leagues are offered.
-      Pick the league you play in. Close and open the app: it is kept.
+      Pick one. Close and open the app: it is kept. Empty the box again to go back to
+      the current league.
 
 ## 2. API on
 
