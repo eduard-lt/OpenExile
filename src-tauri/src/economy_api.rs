@@ -1,0 +1,375 @@
+//! The only place the app asks poe2scout and GGG's currency exchange history for prices.
+//! Requests go only while the economy page asks (never on a timer), each answer is kept on
+//! disk (lists 15 minutes, history an hour), and poe2scout gets at most 30 requests a
+//! minute from us. When a source cannot be reached, the last saved answer is shown with
+//! its age.
+
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use serde::Serialize;
+use serde_json::Value;
+use tauri::{AppHandle, Manager};
+
+use crate::economy::{
+    self, Budget, Cache, Category, Exchange, ExchangeHour, Fetched, Item, League, Point,
+    ScoutCategories, ScoutHistory, ScoutLeague, ScoutPage, HISTORY_FOR, LIST_FOR,
+};
+use crate::trade;
+use crate::trade_api::USER_AGENT;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Source {
+    Scout,
+    Exchange,
+}
+
+impl Source {
+    fn name(self) -> &'static str {
+        match self {
+            Source::Scout => "poe2scout",
+            Source::Exchange => "GGG currency exchange",
+        }
+    }
+}
+
+/// poe2scout's request budget, on our side.
+static SCOUT_BUDGET: Mutex<Option<Budget>> = Mutex::new(None);
+/// No request to GGG before this unix time, from its rate-limit headers.
+static EXCHANGE_WAIT: Mutex<f64> = Mutex::new(0.0);
+/// The last answer from each source, for the owner's check of their limits.
+static LAST: Mutex<BTreeMap<Source, Check>> = Mutex::new(BTreeMap::new());
+
+/// What the last answer from one source looked like. Mirrors `SourceCheck` in
+/// src/economy/types.ts.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Check {
+    source: String,
+    status: u16,
+    /// Unix seconds.
+    at: u64,
+    /// Rate-limit and cache headers, as sent.
+    headers: Vec<(String, String)>,
+}
+
+fn now() -> f64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|time| time.as_secs_f64())
+        .unwrap_or(0.0)
+}
+
+fn agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .timeout_global(Some(Duration::from_secs(15)))
+        .user_agent(USER_AGENT)
+        .build()
+        .into()
+}
+
+fn cache(handle: &AppHandle) -> Result<Cache, String> {
+    handle
+        .path()
+        .app_cache_dir()
+        .map(|dir| Cache::new(dir.join("economy")))
+        .map_err(|error| format!("No folder for the price cache ({error})."))
+}
+
+/// Seconds to wait before this source may be asked, or zero.
+fn waiting(source: Source, at: f64) -> f64 {
+    match source {
+        Source::Scout => SCOUT_BUDGET
+            .lock()
+            .unwrap()
+            .get_or_insert_with(Budget::default)
+            .wait(at),
+        Source::Exchange => (*EXCHANGE_WAIT.lock().unwrap() - at).max(0.0),
+    }
+}
+
+/// One request, no retry. Records the answer's limit headers and any wait it asks for.
+fn fetch(source: Source, url: &str) -> Result<Value, String> {
+    let at = now();
+    let wait = waiting(source, at);
+    if wait > 0.0 {
+        return Err(format!(
+            "{} is resting for {} more seconds",
+            source.name(),
+            wait.ceil() as u64
+        ));
+    }
+    if source == Source::Scout {
+        SCOUT_BUDGET
+            .lock()
+            .unwrap()
+            .get_or_insert_with(Budget::default)
+            .spend(at);
+    }
+    let mut response = agent()
+        .get(url)
+        .header("Accept", "application/json")
+        .call()
+        .map_err(|error| format!("could not reach {} ({error})", source.name()))?;
+    let status = response.status().as_u16();
+    let headers = response.headers();
+    let header = |name: &str| {
+        headers
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_string)
+    };
+    // GGG's x-rate-limit headers, and a plain 429 from either source.
+    let mut wait = trade::wait_after(status, header).as_secs_f64();
+    if status == 429 {
+        wait = wait.max(economy::retry_after(header("retry-after").as_deref()));
+    }
+    if wait > 0.0 {
+        match source {
+            Source::Scout => SCOUT_BUDGET
+                .lock()
+                .unwrap()
+                .get_or_insert_with(Budget::default)
+                .hold(at, wait),
+            Source::Exchange => {
+                let mut until = EXCHANGE_WAIT.lock().unwrap();
+                *until = until.max(at + wait);
+            }
+        }
+    }
+    let seen = headers
+        .iter()
+        .filter(|(name, _)| economy::limit_header(name.as_str()))
+        .map(|(name, value)| {
+            (
+                name.as_str().to_string(),
+                value.to_str().unwrap_or("").to_string(),
+            )
+        })
+        .collect();
+    LAST.lock().unwrap().insert(
+        source,
+        Check {
+            source: source.name().into(),
+            status,
+            at: at as u64,
+            headers: seen,
+        },
+    );
+    if status != 200 {
+        return Err(format!("{} answered HTTP {status}", source.name()));
+    }
+    response
+        .body_mut()
+        .with_config()
+        .limit(32 * 1024 * 1024)
+        .read_json()
+        .map_err(|_| format!("{} answered in an unknown way", source.name()))
+}
+
+/// A saved answer if it is young enough, else a new one; if asking fails, the saved one
+/// with a note on its age.
+fn get(
+    handle: &AppHandle,
+    source: Source,
+    url: &str,
+    keep: Duration,
+) -> Result<Fetched<Value>, String> {
+    let cache = cache(handle)?;
+    let at = now() as u64;
+    let saved = cache.get(url);
+    if let Some((body, fetched_at)) = &saved {
+        if economy::fresh(*fetched_at, at, keep) {
+            return Ok(Fetched {
+                data: body.clone(),
+                fetched_at: *fetched_at,
+                note: None,
+            });
+        }
+    }
+    match fetch(source, url) {
+        Ok(body) => {
+            if let Err(error) = cache.put(url, &body, at) {
+                eprintln!(
+                    "could not save prices to {}: {error}",
+                    cache.dir().display()
+                );
+            }
+            Ok(Fetched {
+                data: body,
+                fetched_at: at,
+                note: None,
+            })
+        }
+        Err(reason) => match saved {
+            Some((body, fetched_at)) => Ok(Fetched {
+                data: body,
+                fetched_at,
+                note: Some(format!(
+                    "Showing prices from {} ago: {reason}.",
+                    economy::age(at.saturating_sub(fetched_at))
+                )),
+            }),
+            None => Err(format!("No prices yet: {reason}.")),
+        },
+    }
+}
+
+fn parse<T: serde::de::DeserializeOwned>(value: Value, source: Source) -> Result<T, String> {
+    serde_json::from_value(value)
+        .map_err(|_| format!("{} answered in an unknown way.", source.name()))
+}
+
+fn league(handle: &AppHandle) -> Result<Fetched<League>, String> {
+    let fetched = get(handle, Source::Scout, &economy::leagues_url(), HISTORY_FOR)?;
+    let leagues: Vec<ScoutLeague> = parse(fetched.data, Source::Scout)?;
+    let league = economy::current_league(&leagues)
+        .ok_or_else(|| "poe2scout lists no current league.".to_string())?;
+    Ok(Fetched {
+        data: league,
+        fetched_at: fetched.fetched_at,
+        note: fetched.note,
+    })
+}
+
+fn categories(handle: &AppHandle) -> Result<Fetched<Vec<Category>>, String> {
+    let league = league(handle)?.data;
+    let fetched = get(
+        handle,
+        Source::Scout,
+        &economy::categories_url(&league.name),
+        HISTORY_FOR,
+    )?;
+    let found: ScoutCategories = parse(fetched.data, Source::Scout)?;
+    Ok(Fetched {
+        data: economy::categories(found),
+        fetched_at: fetched.fetched_at,
+        note: fetched.note,
+    })
+}
+
+fn list(handle: &AppHandle, kind: &str, category: &str) -> Result<Fetched<Vec<Item>>, String> {
+    if kind != "currency" && kind != "unique" {
+        return Err(format!("Unknown kind of item: {kind}."));
+    }
+    let league = league(handle)?.data;
+    let mut items = Vec::new();
+    let mut oldest = u64::MAX;
+    let mut note = None;
+    let mut page = 1;
+    loop {
+        let fetched = get(
+            handle,
+            Source::Scout,
+            &economy::list_url(&league.name, kind, category, page),
+            LIST_FOR,
+        )?;
+        oldest = oldest.min(fetched.fetched_at);
+        note = note.or(fetched.note);
+        let found: ScoutPage = parse(fetched.data, Source::Scout)?;
+        items.extend(found.items.into_iter().map(economy::item));
+        if page >= found.pages || page >= economy::MAX_PAGES {
+            break;
+        }
+        page += 1;
+    }
+    Ok(Fetched {
+        data: items,
+        fetched_at: oldest,
+        note,
+    })
+}
+
+fn history(handle: &AppHandle, item: u32) -> Result<Fetched<Vec<Point>>, String> {
+    let league = league(handle)?.data;
+    let fetched = get(
+        handle,
+        Source::Scout,
+        &economy::history_url(&league.name, item),
+        HISTORY_FOR,
+    )?;
+    let found: ScoutHistory = parse(fetched.data, Source::Scout)?;
+    Ok(Fetched {
+        data: economy::history(found),
+        fetched_at: fetched.fetched_at,
+        note: fetched.note,
+    })
+}
+
+/// The last finished hour of GGG's currency exchange for the current league. If that hour
+/// is not out yet, the hour before it (two requests at most).
+fn exchange(handle: &AppHandle) -> Result<Fetched<Exchange>, String> {
+    let league = league(handle)?.data;
+    let base_id = league
+        .base_id
+        .clone()
+        .ok_or_else(|| "poe2scout does not name the base currency's id.".to_string())?;
+    let mut hour = economy::last_finished_hour(now() as u64);
+    for attempt in 0..2 {
+        let fetched = get(
+            handle,
+            Source::Exchange,
+            &economy::exchange_url(hour),
+            HISTORY_FOR,
+        )?;
+        let found: ExchangeHour = parse(fetched.data, Source::Exchange)?;
+        if found.next_change_id <= hour && attempt == 0 {
+            hour -= 3_600;
+            continue;
+        }
+        return Ok(Fetched {
+            data: Exchange {
+                hour,
+                traded: economy::traded(&found, &league.name, &base_id),
+            },
+            fetched_at: fetched.fetched_at,
+            note: fetched.note,
+        });
+    }
+    Err("The currency exchange has no finished hour yet.".into())
+}
+
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn economy_league(handle: AppHandle) -> Result<Fetched<League>, String> {
+    blocking(move || league(&handle)).await
+}
+
+#[tauri::command]
+pub async fn economy_categories(handle: AppHandle) -> Result<Fetched<Vec<Category>>, String> {
+    blocking(move || categories(&handle)).await
+}
+
+#[tauri::command]
+pub async fn economy_list(
+    handle: AppHandle,
+    kind: String,
+    category: String,
+) -> Result<Fetched<Vec<Item>>, String> {
+    blocking(move || list(&handle, &kind, &category)).await
+}
+
+#[tauri::command]
+pub async fn economy_history(handle: AppHandle, item: u32) -> Result<Fetched<Vec<Point>>, String> {
+    blocking(move || history(&handle, item)).await
+}
+
+#[tauri::command]
+pub async fn economy_exchange(handle: AppHandle) -> Result<Fetched<Exchange>, String> {
+    blocking(move || exchange(&handle)).await
+}
+
+/// The last answer from each source this run, for checking their rate limits.
+#[tauri::command]
+pub fn economy_checks() -> Vec<Check> {
+    LAST.lock().unwrap().values().cloned().collect()
+}

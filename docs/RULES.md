@@ -37,6 +37,11 @@ Source: [GGG developer docs](https://www.pathofexile.com/developer/docs), read o
 
 ## Data rules
 
+- poe2scout's public API and GGG's currency exchange history (owner, 2026-12-16): asked
+  only while a page that shows prices is open, never on a timer; answers cached on the PC
+  (at least 15 minutes for lists, an hour for history); our own cap of 30 poe2scout
+  requests a minute; stop asking a source while its 429 or rate-limit headers say to
+  wait; an identifiable User-Agent; credit both sources next to the prices.
 - From poe.ninja, use only the [documented economy endpoints](https://poe.ninja/docs/api).
   Cache results and send an identifiable app User-Agent.
 

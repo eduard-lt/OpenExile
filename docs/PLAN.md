@@ -416,6 +416,42 @@ Economy view with price history and charts for the current league, from public A
 and the price check with the trade site's fetch endpoint (owner, 2026-12-16). Plan:
 [ROADMAP-ECONOMY-AI.md](ROADMAP-ECONOMY-AI.md).
 
+#### Economy view result (E1 to E3)
+
+**Status: built, waiting for the owner's test.** A new **Economy** page under In game.
+Phases E1 (price client), E2 (currency) and E3 (uniques) of the roadmap, in one pull
+request because the price client cannot be tested without a page.
+
+- League: poe2scout's current league (Conquerors of Wraeclast now), shown at the top. The
+  trade search league setting is not used, because the owner chose the current league
+  only (2026-12-16).
+- Categories: every currency and unique category poe2scout prices, in one menu. A box to
+  find by name or base type, and sorting by price, 24 hour rise, 7 day rise or name.
+- Each row: price in exalted orbs (also in divines when worth one or more), change over 24
+  hours and 7 days, a trend line of the last 8 days, and for currency the average price
+  and amount traded on GGG's currency exchange in the last finished hour.
+- Clicking an item opens its chart above the list: hourly prices for a week (currency) or
+  every 6 hours for six weeks (uniques), with a readout on hover or the arrow keys.
+- Requests: from the Rust side only (the page may not reach the internet), only while
+  the page asks, never on a timer. Answers are kept on disk in the app's cache folder
+  (lists 15 minutes, leagues, categories, history and exchange an hour) and shown offline
+  with their age. At most 30 poe2scout requests a minute (it allows 60 per IP); a 429 or
+  GGG's rate-limit headers pause that source. User-Agent names the app and its GitHub page.
+- GGG's currency exchange history is read at `web.poecdn.com/api/currency-exchange/poe2`,
+  the public address in GGG's developer docs. Its markets mix every league, so the app
+  keeps the current league's pairs with exalted orbs. If the last hour is not out yet, it
+  reads the hour before (two requests at most).
+- No item icons: they would load from GGG's image server inside the page, which the app's
+  content rules do not allow.
+- **Source limits** at the foot of the page lists the rate-limit headers each source sent
+  this run, for the owner's check (E1's "done when").
+- Checked on 2026-12-16: unit tests for reading poe2scout and exchange answers, the trend
+  and changes, times, the request budget and the disk cache (run outside the app, because
+  the app builds only on Windows), and for number formats, sorting and chart geometry
+  (`npm test`); the page in a browser with sample data at 560 and 1280 px. Not run against
+  the real APIs: the cloud machine cannot reach them.
+- Checklist: [ECONOMY-TEST.md](ECONOMY-TEST.md).
+
 ### 0.3 Leveling and loot
 
 Campaign overlay, speedrun timer (local), class and ascendancy picker, selection wheel,

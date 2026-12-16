@@ -4,6 +4,8 @@
 compile_error!("OpenExile currently supports Windows only.");
 
 mod clipboard;
+mod economy;
+mod economy_api;
 mod game;
 mod hotkeys;
 mod item_copy;
@@ -135,7 +137,13 @@ pub fn run() {
             links::open_favorite,
             notes::current_note,
             notes::notes_size,
-            trade_search::trade_leagues
+            trade_search::trade_leagues,
+            economy_api::economy_league,
+            economy_api::economy_categories,
+            economy_api::economy_list,
+            economy_api::economy_history,
+            economy_api::economy_exchange,
+            economy_api::economy_checks
         ])
         .setup(|app| {
             let settings_path = app.path().app_config_dir()?.join("settings.json");
