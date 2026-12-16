@@ -38,14 +38,18 @@ function setLeague(event: Event) {
 function setUseApi(useApi: boolean) {
   emit("save", { ...props.settings.trade, useApi });
 }
+
+function setOpenBrowser(openBrowser: boolean) {
+  emit("save", { ...props.settings.trade, openBrowser });
+}
 </script>
 
 <template>
-  <PageHeader title="Trade search">
-    Press <Keys :keys="settings.hotkeys.tradeSearch" size="sm" empty="the trade search key (not set)" />
-    over an item in game. OpenExile reads the item once and opens a search for it on the
-    official trade site: same base, at least your rolled values. Uniques are searched by name.
-    Change the search on the trade page as you like.
+  <PageHeader title="Price check">
+    Press <Keys :keys="settings.hotkeys.tradeSearch" size="sm" empty="the price check key (not set)" />
+    over an item in game. OpenExile reads the item once, searches the official trade site for
+    the same base with at least your rolled values (uniques by name), and shows the cheapest
+    listings in the overlay.
   </PageHeader>
 
   <Group id="trade-league" title="League">
@@ -72,20 +76,34 @@ function setUseApi(useApi: boolean) {
     </Row>
   </Group>
 
-  <Group id="trade-send" title="How the search is sent">
+  <Group id="trade-send" title="How the price check works">
     <Row>
       <template #text>
-        <Toggle :checked="settings.trade.useApi" label="Send the search to the trade site" @change="setUseApi" />
+        <Toggle :checked="settings.trade.useApi" label="Price check in the overlay" @change="setUseApi" />
       </template>
       <template #help>
         <template v-if="settings.trade.useApi">
-          On: OpenExile sends the search to the trade site once per key press and opens the
-          results. GGG has not approved tools doing this, though many do.
+          On: each key press sends one search and one request for the first 10 listings to
+          the trade site, and the overlay shows them. GGG has not approved tools doing this,
+          though many do.
         </template>
         <template v-else>
-          Off: the search goes inside the link and the trade site runs it when the page opens;
-          OpenExile sends nothing.
+          Off: OpenExile sends nothing. The search opens in your browser as a link and the
+          trade site runs it there.
         </template>
+      </template>
+    </Row>
+    <Row v-if="settings.trade.useApi">
+      <template #text>
+        <Toggle
+          :checked="settings.trade.openBrowser"
+          label="Also open the results on the trade site"
+          @change="setOpenBrowser"
+        />
+      </template>
+      <template #help>
+        Opens the same search in your browser after the price check, for buying or a closer
+        look. Off by default, so the game keeps the focus.
       </template>
     </Row>
   </Group>

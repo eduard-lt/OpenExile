@@ -22,7 +22,7 @@ export interface Settings {
   notes: Note[];
   shownNote: number;
   scroll: Scroll;
-  trade: { league: string; useApi: boolean };
+  trade: { league: string; useApi: boolean; openBrowser: boolean };
 }
 
 export interface Status {
@@ -61,8 +61,8 @@ export const actions: { id: ActionId; name: string; help: string; page?: string 
   },
   {
     id: "tradeSearch",
-    name: "Trade search for hovered item",
-    help: "Sends one Ctrl+C to the game, makes a search from the item and opens it on the trade site in your browser.",
+    name: "Price check hovered item",
+    help: "Sends one Ctrl+C to the game, searches the trade site for the item once and shows the cheapest listings in the overlay.",
     page: "trade",
   },
   { id: "quit", name: "Quit OpenExile", help: "Same as Quit in the tray menu." },

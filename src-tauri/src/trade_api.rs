@@ -50,11 +50,15 @@ fn remember_wait(status: u16, headers: &ureq::http::HeaderMap) {
     }
 }
 
+/// A search the trade site ran: its id, how many items it found, and the ids of the
+/// first ones in price order.
 #[derive(Deserialize)]
-struct Found {
-    id: String,
+pub struct Found {
+    pub id: String,
     #[serde(default)]
-    total: u64,
+    pub total: u64,
+    #[serde(default)]
+    pub result: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -67,8 +71,8 @@ struct FailureText {
     message: String,
 }
 
-/// Sends one search. Gives the search's id and how many items it found.
-pub fn search(league: &str, query: &Value) -> Result<(String, u64), String> {
+/// Sends one search.
+pub fn search(league: &str, query: &Value) -> Result<Found, String> {
     if let Some(wait) = waiting() {
         return Err(format!(
             "the trade site asked to wait {} more seconds",
@@ -88,14 +92,56 @@ pub fn search(league: &str, query: &Value) -> Result<(String, u64), String> {
         .read_to_string()
         .map_err(|error| format!("could not read the answer ({error})"))?;
     if status == 200 {
-        let found: Found = serde_json::from_str(&body)
-            .map_err(|_| "the trade site answered in an unknown way".to_string())?;
-        return Ok((found.id, found.total));
+        return serde_json::from_str(&body)
+            .map_err(|_| "the trade site answered in an unknown way".to_string());
     }
     let reason = serde_json::from_str::<Failure>(&body)
         .map(|failure| failure.error.message)
         .unwrap_or_else(|_| format!("HTTP {status}"));
     Err(format!("the trade site said: {reason}"))
+}
+
+/// Fetches the listings of the first items a search found (at most 10, the site's
+/// limit). Sent once, right after the search of the same key press; never retried.
+pub fn fetch(search: &Found) -> Result<Vec<trade::Listing>, String> {
+    if let Some(wait) = waiting() {
+        return Err(format!(
+            "the trade site asked to wait {} more seconds",
+            wait.as_secs() + 1
+        ));
+    }
+    let ids: Vec<&str> = search.result.iter().take(10).map(String::as_str).collect();
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let url = format!(
+        "{SITE}/api/trade2/fetch/{}?query={}&realm=poe2",
+        ids.iter()
+            .map(|id| trade::encode(id))
+            .collect::<Vec<_>>()
+            .join(","),
+        trade::encode(&search.id)
+    );
+    let mut response = agent()
+        .get(&url)
+        .header("Accept", "application/json")
+        .call()
+        .map_err(|error| format!("could not reach the trade site ({error})"))?;
+    let status = response.status().as_u16();
+    remember_wait(status, response.headers());
+    let body = response
+        .body_mut()
+        .with_config()
+        .limit(8 * 1024 * 1024)
+        .read_to_string()
+        .map_err(|error| format!("could not read the listings ({error})"))?;
+    if status != 200 {
+        let reason = serde_json::from_str::<Failure>(&body)
+            .map(|failure| failure.error.message)
+            .unwrap_or_else(|_| format!("HTTP {status}"));
+        return Err(format!("the trade site said: {reason}"));
+    }
+    trade::listings(&body).ok_or_else(|| "the listings came in an unknown way".to_string())
 }
 
 #[derive(Deserialize)]

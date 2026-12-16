@@ -4,7 +4,8 @@ import { parseItem } from "./item-text.ts";
 
 // A copied item laid out the way players read it: name in its rarity colour, then each
 // block of the item. Template for the price check and item info overlays planned for 0.2.
-const props = defineProps<{ text: string }>();
+// `compact` shows only the name and kind, as above a price check.
+const props = defineProps<{ text: string; compact?: boolean }>();
 const item = computed(() => parseItem(props.text));
 </script>
 
@@ -20,7 +21,7 @@ const item = computed(() => parseItem(props.text));
         <template v-if="item.itemClass">{{ item.itemClass }}</template>
       </div>
     </header>
-    <section v-for="(block, b) in item.sections" :key="b" class="block">
+    <section v-for="(block, b) in compact ? [] : item.sections" :key="b" class="block">
       <div
         v-for="(line, l) in block"
         :key="l"

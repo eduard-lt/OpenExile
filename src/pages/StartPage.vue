@@ -57,8 +57,8 @@ const status = computed(() => {
     {
       page: "trade",
       icon: "trade" as const,
-      name: "Trade search",
-      text: `${s.trade.league} league. ${s.trade.useApi ? "Sends the search to the trade site." : "Puts the search inside a link only."}`,
+      name: "Price check",
+      text: `${s.trade.league || "Current"} league. ${s.trade.useApi ? "Cheapest listings in the overlay." : "Opens the search as a link only."}`,
       action: "Change",
     },
     {

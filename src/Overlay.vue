@@ -6,6 +6,8 @@ import Icon from "./ui/Icon.vue";
 import ItemCard from "./ui/ItemCard.vue";
 import Keys from "./ui/Keys.vue";
 import OverlayPanel from "./ui/OverlayPanel.vue";
+import PriceList from "./PriceList.vue";
+import type { PriceCheck } from "./price-check.ts";
 import { keyHelp, reportTone } from "./ui/report-tone.ts";
 
 // The status panel in the game's top-left corner: what the last key press did, and the
@@ -16,9 +18,10 @@ interface Report {
   keys: string;
   message: string;
   item: string | null;
+  prices: PriceCheck | null;
 }
 
-const report = ref<Report>({ keys: "", message: "Starting...", item: null });
+const report = ref<Report>({ keys: "", message: "Starting...", item: null, prices: null });
 const tone = computed(() => reportTone(report.value.message));
 const keys = computed(() => keyHelp(report.value.keys));
 const icons = { ok: "check", warn: "warn", error: "warn", info: "info" } as const;
@@ -42,7 +45,8 @@ onMounted(async () => {
       <span class="icon-wrap"><Icon :name="icons[tone]" /></span>
       <span>{{ report.message }}</span>
     </p>
-    <ItemCard v-if="report.item" :text="report.item" class="item" />
+    <ItemCard v-if="report.item" :text="report.item" :compact="!!report.prices" class="item" />
+    <PriceList v-if="report.prices" :check="report.prices" class="prices" />
 
     <template v-if="keys.length" #foot>
       <ul class="keys">
@@ -121,7 +125,8 @@ onMounted(async () => {
   color: var(--avoid);
 }
 
-.item {
+.item,
+.prices {
   margin-top: var(--s3);
 }
 
