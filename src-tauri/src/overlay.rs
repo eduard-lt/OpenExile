@@ -8,6 +8,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow};
 
 use crate::economy_api::Help;
+use crate::price_close::{self, Watch};
 use crate::trade::Listing;
 use crate::whisper::Whisper;
 use crate::{game, game_active, hotkeys, notes, preset_list, scroll, App};
@@ -65,6 +66,7 @@ fn key_help(app: &App) -> String {
         (hotkeys.toggle_notes, "notes"),
         (hotkeys.next_note, "next note"),
         (hotkeys.trade_search, "price check"),
+        (hotkeys.price_check_pinned, "price check, keep open"),
         (hotkeys.quit, "quit"),
     ]
     .into_iter()
@@ -161,14 +163,19 @@ pub fn follow_game(handle: AppHandle) {
         scroll::sync();
         let visible = window(&handle).is_visible().unwrap_or(false);
         let close_list = preset_list::lost_focus(&handle);
+        let close_price = visible && price_moved_away(&handle);
         let notes_changed = notes::is_visible(&handle) != notes::should_be_visible(&handle);
         if close_list
+            || close_price
             || notes_changed
             || visible != should_be_visible(&handle)
             || hotkeys::out_of_date(&handle)
         {
             let main = handle.clone();
             let sent = handle.run_on_main_thread(move || {
+                if close_price {
+                    close(&main);
+                }
                 if close_list {
                     // The user moved to another window; leave the focus where they put it.
                     preset_list::close(&main, false);
@@ -219,9 +226,56 @@ pub fn show_helper(handle: &AppHandle, message: String, helper: TradeHelp) {
     );
 }
 
+/// Shows a price check's result, which closes by itself when the mouse moves away unless
+/// `pinned`. Call on the main thread.
+pub fn show_price_check(
+    handle: &AppHandle,
+    message: String,
+    item: Option<String>,
+    prices: Option<PriceCheck>,
+    pinned: bool,
+) {
+    show_prices(handle, message, item, prices);
+    *handle.state::<App>().price_watch.lock().unwrap() =
+        game::cursor().map(|from| Watch { from, pinned });
+}
+
+/// Whether the shown price check should close because the mouse moved away.
+fn price_moved_away(handle: &AppHandle) -> bool {
+    let watch = *handle.state::<App>().price_watch.lock().unwrap();
+    match (watch, game::cursor()) {
+        (Some(watch), Some(mouse)) => price_close::moved_away(&watch, mouse),
+        _ => false,
+    }
+}
+
+/// Whether a press of a price check key should close the shown result instead of checking
+/// again. Closes it if so.
+pub fn close_price_check_on_press(handle: &AppHandle, pinned_key: bool) -> bool {
+    let watch = *handle.state::<App>().price_watch.lock().unwrap();
+    let closes = match (watch, game::cursor()) {
+        (Some(watch), Some(mouse)) => price_close::press_closes(&watch, mouse, pinned_key),
+        _ => false,
+    };
+    if closes {
+        close(handle);
+    }
+    closes
+}
+
+/// Hides the overlay after a price check. Call on the main thread.
+fn close(handle: &AppHandle) {
+    let app = handle.state::<App>();
+    *app.price_watch.lock().unwrap() = None;
+    app.wanted.store(false, Ordering::SeqCst);
+    update(handle);
+}
+
 /// Replaces the report and turns the overlay on. Call on the main thread.
 fn put(handle: &AppHandle, report: Report) {
     let app = handle.state::<App>();
+    // Anything new on the panel stops the price check's closing rule.
+    *app.price_watch.lock().unwrap() = None;
     *app.report.lock().unwrap() = report;
     app.wanted.store(true, Ordering::SeqCst);
     refresh(handle);
@@ -233,9 +287,8 @@ pub fn toggle(handle: &AppHandle) {
     if !game::is_foreground() {
         return;
     }
-    handle
-        .state::<App>()
-        .wanted
-        .fetch_xor(true, Ordering::SeqCst);
+    let app = handle.state::<App>();
+    *app.price_watch.lock().unwrap() = None;
+    app.wanted.fetch_xor(true, Ordering::SeqCst);
     update(handle);
 }

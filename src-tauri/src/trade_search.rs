@@ -146,10 +146,19 @@ fn market(handle: &AppHandle, search: &Search, listings: &[Listing]) -> Option<H
     .filter(|help| help.market.is_some())
 }
 
-pub fn on_hotkey(handle: AppHandle) {
+/// `pinned`: the keep-open key, whose result stays until pressed again. Call on the main
+/// thread (the hotkey handler).
+pub fn on_hotkey(handle: AppHandle, pinned: bool) {
     // Outside the game, do nothing at all.
     // Shares the item copy's guard, so F7 and this key never copy at the same time.
-    if !game::is_foreground() || handle.state::<App>().copying.swap(true, Ordering::SeqCst) {
+    if !game::is_foreground() {
+        return;
+    }
+    // Pressing again where the result showed closes it; nothing is sent to the game.
+    if overlay::close_price_check_on_press(&handle, pinned) {
+        return;
+    }
+    if handle.state::<App>().copying.swap(true, Ordering::SeqCst) {
         return;
     }
     // Copying and the request must not block the main thread.
@@ -157,7 +166,8 @@ pub fn on_hotkey(handle: AppHandle) {
         let done = run(&handle);
         handle.state::<App>().copying.store(false, Ordering::SeqCst);
         let main = handle.clone();
-        let shown = move || overlay::show_prices(&main, done.message, done.item, done.prices);
+        let shown =
+            move || overlay::show_price_check(&main, done.message, done.item, done.prices, pinned);
         if let Err(error) = handle.run_on_main_thread(shown) {
             eprintln!("could not update the overlay: {error}");
         }

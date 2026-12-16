@@ -19,8 +19,12 @@ pub struct Hotkeys {
     pub toggle_notes: String,
     /// Switches the shown note to the next one. Not set by default.
     pub next_note: String,
-    /// Copies the hovered item and opens a trade search for it.
+    /// Copies the hovered item and opens a trade search for it. The result closes when the
+    /// mouse moves away.
     pub trade_search: String,
+    /// The same price check, but the result stays until this key, or the show/hide key,
+    /// is pressed again.
+    pub price_check_pinned: String,
     pub quit: String,
 }
 
@@ -32,7 +36,9 @@ impl Default for Hotkeys {
             open_presets: "F8".into(),
             toggle_notes: "F9".into(),
             next_note: String::new(),
-            trade_search: "F10".into(),
+            // Ctrl+D, as in Exiled Exchange 2 and Awakened PoE Trade (2026-12-16).
+            trade_search: "Ctrl+KeyD".into(),
+            price_check_pinned: "Ctrl+Alt+KeyD".into(),
             quit: "Ctrl+Shift+F6".into(),
         }
     }
@@ -358,7 +364,8 @@ Then the Grelwood"
         assert_eq!(settings.trade.log_path, "");
         assert!(settings.economy.starred.is_empty());
         assert_eq!(settings.economy.unit, "");
-        assert_eq!(settings.hotkeys.trade_search, "F10");
+        assert_eq!(settings.hotkeys.trade_search, "Ctrl+KeyD");
+        assert_eq!(settings.hotkeys.price_check_pinned, "Ctrl+Alt+KeyD");
     }
 
     #[test]

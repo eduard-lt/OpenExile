@@ -27,3 +27,15 @@ page for the same item helps.
 - [ ] Turn **Price check in the overlay** off. F10 opens the search as a link in the
       browser only (as in 0.1), and the overlay says so.
 - [ ] Turn both back as you like them.
+
+## 3. Closing and keys
+
+- [ ] On the **Hotkeys** page, press **Use these keys** under "New price check keys". The
+      price check is now Ctrl+D and the keep-open check Ctrl+Alt+D; your other keys did
+      not change.
+- [ ] Ctrl+D over an item: the result shows. Move the mouse a little (within one cell): it
+      stays. Move it about two cells away: it closes.
+- [ ] Ctrl+D, then Ctrl+D again without moving: it closes. Ctrl+D over the next item in
+      the inventory: it checks that item instead.
+- [ ] Ctrl+Alt+D: the result stays wherever the mouse goes, until Ctrl+Alt+D or F6.
+- [ ] Note whether 150 px feels too short or too long at your resolution.

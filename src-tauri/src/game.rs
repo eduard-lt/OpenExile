@@ -20,8 +20,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_CONTROL, VK_LEFT, VK_LWIN, VK_MENU, VK_RIGHT, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetClientRect, GetForegroundWindow, GetWindowThreadProcessId, IsIconic,
-    SetForegroundWindow,
+    FindWindowW, GetClientRect, GetCursorPos, GetForegroundWindow, GetWindowThreadProcessId,
+    IsIconic, SetForegroundWindow,
 };
 
 use crate::settings::HeldKey;
@@ -67,6 +67,14 @@ pub fn exe_path() -> Option<PathBuf> {
     Some(PathBuf::from(String::from_utf16_lossy(
         &buffer[..length as usize],
     )))
+}
+
+/// Where the mouse pointer is, in physical screen pixels. Asks Windows only; nothing is
+/// read from the screen. Used to close the price check when the mouse moves away.
+pub fn cursor() -> Option<(i32, i32)> {
+    let mut point = POINT::default();
+    unsafe { GetCursorPos(&mut point) }.ok()?;
+    Some((point.x, point.y))
 }
 
 pub fn is_foreground() -> bool {

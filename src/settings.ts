@@ -14,6 +14,7 @@ export interface Settings {
     toggleNotes: string;
     nextNote: string;
     tradeSearch: string;
+    priceCheckPinned: string;
     quit: string;
   };
   closeToTray: boolean;
@@ -64,8 +65,26 @@ export const actions: { id: ActionId; name: string; help: string; page?: string 
   {
     id: "tradeSearch",
     name: "Price check hovered item",
-    help: "Sends one Ctrl+C to the game, searches the trade site for the item once and shows the cheapest listings in the overlay.",
+    help: "Sends one Ctrl+C to the game, searches the trade site for the item once and shows the cheapest listings in the overlay. The result closes when you move the mouse away, or press the key again on the same spot.",
+    page: "trade",
+  },
+  {
+    id: "priceCheckPinned",
+    name: "Price check, keep open",
+    help: "The same price check, but the result stays until you press this key again (or show/hide).",
     page: "trade",
   },
   { id: "quit", name: "Quit OpenExile", help: "Same as Quit in the tray menu." },
 ];
+
+/** The keys a new install starts with. Mirrors `Hotkeys::default` in settings.rs. */
+export const defaultHotkeys: Settings["hotkeys"] = {
+  toggleOverlay: "F6",
+  copyItem: "F7",
+  openPresets: "F8",
+  toggleNotes: "F9",
+  nextNote: "",
+  tradeSearch: "Ctrl+KeyD",
+  priceCheckPinned: "Ctrl+Alt+KeyD",
+  quit: "Ctrl+Shift+F6",
+};

@@ -14,6 +14,7 @@ mod log_tail;
 mod notes;
 mod overlay;
 mod preset_list;
+mod price_close;
 mod scroll;
 mod settings;
 mod trade;
@@ -51,6 +52,8 @@ pub struct App {
     wanted: AtomicBool,
     /// Stops a second copy from starting while one is running.
     copying: AtomicBool,
+    /// The shown price check result, while it may close by itself.
+    price_watch: Mutex<Option<price_close::Watch>>,
     preset_list: preset_list::ListState,
     notes: notes::NotesState,
 }
@@ -121,7 +124,10 @@ pub fn run() {
                         Some(Action::OpenPresets) => preset_list::toggle(handle),
                         Some(Action::ToggleNotes) => notes::toggle(handle),
                         Some(Action::NextNote) => notes::next(handle),
-                        Some(Action::TradeSearch) => trade_search::on_hotkey(handle.clone()),
+                        Some(Action::TradeSearch) => trade_search::on_hotkey(handle.clone(), false),
+                        Some(Action::PriceCheckPinned) => {
+                            trade_search::on_hotkey(handle.clone(), true)
+                        }
                         Some(Action::Quit) => handle.exit(0),
                         None => {}
                     }
@@ -174,6 +180,7 @@ pub fn run() {
                 panel: Mutex::default(),
                 wanted: AtomicBool::new(false),
                 copying: AtomicBool::new(false),
+                price_watch: Mutex::default(),
                 preset_list: Default::default(),
                 notes: Default::default(),
             });

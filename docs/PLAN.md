@@ -464,6 +464,22 @@ request because the price client cannot be tested without a page.
   know. The league was 5 days old, so the trend skips the days before its first price.
 - Checklist: [ECONOMY-TEST.md](ECONOMY-TEST.md).
 
+#### Price check closing and keys
+
+**Status: built, waiting for the owner's test.** Owner (2026-12-16): should the result go
+away by itself, how to close it, and better keys, looking at Exiled Exchange 2 (MIT; we
+took the behaviour, not code).
+
+- The result closes when the mouse moves more than 150 px from where it was when the
+  result showed (Windows is asked for the mouse position only), or when the key is
+  pressed again within 24 px of that spot. Farther away, the key checks the new item.
+- A second key, "Price check, keep open", shows a result that stays until that key or
+  show/hide is pressed.
+- Esc does not close it: catching Esc would take it from the game too.
+- New defaults: Ctrl+D price check, Ctrl+Alt+D keep open, as in Exiled Exchange 2 and
+  Awakened PoE Trade. Other keys stay F6 to F9. Saved settings keep their keys; the
+  Hotkeys page offers "Use these keys" for the two price check keys.
+
 #### Economy page, round 2
 
 **Status: built, waiting for the owner's test.** Owner (2026-12-16): "the economy tab needs

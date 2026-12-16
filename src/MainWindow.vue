@@ -8,7 +8,7 @@ import { searchItems } from "./regex/items.ts";
 import type { Preset } from "./regex/presets.ts";
 import type { Favorite } from "./quick/favorites.ts";
 import type { Note } from "./quick/notes.ts";
-import type { ActionId, Settings, Status } from "./settings.ts";
+import { defaultHotkeys, type ActionId, type Settings, type Status } from "./settings.ts";
 import FavoritesPage from "./FavoritesPage.vue";
 import GearBuilder from "./GearBuilder.vue";
 import NotesPage from "./NotesPage.vue";
@@ -176,7 +176,20 @@ onMounted(async () => {
         :settings="settings"
         @save="patch({ scroll: $event })"
       />
-      <HotkeysPage v-else-if="page === 'hotkeys'" :settings="settings" @change="setHotkey" />
+      <HotkeysPage
+        v-else-if="page === 'hotkeys'"
+        :settings="settings"
+        @change="setHotkey"
+        @reset="
+          patch({
+            hotkeys: {
+              ...settings.hotkeys,
+              tradeSearch: defaultHotkeys.tradeSearch,
+              priceCheckPinned: defaultHotkeys.priceCheckPinned,
+            },
+          })
+        "
+      />
       <SettingsPage
         v-else-if="page === 'settings'"
         :settings="settings"
