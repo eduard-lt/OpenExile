@@ -62,6 +62,23 @@
         "backgroundColor": "#0f0c0a"
       },
       {
+        "label": "pricecheck",
+        "create": false,
+        "url": "price-check.html",
+        "title": "OpenExile price check",
+        "width": 460,
+        "height": 560,
+        "decorations": false,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "focus": false,
+        "visible": false,
+        "theme": "Dark",
+        "backgroundColor": "#0f0c0a"
+      },
+      {
         "label": "main",
         "create": false,
         "url": "main.html",

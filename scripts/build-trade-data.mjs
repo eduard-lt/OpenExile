@@ -1,4 +1,5 @@
-// Builds src-tauri/data/trade.json: the trade site's searchable explicit stats and its
+// Builds src-tauri/data/trade.json: the trade site's searchable modifier stats (explicit,
+// implicit, enchant and rune) and its
 // item base types and unique names, so the item trade search can build a search without
 // asking the trade site for them each time. Run by hand after a game update:
 // `npm run trade-data`. The output is committed and shipped with the app.
@@ -21,9 +22,14 @@ async function fetchJson(path) {
 const stats = await fetchJson("stats");
 const items = await fetchJson("items");
 
-const explicit = stats.result.find((group) => group.id === "explicit").entries;
-// Stats with a fixed list of options (such as "Allocates #") cannot be matched from text.
-const statList = explicit.filter((entry) => !entry.option).map(({ id, text }) => [id, text]);
+// The stat groups the price check matches modifier lines against (see trade.rs).
+const GROUPS = ["explicit", "implicit", "enchant", "rune"];
+const statList = stats.result
+  .filter((group) => GROUPS.includes(group.id))
+  .flatMap((group) => group.entries)
+  // Stats with a fixed list of options (such as "Allocates #") cannot be matched from text.
+  .filter((entry) => !entry.option)
+  .map(({ id, text }) => [id, text]);
 
 const bases = new Set();
 const uniques = new Map();

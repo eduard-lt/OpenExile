@@ -1,0 +1,227 @@
+//! The price check you can click (the keep-open key, Ctrl+Alt+D by default): the item's
+//! modifiers with a switch and min and max for each, the item filters, and the listings.
+//!
+//! Like the preset list, it is its own window that takes the focus while open (clicks and
+//! typing in the min and max fields need it) and gives the focus back to the game when it
+//! closes: on Esc, on the key again, or when the player clicks another window. The quick
+//! price check (Ctrl+D) stays in the click-through overlay.
+//!
+//! Each click on Search sends one search and one fetch, like one key press, never retried
+//! (docs/RULES.md). Open on trade site sends nothing: the search goes in a link.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
+use windows::Win32::Foundation::HWND;
+
+use crate::overlay::PriceCheck;
+use crate::trade::Search;
+use crate::{game, App};
+
+/// What the window keeps while the app runs.
+#[derive(Default)]
+pub struct WindowState {
+    open: AtomicBool,
+    /// Whether the open window has been the active window; only then does losing the
+    /// focus close it.
+    had_focus: AtomicBool,
+    /// Size of the panel as its page last measured it, in unscaled (CSS) pixels.
+    panel: Mutex<Option<(f64, f64)>>,
+    /// Which side of the game it sits on: true for the right half.
+    right: AtomicBool,
+    shown: Mutex<Option<Opened>>,
+}
+
+/// What the window shows. Mirrors `Opened` in src/price-check.ts.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Opened {
+    /// The item's name as copied, for the header.
+    pub title: String,
+    pub search: Search,
+    pub message: String,
+    pub prices: Option<PriceCheck>,
+    /// Whether Search sends the search from the app (API on) or opens the trade site.
+    pub api: bool,
+}
+
+/// Used until the page has measured itself.
+const FIRST_SIZE: (f64, f64) = (460.0, 560.0);
+
+fn window(handle: &AppHandle) -> WebviewWindow {
+    handle
+        .get_webview_window("pricecheck")
+        .expect("the pricecheck window is declared in tauri.conf.json")
+}
+
+fn state(handle: &AppHandle) -> &WindowState {
+    &handle.state::<App>().inner().price_window
+}
+
+fn hwnd(handle: &AppHandle) -> Option<HWND> {
+    window(handle).hwnd().ok().map(|hwnd| HWND(hwnd.0))
+}
+
+pub fn is_open(handle: &AppHandle) -> bool {
+    state(handle).open.load(Ordering::SeqCst)
+}
+
+/// Whether the window is open and is the active window.
+pub fn has_focus(handle: &AppHandle) -> bool {
+    is_open(handle) && hwnd(handle).is_some_and(game::is_active)
+}
+
+/// The window's place in physical pixels: on the half of the game away from the item
+/// (the mouse), a little below the top, at most the game's height less a margin.
+/// `area` and the result are (x, y, width, height).
+fn beside(area: (i32, i32, u32, u32), wanted: (u32, u32), right: bool) -> (i32, i32, u32, u32) {
+    let (x, y, area_width, area_height) = area;
+    let margin = area_height / 20;
+    let width = wanted.0.min(area_width / 2);
+    let height = wanted.1.min(area_height.saturating_sub(margin * 2));
+    let left = if right {
+        x + i32::try_from(area_width - width - margin.min(area_width - width)).unwrap_or(0)
+    } else {
+        x + i32::try_from(margin.min(area_width / 2 - width)).unwrap_or(0)
+    };
+    (left, y + i32::try_from(margin).unwrap_or(0), width, height)
+}
+
+fn place(
+    window: &WebviewWindow,
+    area: &game::Area,
+    panel: (f64, f64),
+    right: bool,
+) -> tauri::Result<()> {
+    // Move onto the game's monitor first: its scaling decides the size in pixels.
+    window.set_position(PhysicalPosition::new(area.x, area.y))?;
+    let scale = window.scale_factor()?;
+    let pixels = |length: f64| (length * scale).ceil() as u32;
+    let (x, y, width, height) = beside(
+        (area.x, area.y, area.width, area.height),
+        (pixels(panel.0), pixels(panel.1)),
+        right,
+    );
+    let (position, size) = (
+        PhysicalPosition::new(x, y),
+        PhysicalSize::new(width, height),
+    );
+    window.set_size(size)?;
+    window.set_position(position)?;
+    // Moving to a monitor with other scaling can resize the window, so apply both again.
+    window.set_size(size)?;
+    window.set_position(position)
+}
+
+/// Opens the window over the game with a price check. Call on the main thread.
+pub fn open(handle: &AppHandle, opened: Opened) {
+    let Some(area) = game::area() else {
+        return;
+    };
+    // Sent first, so the page shows this item by the time the window is up.
+    if let Err(error) = handle.emit_to("pricecheck", "price-check://opened", opened.clone()) {
+        eprintln!("could not send the price check: {error}");
+    }
+    let shown = state(handle);
+    *shown.shown.lock().unwrap() = Some(opened);
+    shown.had_focus.store(false, Ordering::SeqCst);
+    shown.open.store(true, Ordering::SeqCst);
+    // The item is under the mouse, so the window goes to the other half.
+    let middle = area.x + i32::try_from(area.width / 2).unwrap_or(0);
+    let right = game::cursor().is_none_or(|(x, _)| x < middle);
+    shown.right.store(right, Ordering::SeqCst);
+    let window = window(handle);
+    let panel = shown.panel.lock().unwrap().unwrap_or(FIRST_SIZE);
+    let result = place(&window, &area, panel, right)
+        .and_then(|()| window.show())
+        .and_then(|()| window.set_always_on_top(true));
+    if let Err(error) = result {
+        eprintln!("could not open the price check: {error}");
+    }
+    // Windows lets the app that just received the hotkey take the focus.
+    if !hwnd(handle).is_some_and(game::activate) {
+        eprintln!("Windows did not let the price check take the focus");
+    }
+}
+
+/// Hides the window. With `give_back`, the game becomes the active window again first.
+pub fn close(handle: &AppHandle, give_back: bool) {
+    if !state(handle).open.swap(false, Ordering::SeqCst) {
+        return;
+    }
+    if give_back && !game::focus() {
+        eprintln!("could not give the focus back to the game");
+    }
+    if let Err(error) = window(handle).hide() {
+        eprintln!("could not hide the price check: {error}");
+    }
+}
+
+/// Called from the overlay's loop, off the main thread. True when the player has moved
+/// to another window, so the price check should close.
+pub fn lost_focus(handle: &AppHandle) -> bool {
+    let shown = state(handle);
+    if !shown.open.load(Ordering::SeqCst) {
+        return false;
+    }
+    if has_focus(handle) {
+        shown.had_focus.store(true, Ordering::SeqCst);
+        return false;
+    }
+    shown.had_focus.load(Ordering::SeqCst)
+}
+
+/// What the window shows now, for a page that loads after it opened.
+#[tauri::command]
+pub fn price_check_current(handle: AppHandle) -> Option<Opened> {
+    state(&handle).shown.lock().unwrap().clone()
+}
+
+/// Esc in the window.
+#[tauri::command]
+pub fn price_check_close(handle: AppHandle) {
+    close(&handle, true);
+}
+
+/// The page reports how big the panel is, so the window fits it.
+#[tauri::command]
+pub fn price_check_size(handle: AppHandle, width: f64, height: f64) {
+    let shown = state(&handle);
+    *shown.panel.lock().unwrap() = Some((width, height));
+    if !shown.open.load(Ordering::SeqCst) {
+        return;
+    }
+    let right = shown.right.load(Ordering::SeqCst);
+    if let Some(area) = game::area() {
+        if let Err(error) = place(&window(&handle), &area, (width, height), right) {
+            eprintln!("could not resize the price check: {error}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sits_on_the_half_away_from_the_item() {
+        // 1920x1080 game: margin 54 px.
+        assert_eq!(
+            beside((0, 0, 1920, 1080), (460, 560), true),
+            (1920 - 460 - 54, 54, 460, 560)
+        );
+        assert_eq!(
+            beside((100, 0, 1920, 1080), (460, 560), false),
+            (154, 54, 460, 560)
+        );
+    }
+
+    #[test]
+    fn never_wider_than_half_the_game_or_taller_than_it() {
+        let (x, y, width, height) = beside((0, 0, 800, 600), (900, 2000), true);
+        assert_eq!((width, height), (400, 600 - 60));
+        assert_eq!((x, y), (370, 30));
+    }
+}

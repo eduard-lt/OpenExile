@@ -487,6 +487,34 @@ took the behaviour, not code).
   corrupted items are searched among corrupted ones only (and others among uncorrupted),
   and a magic or rare item matched by base type alone says "Loose match" in yellow.
 
+#### Price check you can click (Awakened PoE Trade features, part 1)
+
+**Status: built, waiting for the owner's test.** Owner (2026-12-16): "awaken poe trade
+allows you to enable disable mods on an item, we should implement all the features it
+has". Plan in three parts, one PR each:
+
+1. **Built here.** Ctrl+Alt+D (was "keep open") opens a price check window over the
+   game, on the half away from the item. It takes the focus like the preset list; Esc,
+   the key again or a click in the game closes it and gives the focus back. Ctrl+D stays
+   the quick look in the click-through overlay.
+   - Every modifier line is listed in the item's order: explicit ones start on with
+     their roll as the min (as before), implicit, rune and enchant ones start off,
+     uniques' modifiers start off (uniques are found by name), and lines the trade site
+     has no stat for are shown dashed. Click a line to turn it on or off; min and max
+     can be typed.
+   - Item filters, shown only for numbers the item has: item level, quality, rune
+     sockets, gem level and waystone tier (gem level and waystone tier start on),
+     corrupted (either, yes, no), and the item's base or any base of its class.
+   - Search sends one search and one fetch (docs/RULES.md); Open on trade site puts
+     the same search in a link. In link mode the window opens without searching.
+   - Implicit, rune and enchant stats: `npm run trade-data` now keeps them. Until it is
+     run again after a game update, they use the explicit stat's number (the trade
+     site uses the same number for every kind).
+2. Listing filters (instant buyout or in person, online only), seller and age, bulk
+   exchange for currency stacks.
+3. Pseudo totals (total resistances, total life), modifier tiers, wiki and poe2db
+   links, search history.
+
 #### Economy page, round 2
 
 **Status: built, waiting for the owner's test.** Owner (2026-12-16): "the economy tab needs

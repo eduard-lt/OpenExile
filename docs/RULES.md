@@ -29,6 +29,11 @@ Source: [GGG developer docs](https://www.pathofexile.com/developer/docs), read o
   per manual key press, never retried; nothing sent while either endpoint's rate-limit
   headers say to wait; User-Agent, no login, no cookies; a setting turns it off. See
   [ROADMAP-ECONOMY-AI.md](ROADMAP-ECONOMY-AI.md).
+- **Decided (owner, 2026-12-16):** the price check gets the features of Awakened PoE
+  Trade and Exiled Exchange 2, starting with turning modifiers on and off before
+  searching. In the price check window, each click on Search is a manual action like a
+  key press: one search and one fetch, never retried, under the same limits. Changing
+  a modifier or filter sends nothing by itself. Open on trade site only opens a link.
 - **Decided (owner, 2026-12-16):** the trading helper may follow the game log
   (`Client.txt`) to show a pop-up when a trade whisper arrives. Exception to "logs read
   once per key press", for this use only: only new lines are read, only trade whispers

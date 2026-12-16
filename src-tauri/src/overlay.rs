@@ -11,7 +11,7 @@ use crate::economy_api::Help;
 use crate::price_close::{self, Watch};
 use crate::trade::Listing;
 use crate::whisper::Whisper;
-use crate::{game, game_active, hotkeys, notes, preset_list, scroll, App};
+use crate::{game, game_active, hotkeys, notes, preset_list, price_window, scroll, App};
 
 /// What the overlay page shows. Mirrors `Report` in src/Overlay.vue.
 #[derive(Clone, Serialize)]
@@ -66,7 +66,7 @@ fn key_help(app: &App) -> String {
         (hotkeys.toggle_notes, "notes"),
         (hotkeys.next_note, "next note"),
         (hotkeys.trade_search, "price check"),
-        (hotkeys.price_check_pinned, "price check, keep open"),
+        (hotkeys.price_check_pinned, "price check you can click"),
         (hotkeys.quit, "quit"),
     ]
     .into_iter()
@@ -163,9 +163,11 @@ pub fn follow_game(handle: AppHandle) {
         scroll::sync();
         let visible = window(&handle).is_visible().unwrap_or(false);
         let close_list = preset_list::lost_focus(&handle);
+        let close_window = price_window::lost_focus(&handle);
         let close_price = visible && price_moved_away(&handle);
         let notes_changed = notes::is_visible(&handle) != notes::should_be_visible(&handle);
         if close_list
+            || close_window
             || close_price
             || notes_changed
             || visible != should_be_visible(&handle)
@@ -179,6 +181,9 @@ pub fn follow_game(handle: AppHandle) {
                 if close_list {
                     // The user moved to another window; leave the focus where they put it.
                     preset_list::close(&main, false);
+                }
+                if close_window {
+                    price_window::close(&main, false);
                 }
                 hotkeys::sync(&main);
                 update(&main);

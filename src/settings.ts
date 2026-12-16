@@ -70,8 +70,8 @@ export const actions: { id: ActionId; name: string; help: string; page?: string 
   },
   {
     id: "priceCheckPinned",
-    name: "Price check, keep open",
-    help: "The same price check, but the result stays until you press this key again (or show/hide).",
+    name: "Price check you can click",
+    help: "Opens a price check window over the game: turn modifiers on and off, change their min and max and the item filters, and search again. Esc, this key again or a click in the game closes it.",
     page: "trade",
   },
   { id: "quit", name: "Quit OpenExile", help: "Same as Quit in the tray menu." },

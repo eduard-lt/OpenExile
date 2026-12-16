@@ -72,3 +72,131 @@ export function summary(check: PriceCheck): string {
   const shown = sorted.length === check.total ? `${check.total} listed` : `${sorted.length} of ${check.total.toLocaleString("en-US")} listed`;
   return `Cheapest ${formatAmount(sorted[0])} · ${shown}`;
 }
+
+// ---- The price check you can click (src/PriceCheckWindow.vue, src-tauri/src/price_window.rs)
+
+/** One modifier of the item. Mirrors `StatFilter` in src-tauri/src/trade.rs. */
+export interface StatFilter {
+  /** The trade site's stat id; empty when the site has no stat for the line. */
+  id: string;
+  text: string;
+  /** "explicit", "implicit", "rune", "enchant", "fractured" or "desecrated". */
+  kind: string;
+  /** The rolled value as the trade site counts it. */
+  value: number | null;
+  min: number | null;
+  max: number | null;
+  enabled: boolean;
+}
+
+/** Mirrors `ItemInfo` in src-tauri/src/trade.rs. */
+export interface ItemInfo {
+  itemClass: string | null;
+  category: string | null;
+  itemLevel: number | null;
+  quality: number | null;
+  runeSockets: number | null;
+  gemLevel: number | null;
+  waystoneTier: number | null;
+}
+
+/** Mirrors `Filters` in src-tauri/src/trade.rs. A null leaves that filter out. */
+export interface ItemFilters {
+  anyBase: boolean;
+  itemLevel: number | null;
+  quality: number | null;
+  runeSockets: number | null;
+  gemLevel: number | null;
+  waystoneTier: number | null;
+  corrupted: boolean | null;
+}
+
+/** Mirrors `Search` in src-tauri/src/trade.rs. */
+export interface Search {
+  name: string | null;
+  base: string;
+  unique: boolean | null;
+  stats: StatFilter[];
+  skipped: number;
+  corrupted: boolean;
+  info: ItemInfo;
+  filters: ItemFilters;
+}
+
+/** Mirrors `Opened` in src-tauri/src/price_window.rs. */
+export interface Opened {
+  title: string;
+  search: Search;
+  message: string;
+  prices: PriceCheck | null;
+  api: boolean;
+}
+
+/** Mirrors `Checked` in src-tauri/src/trade_search.rs. */
+export interface Checked {
+  message: string;
+  prices: PriceCheck | null;
+}
+
+/** The numeric item filters, in the order the window lists them. */
+export type NumberFilter = "itemLevel" | "quality" | "runeSockets" | "gemLevel" | "waystoneTier";
+
+export const NUMBER_FILTERS: { key: NumberFilter; label: string }[] = [
+  { key: "itemLevel", label: "Item level" },
+  { key: "quality", label: "Quality" },
+  { key: "runeSockets", label: "Rune sockets" },
+  { key: "gemLevel", label: "Gem level" },
+  { key: "waystoneTier", label: "Waystone tier" },
+];
+
+/** The numeric filters this item has a value for, so only those are shown. */
+export function itemNumberFilters(info: ItemInfo): { key: NumberFilter; label: string; value: number }[] {
+  return NUMBER_FILTERS.flatMap((filter) => {
+    const value = info[filter.key];
+    return value === null ? [] : [{ ...filter, value }];
+  });
+}
+
+/** The small tag before a modifier; plain explicit modifiers have none. */
+export function kindTag(kind: string): string {
+  return kind === "explicit" ? "" : kind;
+}
+
+/** Whether the player can search for this modifier. */
+export function searchable(stat: StatFilter): boolean {
+  return stat.id !== "";
+}
+
+/** Reads a min or max field: empty or not a number means no limit. */
+export function readNumber(text: string): number | null {
+  const trimmed = text.trim().replace(",", ".");
+  if (trimmed === "") return null;
+  const value = Number(trimmed);
+  return Number.isFinite(value) ? value : null;
+}
+
+/** A number for a min or max field: no trailing zeros, at most two decimals. */
+export function showNumber(value: number | null): string {
+  return value === null ? "" : String(Math.round(value * 100) / 100);
+}
+
+/** How many modifiers the search uses, for the Search button. */
+export function searchedCount(search: Search): number {
+  return search.stats.filter((stat) => stat.enabled && searchable(stat)).length;
+}
+
+/**
+ * Turns a modifier on with its rolled value as the min, the way the price check starts.
+ * A modifier searched by a max ("reduced") keeps that max.
+ */
+export function turnOn(stat: StatFilter): StatFilter {
+  if (stat.min !== null || stat.max !== null || stat.value === null) return { ...stat, enabled: true };
+  return stat.value < 0 ? { ...stat, enabled: true, max: stat.value } : { ...stat, enabled: true, min: stat.value };
+}
+
+/** "Search 3 modifiers", "Search by base type only". */
+export function searchLabel(search: Search): string {
+  const count = searchedCount(search);
+  if (count === 0) return search.name ? "Search by name" : "Search by base type";
+  return count === 1 ? "Search 1 modifier" : `Search ${count} modifiers`;
+}

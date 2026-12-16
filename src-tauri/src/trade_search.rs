@@ -3,14 +3,20 @@
 //! sends that search and one fetch of the cheapest listings, and shows them in the
 //! overlay; the trade site opens in the browser only if the player asked for that too.
 //! With the API off, the search goes inside a link that opens in the browser.
+//!
+//! The keep-open key opens the price check you can click instead (price_window.rs), where
+//! the player turns modifiers on and off and searches again.
 
 use std::sync::atomic::Ordering;
 use std::thread;
 
+use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 use crate::economy_api::{self, Help};
 use crate::overlay::PriceCheck;
+use crate::price_window::{self, Opened};
+use crate::settings::Trade;
 use crate::trade::{Listing, Search};
 use crate::{game, item_copy, links, overlay, trade, trade_api, App};
 
@@ -31,20 +37,8 @@ impl Done {
     }
 }
 
-fn run(handle: &AppHandle) -> Done {
-    let (item, restored) = match item_copy::copy() {
-        Ok(copied) => copied,
-        Err(reason) => return Done::text(reason.to_string()),
-    };
-    let clipboard = if restored {
-        ""
-    } else {
-        " The previous clipboard could NOT be fully restored."
-    };
-    let search = match trade::parse(&item, trade::index()) {
-        Ok(search) => search,
-        Err(reason) => return Done::text(format!("No trade search: {reason}{clipboard}")),
-    };
+/// The trade settings with the league to search in.
+fn trade_settings(handle: &AppHandle) -> Trade {
     let mut trade = handle.state::<App>().settings.lock().unwrap().trade.clone();
     trade.league = if trade.use_api {
         trade_api::league_for(&trade.league)
@@ -54,37 +48,67 @@ fn run(handle: &AppHandle) -> Done {
     } else {
         trade.league.trim().to_string()
     };
-    let query = trade::query(&search);
-    let mut skipped = match search.skipped {
+    trade
+}
+
+/// Notes about what the search left out, for the message.
+fn left_out(search: &Search) -> String {
+    let mut notes = match search.skipped {
         0 => String::new(),
         1 => " 1 modifier has no trade stat and was left out.".into(),
         n => format!(" {n} modifiers have no trade stat and were left out."),
     };
     // A magic or rare item found by its base alone can be worth far more than these
     // prices (owner's report, 2026-12-16).
-    if search.unique == Some(false) && search.stats.is_empty() {
-        skipped.push_str(" Loose match: searched by base type only, no modifier was matched.");
+    let searched = search
+        .stats
+        .iter()
+        .any(|stat| stat.enabled && !stat.id.is_empty());
+    if search.unique == Some(false) && !searched {
+        notes.push_str(" Loose match: searched by base type only, no modifier was matched.");
     }
+    notes
+}
+
+/// Copies the hovered item (the one thing sent to the game) and reads it.
+fn copy_and_parse() -> Result<(String, Search, &'static str), String> {
+    let (item, restored) = item_copy::copy().map_err(|reason| reason.to_string())?;
+    let clipboard = if restored {
+        ""
+    } else {
+        " The previous clipboard could NOT be fully restored."
+    };
+    match trade::parse(&item, trade::index()) {
+        Ok(search) => Ok((item, search, clipboard)),
+        Err(reason) => Err(format!("No trade search: {reason}{clipboard}")),
+    }
+}
+
+/// Prices a search: in link mode it opens the trade site; with the API it sends one
+/// search and one fetch, never retried (docs/RULES.md). `extra` ends the message.
+fn check(handle: &AppHandle, search: &Search, extra: &str) -> (String, Option<PriceCheck>) {
+    let trade = trade_settings(handle);
+    let query = trade::query(search);
+    let skipped = left_out(search);
 
     if !trade.use_api {
         // Link mode: the app sends nothing; the trade site runs the search in the browser.
         let url = trade::link(&trade.league, &query);
         let what = format!("Trade search opened as a link in {}.", trade.league);
         return match links::open_in_browser(&url) {
-            Ok(()) => Done::text(format!("{what}{skipped}{clipboard}")),
-            Err(reason) => Done::text(format!("{reason}{clipboard}")),
+            Ok(()) => (format!("{what}{skipped}{extra}"), None),
+            Err(reason) => (format!("{reason}{extra}"), None),
         };
     }
 
-    // One search and one fetch per press, never retried (docs/RULES.md).
     let found = match trade_api::search(&trade.league, &query) {
         Ok(found) => found,
         Err(reason) => {
             if trade.open_browser {
                 let _ = links::open_in_browser(&trade::link(&trade.league, &query));
-                return Done::text(format!("Opened as a link instead: {reason}.{clipboard}"));
+                return (format!("Opened as a link instead: {reason}.{extra}"), None);
             }
-            return Done::text(format!("Price check failed: {reason}.{clipboard}"));
+            return (format!("Price check failed: {reason}.{extra}"), None);
         }
     };
     let opened = if trade.open_browser {
@@ -96,41 +120,88 @@ fn run(handle: &AppHandle) -> Done {
         String::new()
     };
     if found.total == 0 {
-        return Done {
-            message: format!(
-                "Price check: nothing listed in {}.{skipped}{opened}{clipboard}",
-                trade.league
-            ),
-            item: Some(item),
-            prices: None,
-        };
+        let message = format!(
+            "Price check: nothing listed in {}.{skipped}{opened}{extra}",
+            trade.league
+        );
+        return (message, None);
     }
     match trade_api::fetch(&found) {
         Ok(listings) => {
-            let market = market(handle, &search, &listings);
-            Done {
-                message: format!(
-                    "Price check: {} found in {}.{skipped}{opened}{clipboard}",
-                    found.total, trade.league
-                ),
-                item: Some(item),
-                prices: Some(PriceCheck {
-                    league: trade.league.clone(),
-                    total: found.total,
-                    listings,
-                    market,
-                }),
-            }
+            let market = market(handle, search, &listings);
+            let message = format!(
+                "Price check: {} found in {}.{skipped}{opened}{extra}",
+                found.total, trade.league
+            );
+            let prices = PriceCheck {
+                league: trade.league.clone(),
+                total: found.total,
+                listings,
+                market,
+            };
+            (message, Some(prices))
         }
-        Err(reason) => Done {
-            message: format!(
-                "Price check: {} found, but the listings could not be read: {reason}.{opened}{clipboard}",
+        Err(reason) => (
+            format!(
+                "Price check: {} found, but the listings could not be read: {reason}.{opened}{extra}",
                 found.total
             ),
-            item: Some(item),
-            prices: None,
-        },
+            None,
+        ),
     }
+}
+
+/// The quick price check (Ctrl+D) for the overlay.
+fn run(handle: &AppHandle) -> Done {
+    let (item, search, clipboard) = match copy_and_parse() {
+        Ok(parsed) => parsed,
+        Err(reason) => return Done::text(reason),
+    };
+    let (message, prices) = check(handle, &search, clipboard);
+    Done {
+        message,
+        item: Some(item),
+        prices,
+    }
+}
+
+/// The item's name as copied: the lines after "Rarity:", joined.
+fn title(item: &str) -> String {
+    let header = item.replace('\r', "");
+    let header = header.split("--------").next().unwrap_or_default();
+    header
+        .lines()
+        .map(str::trim)
+        .filter(|line| {
+            !line.is_empty() && !line.starts_with("Item Class: ") && !line.starts_with("Rarity: ")
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The price check you can click (Ctrl+Alt+D): copies and checks like the quick one, then
+/// opens the window with the item's modifiers. An item that cannot be read goes to the
+/// overlay as a message instead.
+fn run_window(handle: &AppHandle) -> Result<Opened, Done> {
+    let (item, search, clipboard) = copy_and_parse().map_err(Done::text)?;
+    let api = trade_settings(handle).use_api;
+    // In link mode the first search waits for the player's click, so the browser does
+    // not open before the modifiers are chosen.
+    let (message, prices) = if api {
+        check(handle, &search, clipboard)
+    } else {
+        (
+            format!("Choose the modifiers, then open the search on the trade site.{clipboard}"),
+            None,
+        )
+    };
+    Ok(Opened {
+        title: title(&item),
+        search,
+        message,
+        prices,
+        api,
+    })
 }
 
 /// poe2scout's market price for a unique or a currency, next to the listings. Uniques are
@@ -151,16 +222,21 @@ fn market(handle: &AppHandle, search: &Search, listings: &[Listing]) -> Option<H
     .filter(|help| help.market.is_some())
 }
 
-/// `pinned`: the keep-open key, whose result stays until pressed again. Call on the main
-/// thread (the hotkey handler).
+/// `pinned`: the keep-open key, which opens the price check you can click. Call on the
+/// main thread (the hotkey handler).
 pub fn on_hotkey(handle: AppHandle, pinned: bool) {
+    // The keep-open key again, while its window is open, closes it.
+    if pinned && price_window::is_open(&handle) {
+        price_window::close(&handle, true);
+        return;
+    }
     // Outside the game, do nothing at all.
     // Shares the item copy's guard, so F7 and this key never copy at the same time.
     if !game::is_foreground() {
         return;
     }
     // Pressing again where the result showed closes it; nothing is sent to the game.
-    if overlay::close_price_check_on_press(&handle, pinned) {
+    if !pinned && overlay::close_price_check_on_press(&handle, false) {
         return;
     }
     if handle.state::<App>().copying.swap(true, Ordering::SeqCst) {
@@ -168,15 +244,51 @@ pub fn on_hotkey(handle: AppHandle, pinned: bool) {
     }
     // Copying and the request must not block the main thread.
     thread::spawn(move || {
-        let done = run(&handle);
-        handle.state::<App>().copying.store(false, Ordering::SeqCst);
         let main = handle.clone();
-        let shown =
-            move || overlay::show_price_check(&main, done.message, done.item, done.prices, pinned);
+        let shown: Box<dyn FnOnce() + Send> = if pinned {
+            match run_window(&handle) {
+                Ok(opened) => Box::new(move || price_window::open(&main, opened)),
+                Err(done) => Box::new(move || overlay::show(&main, done.message, done.item)),
+            }
+        } else {
+            let done = run(&handle);
+            Box::new(move || {
+                overlay::show_price_check(&main, done.message, done.item, done.prices, false)
+            })
+        };
+        handle.state::<App>().copying.store(false, Ordering::SeqCst);
         if let Err(error) = handle.run_on_main_thread(shown) {
             eprintln!("could not update the overlay: {error}");
         }
     });
+}
+
+/// What Search in the price check window ends with. Mirrors `Checked` in
+/// src/price-check.ts.
+#[derive(Serialize)]
+pub struct Checked {
+    message: String,
+    prices: Option<PriceCheck>,
+}
+
+/// Search in the price check window: one search and one fetch for the modifiers and
+/// filters the player chose, like one key press (docs/RULES.md).
+#[tauri::command]
+pub async fn price_check_search(handle: AppHandle, search: Search) -> Result<Checked, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (message, prices) = check(&handle, &search, "");
+        Checked { message, prices }
+    })
+    .await
+    .map_err(|error| error.to_string())
+}
+
+/// Open on trade site in the price check window: the search goes in a link, so the app
+/// sends nothing; the browser runs it.
+#[tauri::command]
+pub fn price_check_open_site(handle: AppHandle, search: Search) -> Result<(), String> {
+    let trade = trade_settings(&handle);
+    links::open_in_browser(&trade::link(&trade.league, &trade::query(&search)))
 }
 
 /// The trade site's leagues, for the Settings page. Only on the player's click.

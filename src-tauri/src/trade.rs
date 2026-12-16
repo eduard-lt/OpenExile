@@ -24,7 +24,8 @@ pub struct Data {
 }
 
 pub struct Index {
-    stats: HashMap<String, String>,
+    /// (kind, text) to id, where the kind is the id's group ("explicit", "implicit", ...).
+    stats: HashMap<(String, String), String>,
     bases: Vec<String>,
     uniques: Vec<(String, String)>,
 }
@@ -33,14 +34,34 @@ impl Index {
     pub fn new(data: Data) -> Self {
         let mut stats = HashMap::new();
         for (id, text) in data.stats {
+            let kind = id.split_once('.').map_or("explicit", |(kind, _)| kind);
             // Some texts appear twice; the first one is the common one.
-            stats.entry(text).or_insert(id);
+            stats.entry((kind.to_string(), text)).or_insert(id);
         }
         Self {
             stats,
             bases: data.bases,
             uniques: data.uniques,
         }
+    }
+
+    /// The trade site's stat id for a modifier text of one kind. Data made before
+    /// implicit and rune stats were included has explicit stats only; the trade site
+    /// uses the same number for every kind, so the explicit one is renamed then.
+    fn stat(&self, kind: &str, text: &str) -> Option<String> {
+        if let Some(id) = self.stats.get(&(kind.to_string(), text.to_string())) {
+            return Some(id.clone());
+        }
+        if kind == "explicit" || self.stats.keys().any(|(known, _)| known == kind) {
+            return None;
+        }
+        let explicit = self
+            .stats
+            .get(&("explicit".to_string(), text.to_string()))?;
+        let number = explicit
+            .split_once('.')
+            .map_or(explicit.as_str(), |(_, n)| n);
+        Some(format!("{kind}.{number}"))
     }
 
     /// The longest known base type inside a name, such as "Chain Mail" in
@@ -76,14 +97,59 @@ pub fn index() -> &'static Index {
     })
 }
 
-#[derive(Clone, Debug, PartialEq)]
+/// One modifier of the item, which the price check can search for. Mirrors `StatFilter`
+/// in src/price-check.ts.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct StatFilter {
+    /// The trade site's stat id; empty when the site has no stat for the line.
     pub id: String,
+    /// The line as the item shows it, without its mark such as "(implicit)".
+    pub text: String,
+    /// "explicit", "implicit", "rune", "enchant", "fractured" or "desecrated".
+    pub kind: String,
+    /// The rolled value as the trade site counts it (ranges as their average, "reduced"
+    /// as negative "increased"). None for lines without numbers.
+    pub value: Option<f64>,
     pub min: Option<f64>,
     pub max: Option<f64>,
+    /// Whether the search includes it. The player turns modifiers on and off.
+    pub enabled: bool,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+/// The item's own numbers, read from its text, for the filters next to them.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ItemInfo {
+    pub item_class: Option<String>,
+    /// The trade site's category for the item class, such as "armour.chest".
+    pub category: Option<String>,
+    pub item_level: Option<f64>,
+    pub quality: Option<f64>,
+    pub rune_sockets: Option<f64>,
+    pub gem_level: Option<f64>,
+    pub waystone_tier: Option<f64>,
+}
+
+/// Item filters of the search; a None leaves that filter out. Mirrors `ItemFilters` in
+/// src/price-check.ts.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Filters {
+    /// Any base of the item's category instead of its own base type.
+    pub any_base: bool,
+    pub item_level: Option<f64>,
+    pub quality: Option<f64>,
+    pub rune_sockets: Option<f64>,
+    pub gem_level: Option<f64>,
+    pub waystone_tier: Option<f64>,
+    /// Some(true): corrupted only; Some(false): uncorrupted only; None: either.
+    pub corrupted: Option<bool>,
+}
+
+/// Mirrors `Search` in src/price-check.ts.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Search {
     /// Only for uniques.
     pub name: Option<String>,
@@ -91,12 +157,60 @@ pub struct Search {
     /// `Some(true)` for uniques, `Some(false)` for other gear, `None` for the rest
     /// (currency, gems and similar).
     pub unique: Option<bool>,
+    /// Every modifier line in the item's order, matched or not.
     pub stats: Vec<StatFilter>,
     /// Modifier lines that the trade site has no stat for, so they are left out.
     pub skipped: usize,
-    /// The item says "Corrupted": it is searched among corrupted items only, and an
-    /// item without it among uncorrupted ones.
+    /// The item says "Corrupted".
     pub corrupted: bool,
+    pub info: ItemInfo,
+    pub filters: Filters,
+}
+
+/// The trade site's category for a PoE 2 item class ("Item Class: Body Armours").
+pub fn category_for(item_class: &str) -> Option<&'static str> {
+    Some(match item_class {
+        "Amulets" => "accessory.amulet",
+        "Rings" => "accessory.ring",
+        "Belts" => "accessory.belt",
+        "Body Armours" => "armour.chest",
+        "Helmets" => "armour.helmet",
+        "Gloves" => "armour.gloves",
+        "Boots" => "armour.boots",
+        "Shields" => "armour.shield",
+        "Bucklers" => "armour.buckler",
+        "Foci" => "armour.focus",
+        "Quivers" => "armour.quiver",
+        "Bows" => "weapon.bow",
+        "Crossbows" => "weapon.crossbow",
+        "Quarterstaves" => "weapon.warstaff",
+        "Staves" => "weapon.staff",
+        "Wands" => "weapon.wand",
+        "Sceptres" => "weapon.sceptre",
+        "Spears" => "weapon.spear",
+        "Flails" => "weapon.flail",
+        "Claws" => "weapon.claw",
+        "Daggers" => "weapon.dagger",
+        "Talismans" => "weapon.talisman",
+        "Traps" => "weapon.trap",
+        "One Hand Maces" => "weapon.onemace",
+        "Two Hand Maces" => "weapon.twomace",
+        "One Hand Swords" => "weapon.onesword",
+        "Two Hand Swords" => "weapon.twosword",
+        "One Hand Axes" => "weapon.oneaxe",
+        "Two Hand Axes" => "weapon.twoaxe",
+        "Jewels" => "jewel",
+        "Charms" => "flask.charm",
+        "Life Flasks" => "flask.life",
+        "Mana Flasks" => "flask.mana",
+        "Waystones" => "map.waystone",
+        "Tablet" | "Tablets" | "Precursor Tablets" => "map.tablet",
+        "Relics" => "sanctum.relic",
+        "Skill Gems" => "gem.activegem",
+        "Support Gems" => "gem.supportgem",
+        "Meta Gems" => "gem.metagem",
+        _ => return None,
+    })
 }
 
 /// A property line such as "Armour: 120", "Item Level: 45" or "Requirements:", which is
@@ -106,17 +220,35 @@ fn is_property_line(line: &str) -> bool {
     line.ends_with(':') || line.contains(": ")
 }
 
-/// Mods with these marks are not explicit modifiers.
-const OTHER_MODS: [&str; 8] = [
-    "(implicit)",
-    "(rune)",
-    "(enchant)",
-    "(augment)",
-    "(desecrated)",
-    "(fractured)",
-    "(crafted)",
-    "(scourge)",
+/// The marks the game puts after a modifier that is not a plain explicit one, and the
+/// trade site's stat group for each. Fractured and desecrated modifiers are explicit
+/// modifiers on the trade site. None: not searched (no such stats on PoE 2's site).
+const MARKS: [(&str, Option<&str>); 8] = [
+    ("(implicit)", Some("implicit")),
+    ("(rune)", Some("rune")),
+    ("(augment)", Some("rune")),
+    ("(enchant)", Some("enchant")),
+    ("(desecrated)", Some("explicit")),
+    ("(fractured)", Some("explicit")),
+    ("(crafted)", None),
+    ("(scourge)", None),
 ];
+
+/// A line's mark, its search group and the line without the mark.
+fn split_mark(line: &str) -> (&'static str, Option<&'static str>, &str) {
+    for (mark, group) in MARKS {
+        if let Some(text) = line.strip_suffix(mark) {
+            let label = &mark[1..mark.len() - 1];
+            return (label, group, text.trim_end());
+        }
+    }
+    ("explicit", Some("explicit"), line)
+}
+
+/// The first number in a property's value, such as 20 in "+20% (augmented)".
+fn first_number(text: &str) -> Option<f64> {
+    template(text).1.first().copied()
+}
 
 /// Weapons and armour have their own defences or damage; their modifiers for those are
 /// "local" on the trade site.
@@ -161,43 +293,42 @@ pub fn template(line: &str) -> (String, Vec<f64>) {
     (text, values)
 }
 
-/// The trade site's stat for one modifier line, or None if it has none.
-fn stat_for(index: &Index, line: &str, local: bool) -> Option<StatFilter> {
+/// The trade site's stat for one modifier line of a stat group, or None if it has none.
+/// The result is turned on; `parse` decides which ones stay on.
+fn stat_for(index: &Index, line: &str, group: &str, local: bool) -> Option<StatFilter> {
     let (text, values) = template(line);
+    let filter = |id: String, value: Option<f64>, min, max| StatFilter {
+        id,
+        text: line.to_string(),
+        kind: group.to_string(),
+        value,
+        min,
+        max,
+        enabled: true,
+    };
     if values.is_empty() {
         // Lines without numbers (such as "Dazes on Hit") are searched as present.
-        return index.stats.get(&text).map(|id| StatFilter {
-            id: id.clone(),
-            min: None,
-            max: None,
-        });
+        return index
+            .stat(group, &text)
+            .map(|id| filter(id, None, None, None));
     }
     // Ranges such as "Adds 5 to 10" are searched by their average, like the site does.
     let value = values.iter().sum::<f64>() / values.len() as f64;
     let lookup = |text: &str| {
         let local_text = format!("{text} (Local)");
         local
-            .then(|| index.stats.get(&local_text))
+            .then(|| index.stat(group, &local_text))
             .flatten()
-            .or_else(|| index.stats.get(text))
-            .cloned()
+            .or_else(|| index.stat(group, text))
     };
     if let Some(id) = lookup(&text) {
-        return Some(StatFilter {
-            id,
-            min: Some(value),
-            max: None,
-        });
+        return Some(filter(id, Some(value), Some(value), None));
     }
     // "10% reduced X" is listed as "#% increased X" with a negative value.
     for (from, to) in [(" reduced ", " increased "), (" less ", " more ")] {
         if text.contains(from) {
             if let Some(id) = lookup(&text.replacen(from, to, 1)) {
-                return Some(StatFilter {
-                    id,
-                    min: None,
-                    max: Some(-value),
-                });
+                return Some(filter(id, Some(-value), None, Some(-value)));
             }
         }
     }
@@ -271,23 +402,52 @@ pub fn parse(text: &str, index: &Index) -> Result<Search, String> {
         .any(|line| *line == "Corrupted");
     let mut stats = Vec::new();
     let mut skipped = 0;
-    // Uniques are found by name; their modifiers are always the same kind.
-    if identified && unique == Some(false) {
+    if identified && unique.is_some() {
         for section in sections.iter().skip(1) {
             for line in section {
-                if is_property_line(line) || OTHER_MODS.iter().any(|mark| line.ends_with(mark)) {
+                if is_property_line(line) {
                     continue;
                 }
-                match stat_for(index, line, local) {
-                    Some(filter) => stats.push(filter),
+                let (label, group, text) = split_mark(line);
+                let Some(group) = group else { continue };
+                match stat_for(index, text, group, local) {
+                    Some(mut filter) => {
+                        filter.kind = label.to_string();
+                        // Uniques are found by name, so their modifiers start off; implicit
+                        // and rune modifiers come with the base or are added by the
+                        // player, so they start off too.
+                        filter.enabled = unique == Some(false) && group == "explicit";
+                        stats.push(filter);
+                    }
                     // Flavour text, "Corrupted" and similar lines have numbers rarely;
-                    // only lines with numbers count as skipped modifiers.
-                    None if line.chars().any(|c| c.is_ascii_digit()) => skipped += 1,
+                    // only lines with numbers count as unmatched modifiers.
+                    None if text.chars().any(|c| c.is_ascii_digit()) => {
+                        if unique == Some(false) && group == "explicit" {
+                            skipped += 1;
+                        }
+                        stats.push(StatFilter {
+                            id: String::new(),
+                            text: text.to_string(),
+                            kind: label.to_string(),
+                            value: None,
+                            min: None,
+                            max: None,
+                            enabled: false,
+                        });
+                    }
                     None => {}
                 }
             }
         }
     }
+    let info = item_info(header, &sections);
+    let filters = Filters {
+        corrupted: unique.map(|_| corrupted),
+        // A gem's level and a waystone's tier change its price the most.
+        gem_level: info.gem_level,
+        waystone_tier: info.waystone_tier,
+        ..Filters::default()
+    };
     Ok(Search {
         name,
         base,
@@ -295,7 +455,53 @@ pub fn parse(text: &str, index: &Index) -> Result<Search, String> {
         stats,
         skipped,
         corrupted,
+        info,
+        filters,
     })
+}
+
+/// Reads the item class and the numbers the item filters use.
+fn item_info(header: &[&str], sections: &[Vec<&str>]) -> ItemInfo {
+    let item_class = header
+        .iter()
+        .find_map(|line| line.strip_prefix("Item Class: "))
+        .map(str::to_string);
+    let category = item_class
+        .as_deref()
+        .and_then(category_for)
+        .map(str::to_string);
+    let is_gem = item_class
+        .as_deref()
+        .is_some_and(|class| class.ends_with("Gems"));
+    let mut info = ItemInfo {
+        item_class,
+        category,
+        ..ItemInfo::default()
+    };
+    for section in sections.iter().skip(1) {
+        // "Level: 33" under "Requirements:" is the level needed, not the gem's level.
+        let requirements = section
+            .iter()
+            .any(|line| line.starts_with("Requirements") || line.starts_with("Requires"));
+        for line in section {
+            let Some((property, value)) = line.split_once(": ") else {
+                continue;
+            };
+            let number = first_number(value);
+            match property {
+                "Item Level" => info.item_level = number,
+                "Quality" => info.quality = number,
+                "Waystone Tier" => info.waystone_tier = number,
+                "Level" if is_gem && !requirements => info.gem_level = number,
+                "Sockets" => {
+                    let count = value.split_whitespace().count();
+                    info.rune_sockets = (count > 0).then_some(count as f64);
+                }
+                _ => {}
+            }
+        }
+    }
+    info
 }
 
 fn number(value: f64) -> Value {
@@ -306,11 +512,17 @@ fn number(value: f64) -> Value {
     }
 }
 
+fn min(value: f64) -> Value {
+    json!({ "min": number(value) })
+}
+
 /// The search as the trade site reads it: listed items that are online, cheapest first.
+/// Only the modifiers that are turned on and have a trade stat are searched.
 pub fn query(search: &Search) -> Value {
     let filters: Vec<Value> = search
         .stats
         .iter()
+        .filter(|stat| stat.enabled && !stat.id.is_empty())
         .map(|stat| {
             let mut value = serde_json::Map::new();
             if let Some(min) = stat.min {
@@ -326,21 +538,57 @@ pub fn query(search: &Search) -> Value {
             }
         })
         .collect();
+    let chosen = &search.filters;
+    let category = search
+        .info
+        .category
+        .as_ref()
+        .filter(|_| chosen.any_base && search.name.is_none());
     let mut query = json!({
         "status": { "option": "online" },
-        "type": search.base,
         "stats": [{ "type": "and", "filters": filters }],
     });
+    if category.is_none() {
+        query["type"] = json!(search.base);
+    }
     if let Some(name) = &search.name {
         query["name"] = json!(name);
     }
+    let mut groups = serde_json::Map::new();
+    let mut put = |group: &str, name: &str, value: Value| {
+        let entry = groups
+            .entry(group.to_string())
+            .or_insert_with(|| json!({ "filters": {} }));
+        entry["filters"][name] = value;
+    };
     if let Some(unique) = search.unique {
         let option = if unique { "unique" } else { "nonunique" };
-        let corrupted = if search.corrupted { "true" } else { "false" };
-        query["filters"] = json!({
-            "type_filters": { "filters": { "rarity": { "option": option } } },
-            "misc_filters": { "filters": { "corrupted": { "option": corrupted } } },
-        });
+        put("type_filters", "rarity", json!({ "option": option }));
+    }
+    if let Some(category) = category {
+        put("type_filters", "category", json!({ "option": category }));
+    }
+    if let Some(level) = chosen.item_level {
+        put("type_filters", "ilvl", min(level));
+    }
+    if let Some(quality) = chosen.quality {
+        put("type_filters", "quality", min(quality));
+    }
+    if let Some(sockets) = chosen.rune_sockets {
+        put("equipment_filters", "rune_sockets", min(sockets));
+    }
+    if let Some(tier) = chosen.waystone_tier {
+        put("map_filters", "map_tier", min(tier));
+    }
+    if let Some(level) = chosen.gem_level {
+        put("misc_filters", "gem_level", min(level));
+    }
+    if let Some(corrupted) = chosen.corrupted {
+        let option = if corrupted { "true" } else { "false" };
+        put("misc_filters", "corrupted", json!({ "option": option }));
+    }
+    if !groups.is_empty() {
+        query["filters"] = Value::Object(groups);
     }
     json!({ "query": query, "sort": { "price": "asc" } })
 }
@@ -561,14 +809,125 @@ Some line the site does not have 5\r
         assert_eq!(search.name, None);
         assert_eq!(search.base, "Chain Mail");
         assert_eq!(search.unique, Some(false));
-        let ids: Vec<&str> = search.stats.iter().map(|s| s.id.as_str()).collect();
-        // The rune line is left out; armour on armour is the local stat.
+        let on: Vec<&str> = search
+            .stats
+            .iter()
+            .filter(|s| s.enabled)
+            .map(|s| s.id.as_str())
+            .collect();
+        // The rune line starts off; armour on armour is the local stat.
         assert_eq!(
-            ids,
+            on,
             ["explicit.life", "explicit.cold", "explicit.armour_local"]
         );
-        assert_eq!(search.stats[0].min, Some(60.0));
+        let life = &search.stats[1];
+        assert_eq!((life.min, life.value), (Some(60.0), Some(60.0)));
+        assert_eq!(life.text, "+60 to maximum Life");
         assert_eq!(search.skipped, 1);
+        // Every line is listed, in the item's order, so the player can turn it on.
+        let rune = &search.stats[0];
+        assert_eq!((rune.kind.as_str(), rune.enabled), ("rune", false));
+        // Old data has no rune stats: the explicit stat's number is used.
+        assert_eq!(rune.id, "rune.fire");
+        assert_eq!(rune.text, "+10% to Fire Resistance");
+        let unmatched = search.stats.last().unwrap();
+        assert_eq!((unmatched.id.as_str(), unmatched.enabled), ("", false));
+        assert_eq!(search.info.item_level, Some(45.0));
+        assert_eq!(search.info.category.as_deref(), Some("armour.chest"));
+        assert_eq!(search.filters.corrupted, Some(false));
+        assert_eq!(search.filters.item_level, None);
+    }
+
+    #[test]
+    fn turned_off_modifiers_and_item_filters_change_the_query() {
+        let mut search = parse(RARE, &test_index()).unwrap();
+        search.stats[1].enabled = false;
+        search.stats[0].enabled = true;
+        search.stats[2].min = Some(25.0);
+        search.stats[2].max = Some(30.0);
+        search.filters = Filters {
+            any_base: true,
+            item_level: Some(80.0),
+            quality: Some(20.0),
+            rune_sockets: Some(2.0),
+            corrupted: None,
+            ..Filters::default()
+        };
+        let query = query(&search);
+        let ids: Vec<&str> = query["query"]["stats"][0]["filters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids, ["rune.fire", "explicit.cold", "explicit.armour_local"]);
+        let cold = &query["query"]["stats"][0]["filters"][1]["value"];
+        assert_eq!(
+            (cold["min"].to_string(), cold["max"].to_string()),
+            ("25".into(), "30".into())
+        );
+        let filters = &query["query"]["filters"];
+        assert!(query["query"].get("type").is_none());
+        assert_eq!(
+            filters["type_filters"]["filters"]["category"]["option"],
+            "armour.chest"
+        );
+        assert_eq!(filters["type_filters"]["filters"]["ilvl"]["min"], 80);
+        assert_eq!(filters["type_filters"]["filters"]["quality"]["min"], 20);
+        assert_eq!(
+            filters["equipment_filters"]["filters"]["rune_sockets"]["min"],
+            2
+        );
+        assert!(filters.get("misc_filters").is_none());
+    }
+
+    #[test]
+    fn implicit_modifiers_have_their_own_stats_when_the_data_has_them() {
+        let mut index = test_index();
+        index.stats.insert(
+            ("implicit".into(), "#% to Cold Resistance".into()),
+            "implicit.cold_own".into(),
+        );
+        assert_eq!(
+            index.stat("implicit", "#% to Cold Resistance").as_deref(),
+            Some("implicit.cold_own")
+        );
+        // Data with implicit stats is trusted: a text it lacks has no implicit stat.
+        assert_eq!(index.stat("implicit", "# to maximum Life"), None);
+        assert_eq!(
+            index.stat("rune", "# to maximum Life").as_deref(),
+            Some("rune.life")
+        );
+    }
+
+    #[test]
+    fn gems_and_waystones_keep_their_level_and_tier() {
+        let gem = "Item Class: Skill Gems\nRarity: Gem\nFireball\n--------\nLevel: 18\nQuality: +12% (augmented)\n--------\nRequirements:\nLevel: 70\n";
+        let mut index = test_index();
+        index.bases.push("Fireball".into());
+        index.bases.push("Waystone (Tier 15)".into());
+        let search = parse(gem, &index).unwrap();
+        assert_eq!(search.info.gem_level, Some(18.0));
+        assert_eq!(search.info.quality, Some(12.0));
+        assert_eq!(search.filters.gem_level, Some(18.0));
+        let query = query(&search);
+        assert_eq!(
+            query["query"]["filters"]["misc_filters"]["filters"]["gem_level"]["min"],
+            18
+        );
+        let waystone = "Item Class: Waystones\nRarity: Normal\nWaystone (Tier 15)\n--------\nWaystone Tier: 15\n--------\nItem Level: 79\n";
+        let search = parse(waystone, &index).unwrap();
+        assert_eq!(search.filters.waystone_tier, Some(15.0));
+    }
+
+    #[test]
+    fn a_unique_lists_its_modifiers_turned_off() {
+        let ring = "Item Class: Rings\nRarity: Unique\nAndvarius\nGold Ring\n--------\nSockets: S S\n--------\nItem Level: 70\n--------\n+60 to maximum Life\n";
+        let search = parse(ring, &test_index()).unwrap();
+        assert_eq!(search.stats.len(), 1);
+        assert!(!search.stats[0].enabled);
+        assert_eq!(search.info.rune_sockets, Some(2.0));
+        assert_eq!(query(&search)["query"]["stats"][0]["filters"], json!([]));
     }
 
     #[test]
@@ -594,6 +953,7 @@ Some line the site does not have 5\r
         assert_eq!(search.base, "Leather Boots");
         let ids: Vec<&str> = search.stats.iter().map(|s| s.id.as_str()).collect();
         assert_eq!(ids, ["explicit.life", "explicit.daze"]);
+        assert!(search.stats.iter().all(|s| s.enabled));
         assert!(search.corrupted);
         let query = query(&search);
         assert_eq!(
@@ -618,7 +978,7 @@ Some line the site does not have 5\r
         let search = parse(ring, &test_index()).unwrap();
         assert_eq!(search.name.as_deref(), Some("Andvarius"));
         assert_eq!(search.unique, Some(true));
-        assert!(search.stats.is_empty());
+        assert!(search.stats.iter().all(|stat| !stat.enabled));
     }
 
     #[test]
@@ -631,7 +991,7 @@ Some line the site does not have 5\r
     #[test]
     fn reduced_is_searched_as_negative_increased() {
         let index = test_index();
-        let filter = stat_for(&index, "10% reduced Movement Speed", false).unwrap();
+        let filter = stat_for(&index, "10% reduced Movement Speed", "explicit", false).unwrap();
         assert_eq!(filter.id, "explicit.speed");
         assert_eq!((filter.min, filter.max), (None, Some(-10.0)));
     }
@@ -639,9 +999,9 @@ Some line the site does not have 5\r
     #[test]
     fn ranges_use_their_average_and_lines_without_numbers_match_as_present() {
         let index = test_index();
-        let phys = stat_for(&index, "Adds 5 to 10 Physical Damage", true).unwrap();
+        let phys = stat_for(&index, "Adds 5 to 10 Physical Damage", "explicit", true).unwrap();
         assert_eq!(phys.min, Some(7.5));
-        let daze = stat_for(&index, "Dazes on Hit", false).unwrap();
+        let daze = stat_for(&index, "Dazes on Hit", "explicit", false).unwrap();
         assert_eq!((daze.min, daze.max), (None, None));
     }
 
@@ -771,7 +1131,7 @@ Some line the site does not have 5\r
     #[test]
     fn the_shipped_data_loads() {
         let index = index();
-        assert!(index.stats.contains_key("# to maximum Life"));
+        assert!(index.stat("explicit", "# to maximum Life").is_some());
         assert!(index.bases.iter().any(|base| base == "Chain Mail"));
     }
 }

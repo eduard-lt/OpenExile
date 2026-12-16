@@ -204,6 +204,35 @@ const economyHistory = (id: number) => {
     listed: 400 + Math.round(80 * Math.cos(i / 9)),
   }));
 };
+/** A rare body armour as the price check window gets it (src-tauri/src/price_window.rs). */
+const priceCheckOpened = {
+  title: "Doom Shell, Chain Mail",
+  api: params.get("api") !== "off",
+  message:
+    params.get("api") === "off"
+      ? "Choose the modifiers, then open the search on the trade site."
+      : "Price check: 248 found in Conquerors of Wraeclast. 1 modifier has no trade stat and was left out.",
+  search: {
+    name: null,
+    base: "Chain Mail",
+    unique: false,
+    skipped: 1,
+    corrupted: false,
+    stats: [
+      { id: "implicit.stat_1", text: "+15% to Cold Resistance", kind: "implicit", value: 15, min: null, max: null, enabled: false },
+      { id: "rune.stat_2", text: "+10% to Fire Resistance", kind: "rune", value: 10, min: null, max: null, enabled: false },
+      { id: "explicit.stat_3", text: "+84 to maximum Life", kind: "explicit", value: 84, min: 84, max: null, enabled: true },
+      { id: "explicit.stat_4", text: "+38% to Lightning Resistance", kind: "explicit", value: 38, min: 38, max: null, enabled: true },
+      { id: "explicit.stat_5", text: "62% increased Armour", kind: "explicit", value: 62, min: 62, max: null, enabled: true },
+      { id: "explicit.stat_6", text: "+21 to Strength", kind: "fractured", value: 21, min: 21, max: null, enabled: true },
+      { id: "", text: "Some line the trade site does not have 5", kind: "explicit", value: null, min: null, max: null, enabled: false },
+    ],
+    info: { itemClass: "Body Armours", category: "armour.chest", itemLevel: 82, quality: 20, runeSockets: 2, gemLevel: null, waystoneTier: null },
+    filters: { anyBase: false, itemLevel: null, quality: null, runeSockets: null, gemLevel: null, waystoneTier: null, corrupted: false },
+  },
+  prices: params.get("api") === "off" ? null : reports.price.prices,
+};
+
 const fetched = <T>(data: T) => ({ data, fetchedAt: Math.floor(Date.now() / 1000) - 240, note: null });
 
 mockWindows("main");
@@ -280,6 +309,14 @@ mockIPC(
         return shown(Number(params.get("note") ?? 0));
       case "saved_presets":
         return { presets: settings.presets, favorites: settings.favorites };
+      case "price_check_current":
+        return priceCheckOpened;
+      case "price_check_search":
+        return { message: "Price check: 31 found in Conquerors of Wraeclast.", prices: reports.unique.prices };
+      case "price_check_open_site":
+      case "price_check_close":
+      case "price_check_size":
+        return null;
       case "use_preset":
       case "open_favorite":
       case "close_presets":
