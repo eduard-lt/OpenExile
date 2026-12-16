@@ -34,7 +34,9 @@ built in the open.
 - **Rust:** global hotkeys, clipboard, finding and tracking the game window, input for
   scroll features, reading the game log, file access.
 - **Vue + TypeScript:** main window, overlays, item parsing, regex builders.
-- **Data:** poe.ninja economy endpoints, cached on the user's PC.
+- **Data:** public price APIs (poe2scout, GGG's currency exchange; poe.ninja's documented
+  economy endpoints only after a decision), cached on the user's PC. See
+  [ROADMAP-ECONOMY-AI.md](ROADMAP-ECONOMY-AI.md) (owner, 2026-12-16).
 - **GitHub:** code, releases, app updates, community presets, and later hourly loot
   filters built by GitHub Actions.
 - **Game support:** windowed and windowed fullscreen. Overlays are not expected to work
@@ -365,8 +367,13 @@ added after step 6 because it waited for the decision on the trade site.
   `src-tauri/data/trade.json` (`npm run trade-data`, fetched on the owner's PC on
   2026-12-15), shipped with the app with a notice that the data belongs to GGG.
 - Settings: the league (a text box; **Load leagues** asks the trade site for the list,
-  only when clicked), and the API switch. Older settings files get Standard, API on and
-  F10.
+  only when clicked), and the API switch. Older settings files get the current league,
+  API on and F10.
+- League: empty means the current league. With the API on, the app asks the trade site
+  for its leagues once per run, at the first search, and takes the first one that is not
+  Standard or hardcore. Link mode cannot ask, so empty means Standard there. Changed on
+  2026-12-16 after the owner's first try: the default was Standard, and his search for
+  Cospri's Will found nothing there while the current league had 26 online.
 - Checked on 2026-12-15: unit tests for reading items (rare, magic, unique, currency,
   unidentified, unknown), stat matching (local, reduced, ranges, lines without numbers),
   the query, links and the rate-limit rules, plus a check that the shipped data loads.
@@ -405,6 +412,58 @@ and the three overlays, with no change to what any feature does in the game.
 Price checker, item info overlay, economy overlay, economy heatmap, top 50 early-league
 investments, stash overlay, instilling and anoint calculator.
 
+Economy view with price history and charts for the current league, from public APIs,
+and the price check with the trade site's fetch endpoint (owner, 2026-12-16). Plan:
+[ROADMAP-ECONOMY-AI.md](ROADMAP-ECONOMY-AI.md).
+
+#### Economy view result (E1 to E3)
+
+**Status: built, waiting for the owner's test.** A new **Economy** page under In game.
+Phases E1 (price client), E2 (currency) and E3 (uniques) of the roadmap, in one pull
+request because the price client cannot be tested without a page.
+
+- League: poe2scout's current league (Conquerors of Wraeclast now), shown at the top. The
+  trade search league setting is not used, because the owner chose the current league
+  only (2026-12-16).
+- Categories: every currency and unique category poe2scout prices, in one menu. A box to
+  find by name or base type, and sorting by price, 24 hour rise, 7 day rise or name.
+- Each row: price in exalted orbs (also in divines when worth one or more), change over 24
+  hours and 7 days, a trend line of the last 8 days, and for currency the average price
+  and amount traded on GGG's currency exchange in the last finished hour.
+- Look asked by the owner on 2026-12-16 after his first try: categories in a list on the
+  left with their pictures (a menu in narrow windows), item pictures, the currency's
+  picture next to prices, a **Listed** column, and green or red change columns and filled
+  trend lines.
+- Clicking an item opens its chart above the list: hourly prices for a week (currency) or
+  every 6 hours for six weeks (uniques), with a readout on hover or the arrow keys.
+- Requests: from the Rust side only (the page may not reach the internet), only while
+  the page asks, never on a timer. Answers are kept on disk in the app's cache folder
+  (lists 15 minutes, leagues, categories, history and exchange an hour) and shown offline
+  with their age. At most 30 poe2scout requests a minute (it allows 60 per IP); a 429 or
+  GGG's rate-limit headers pause that source. User-Agent names the app and its GitHub page.
+- GGG's currency exchange history is read at `web.poecdn.com/api/currency-exchange/poe2`,
+  the public address in GGG's developer docs. Its markets mix every league, so the app
+  keeps the current league's pairs with exalted orbs. If the last hour is not out yet, it
+  reads the hour before (two requests at most).
+- Item pictures (owner asked, 2026-12-16): the Rust side fetches each picture once from
+  GGG's image server (`*.poecdn.com` only, at most 512 KB, 20 at a time as the list shows)
+  and keeps it on disk for good; the page gets it as a data URL, so the page itself still
+  reaches nothing on the internet (`img-src 'self' data:` in the content rules).
+- **Source limits** at the foot of the page lists the rate-limit headers each source sent
+  this run, for the owner's check (E1's "done when").
+- Checked on 2026-12-16: unit tests for reading poe2scout and exchange answers, the trend
+  and changes, times, the request budget and the disk cache (run outside the app, because
+  the app builds only on Windows), and for number formats, sorting and chart geometry
+  (`npm test`); the page in a browser with sample data at 560 and 1280 px.
+- Checked on the owner's PC on 2026-12-16 (not yet clicked through): `npm test`,
+  `cargo test` (68), clippy and `tauri build` pass. The live answers of all five
+  requests match what the code reads (38 currencies on one page, history hourly, divine
+  about 201 ex on both poe2scout and the exchange). Neither source sends rate-limit
+  headers: poe2scout is cached by Cloudflare (up to a few minutes old), GGG's past hours
+  never change (cached for a year). So our own cap of 30 a minute is the only limit we
+  know. The league was 5 days old, so the trend skips the days before its first price.
+- Checklist: [ECONOMY-TEST.md](ECONOMY-TEST.md).
+
 ### 0.3 Leveling and loot
 
 Campaign overlay, speedrun timer (local), class and ascendancy picker, selection wheel,
@@ -424,6 +483,10 @@ layout overlay and hotkey editor, UI customization, tips.
 
 Community crafts (browse, search, rate, import, replay), service board, speedrun
 leaderboard, currency flipping, hideout sharing.
+
+Optional AI, off by default, any provider the player picks (MCP tools for AI apps, or
+in-app chat with the player's own key), Path of Building engine for build maths, LAYA as
+research: [ROADMAP-ECONOMY-AI.md](ROADMAP-ECONOMY-AI.md) (owner, 2026-12-16).
 
 ### Blocked or dropped
 

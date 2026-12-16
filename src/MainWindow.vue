@@ -18,6 +18,7 @@ import ScrollPage from "./pages/ScrollPage.vue";
 import SettingsPage from "./pages/SettingsPage.vue";
 import StartPage from "./pages/StartPage.vue";
 import TradePage from "./pages/TradePage.vue";
+import EconomyPage from "./pages/EconomyPage.vue";
 import AppShell, { type NavGroup } from "./ui/AppShell.vue";
 import type { IconName } from "./ui/Icon.vue";
 import Notice from "./ui/Notice.vue";
@@ -47,6 +48,7 @@ const groups: NavGroup[] = [
     title: "In game",
     pages: [
       { id: "trade", name: "Trade search", icon: "trade" },
+      { id: "economy", name: "Economy", icon: "chart" },
       { id: "favorites", name: "Favorites", icon: "star" },
       { id: "notes", name: "Notes", icon: "note" },
       { id: "scroll", name: "Scroll features", icon: "scroll" },
@@ -153,6 +155,7 @@ onMounted(async () => {
         :settings="settings"
         @save="patch({ trade: $event })"
       />
+      <EconomyPage v-else-if="page === 'economy'" />
       <FavoritesPage
         v-else-if="page === 'favorites'"
         :favorites="settings.favorites"

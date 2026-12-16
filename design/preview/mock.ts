@@ -84,6 +84,42 @@ const shown = (index: number) =>
       ? { name: notes[index].name, text: "This note is empty.", position: `${index + 1} / ${notes.length}`, empty: true }
       : { name: notes[index].name, text: notes[index].text, position: `${index + 1} / ${notes.length}`, empty: false };
 
+
+// Economy: sample prices, shaped like the Rust side's answers. Not real market data.
+const hourNow = Math.floor(Date.now() / 3_600_000) * 3600;
+const exalt = "Metadata/Items/Currency/CurrencyAddModToRare";
+const sampleCurrency = [
+  ["Divine Orb", "Metadata/Items/Currency/CurrencyModValues", 412, [352, 360, 350, 350, 380, 380, 400, 440], 9.8, 17.0, 1840],
+  ["Orb of Annulment", "Metadata/Items/Currency/CurrencyRemoveMod", 118, [130, 128, 125, 121, 120, 119, 118, 118], -0.6, -9.2, 512],
+  ["Chaos Orb", "Metadata/Items/Currency/CurrencyRerollRare", 7.5, [7.1, 7.2, 7.4, 7.3, 7.5, 7.5, 7.6, 7.5], -1.3, 5.6, 4210],
+  ["Regal Orb", "Metadata/Items/Currency/CurrencyUpgradeMagicToRare", 0.42, [0.45, 0.44, 0.44, 0.43, 0.43, 0.42, 0.42, 0.42], 0, -6.7, 890],
+  ["Orb of Alchemy", "Metadata/Items/Currency/CurrencyUpgradeToRare", 0.31, [0.3, 0.3, 0.31, 0.31, 0.31, 0.3, 0.31, 0.31], 0, 3.3, 2300],
+  ["Mirror of Kalandra", "Metadata/Items/Currency/CurrencyDuplicate", 215_000, [190_000, 195_000, 200_000, 205_000, 207_000, 210_000, 212_000, 215_000], 1.4, 13.2, 3],
+] as const;
+const sampleUniques = [
+  ["Headhunter", "Leather Belt", 6900, [5200, 5600, 6000, 6400, 6500, 6700, 6800, 6900], 1.5, 32.7, 12],
+  ["Ingenuity", "Utility Belt", 380, [420, 410, 405, 400, 395, 390, 384, 380], -1.0, -9.5, 41],
+  ["Mageblood", "Heavy Belt", null, [], null, null, null],
+] as const;
+const economyItems = (kind: string) =>
+  kind === "unique"
+    ? sampleUniques.map(([name, base, price, trend, day, week, listed], i) => ({
+        id: 100 + i, name, base, category: "accessory", baseId: null, icon: i < 2 ? `https://web.poecdn.com/u${i}.png` : null, price, listed, trend: [...trend], changeDay: day, changeWeek: week,
+      }))
+    : sampleCurrency.map(([name, baseId, price, trend, day, week, listed], i) => ({
+        id: 1 + i, name, base: null, category: "currency", baseId, icon: `https://web.poecdn.com/c${i}.png`, price, listed, trend: [...trend], changeDay: day, changeWeek: week,
+      }));
+const economyHistory = (id: number) => {
+  const item = [...economyItems("currency"), ...economyItems("unique")].find((i) => i.id === id);
+  const base = item?.price ?? 100;
+  return Array.from({ length: 168 }, (_, i) => ({
+    time: hourNow - (167 - i) * 3600,
+    price: Math.round(base * (0.85 + 0.15 * (i / 167) + 0.03 * Math.sin(i / 6)) * 100) / 100,
+    listed: 400 + Math.round(80 * Math.cos(i / 9)),
+  }));
+};
+const fetched = <T>(data: T) => ({ data, fetchedAt: Math.floor(Date.now() / 1000) - 240, note: null });
+
 mockWindows("main");
 mockIPC(
   (cmd, args) => {
@@ -100,6 +136,45 @@ mockIPC(
       case "save_settings":
         Object.assign(settings, a.settings as object);
         return null;
+      case "economy_league":
+        return fetched({
+          name: "Conquerors of Wraeclast", base: "Exalted Orb", baseId: exalt, divine: 412,
+          baseIcon: "https://web.poecdn.com/ex.png", divineIcon: "https://web.poecdn.com/div.png",
+        });
+      case "economy_categories":
+        return fetched([
+          { kind: "currency", id: "currency", label: "Currency", icon: "https://web.poecdn.com/k1.png" },
+          { kind: "currency", id: "fragments", label: "Fragments", icon: "https://web.poecdn.com/k2.png" },
+          { kind: "currency", id: "runes", label: "Runes", icon: "https://web.poecdn.com/k3.png" },
+          { kind: "currency", id: "essences", label: "Essences", icon: "https://web.poecdn.com/k4.png" },
+          { kind: "unique", id: "accessory", label: "Accessories", icon: "https://web.poecdn.com/k5.png" },
+          { kind: "unique", id: "armour", label: "Armour", icon: "https://web.poecdn.com/k6.png" },
+          { kind: "unique", id: "weapon", label: "Weapons", icon: null },
+        ]);
+      case "economy_list":
+        if (empty) throw "No prices yet: could not reach poe2scout (offline).";
+        return fetched(economyItems(String(a.kind)));
+      case "economy_history":
+        return fetched(economyHistory(Number(a.item)));
+      case "economy_exchange":
+        return fetched({
+          hour: hourNow - 3600,
+          traded: [
+            { baseId: "Metadata/Items/Currency/CurrencyModValues", price: 409.6, volume: 1310 },
+            { baseId: "Metadata/Items/Currency/CurrencyRerollRare", price: 7.4, volume: 22050 },
+          ],
+        });
+      case "economy_icons": {
+        // A plain drawn coin for every item, so the layout shows with pictures.
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11" fill="#cdbd92" stroke="#54473a" stroke-width="2"/></svg>`;
+        const data = `data:image/svg+xml;base64,${btoa(svg)}`;
+        return Object.fromEntries((a.urls as string[]).map((url) => [url, data]));
+      }
+      case "economy_checks":
+        return [
+          { source: "poe2scout", status: 200, at: Math.floor(Date.now() / 1000) - 240, headers: [] },
+          { source: "GGG currency exchange", status: 200, at: Math.floor(Date.now() / 1000) - 240, headers: [["x-rate-limit-rules", "Ip"], ["x-rate-limit-ip", "60:60:60"], ["x-rate-limit-ip-state", "1:60:0"]] },
+        ];
       case "trade_leagues":
         return ["Standard", "Hardcore", "Rise of the Abyssal", "HC Rise of the Abyssal"];
       case "current_report":

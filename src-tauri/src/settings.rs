@@ -117,7 +117,8 @@ impl Default for Scroll {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Trade {
-    /// The league to search in, as the trade site names it.
+    /// The league to search in, as the trade site names it. Empty means the current
+    /// league (with the API on, asked from the trade site once per run).
     pub league: String,
     /// Send the search to the trade site's API (owner, 2026-12-15). When off, the search
     /// goes inside the link and the app sends nothing.
@@ -127,7 +128,7 @@ pub struct Trade {
 impl Default for Trade {
     fn default() -> Self {
         Self {
-            league: "Standard".into(),
+            league: String::new(),
             use_api: true,
         }
     }
@@ -297,11 +298,11 @@ Then the Grelwood".into(),
     }
 
     #[test]
-    fn files_from_before_the_trade_search_use_the_api_in_standard() {
+    fn files_from_before_the_trade_search_use_the_api_in_the_current_league() {
         let text = r#"{"hotkeys":{"toggleNotes":"F9"},"scroll":{"stashTabs":true}}"#;
         let settings: Settings = serde_json::from_str(text).unwrap();
         assert_eq!(settings.trade, Trade::default());
-        assert_eq!(settings.trade.league, "Standard");
+        assert_eq!(settings.trade.league, "");
         assert!(settings.trade.use_api);
         assert_eq!(settings.hotkeys.trade_search, "F10");
     }

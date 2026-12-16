@@ -24,7 +24,15 @@ fn run(handle: &AppHandle) -> String {
         Ok(search) => search,
         Err(reason) => return format!("No trade search: {reason}{clipboard}"),
     };
-    let trade = handle.state::<App>().settings.lock().unwrap().trade.clone();
+    let mut trade = handle.state::<App>().settings.lock().unwrap().trade.clone();
+    trade.league = if trade.use_api {
+        trade_api::league_for(&trade.league)
+    } else if trade.league.trim().is_empty() {
+        // Link mode sends nothing, so it cannot ask which league is current.
+        "Standard".into()
+    } else {
+        trade.league.trim().to_string()
+    };
     let query = trade::query(&search);
     let skipped = match search.skipped {
         0 => String::new(),

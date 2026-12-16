@@ -29,8 +29,9 @@ async function loadLeagues() {
 }
 
 function setLeague(event: Event) {
+  // Empty means the current league.
   const league = (event.target as HTMLInputElement).value.trim();
-  if (!league || league === props.settings.trade.league) return;
+  if (league === props.settings.trade.league) return;
   emit("save", { ...props.settings.trade, league });
 }
 
@@ -50,7 +51,8 @@ function setUseApi(useApi: boolean) {
   <Group id="trade-league" title="League">
     <Row label="League to search in" label-id="trade-league-name" for="trade-league-input">
       <template #help>
-        Type it as the trade site writes it, or load the current list.
+        Type it as the trade site writes it, or load the current list. Leave it empty for
+        the current league.
         <span v-if="leaguesStatus" role="status"> {{ leaguesStatus }}</span>
       </template>
       <input
@@ -58,6 +60,7 @@ function setUseApi(useApi: boolean) {
         class="input league"
         list="trade-leagues"
         :value="settings.trade.league"
+        placeholder="Current league"
         @change="setLeague"
       />
       <datalist id="trade-leagues">

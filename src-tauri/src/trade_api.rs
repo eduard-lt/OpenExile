@@ -17,6 +17,9 @@ pub const USER_AGENT: &str = concat!(
     " (+https://github.com/eduard-lt/OpenExile)"
 );
 
+/// The current league, asked once per run when the player has not picked one.
+static CURRENT_LEAGUE: Mutex<Option<String>> = Mutex::new(None);
+
 /// No request before this time, set from the rate-limit headers.
 static WAIT_UNTIL: Mutex<Option<Instant>> = Mutex::new(None);
 
@@ -105,7 +108,21 @@ struct League {
     id: String,
 }
 
-/// The trade site's current leagues. Only asked when the player clicks "Load leagues".
+/// The league to search in: the player's choice, or else the current league, asked
+/// from the trade site once per run (Standard if that fails).
+pub fn league_for(chosen: &str) -> String {
+    if !chosen.trim().is_empty() {
+        return chosen.trim().to_string();
+    }
+    let mut current = CURRENT_LEAGUE.lock().unwrap();
+    if current.is_none() {
+        *current = leagues().ok().and_then(|list| trade::current_league(&list));
+    }
+    current.clone().unwrap_or_else(|| "Standard".into())
+}
+
+/// The trade site's current leagues: on the player's click of "Load leagues", or once
+/// per run when no league is chosen and the API is on.
 pub fn leagues() -> Result<Vec<String>, String> {
     let mut response = agent()
         .get(&format!("{SITE}/api/trade2/data/leagues"))
