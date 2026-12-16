@@ -46,6 +46,10 @@ pub struct ScoutLeague {
     pub base_currency_text: String,
     #[serde(default)]
     pub base_currency_base_item_type_id: Option<String>,
+    #[serde(default)]
+    pub base_currency_icon_url: Option<String>,
+    #[serde(default)]
+    pub divine_currency_icon_url: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -62,6 +66,8 @@ pub struct ScoutCategories {
 pub struct ScoutCategory {
     pub api_id: String,
     pub label: String,
+    #[serde(default)]
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -151,6 +157,9 @@ pub struct League {
     pub base_id: Option<String>,
     /// One Divine Orb in the base currency.
     pub divine: Option<f64>,
+    /// Pictures of the base currency and of the Divine Orb, for prices.
+    pub base_icon: Option<String>,
+    pub divine_icon: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -160,6 +169,7 @@ pub struct Category {
     pub kind: String,
     pub id: String,
     pub label: String,
+    pub icon: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -247,20 +257,32 @@ pub fn current_league(leagues: &[ScoutLeague]) -> Option<League> {
         },
         base_id: league.base_currency_base_item_type_id.clone(),
         divine: (league.divine_price > 0.0).then_some(league.divine_price),
+        base_icon: league
+            .base_currency_icon_url
+            .clone()
+            .filter(|url| icon_allowed(url)),
+        divine_icon: league
+            .divine_currency_icon_url
+            .clone()
+            .filter(|url| icon_allowed(url)),
     })
 }
 
 pub fn categories(found: ScoutCategories) -> Vec<Category> {
-    let currency = found.currency_categories.into_iter().map(|c| Category {
-        kind: "currency".into(),
+    let category = |kind: &str, c: ScoutCategory| Category {
+        kind: kind.into(),
         id: c.api_id,
         label: c.label,
-    });
-    let unique = found.unique_categories.into_iter().map(|c| Category {
-        kind: "unique".into(),
-        id: c.api_id,
-        label: c.label,
-    });
+        icon: c.icon.filter(|url| icon_allowed(url)),
+    };
+    let currency = found
+        .currency_categories
+        .into_iter()
+        .map(|c| category("currency", c));
+    let unique = found
+        .unique_categories
+        .into_iter()
+        .map(|c| category("unique", c));
     currency.chain(unique).collect()
 }
 
@@ -651,6 +673,8 @@ mod tests {
               {"Value":"Conquerors of Wraeclast","IsCurrent":true,"DivinePrice":412.5,
                "BaseCurrencyText":"Exalted Orb","BaseCurrencyApiId":"exalted",
                "BaseCurrencyBaseItemTypeId":"Metadata/Items/Currency/CurrencyAddModToRare",
+               "BaseCurrencyIconUrl":"https://web.poecdn.com//gen/image/ex.png",
+               "DivineCurrencyIconUrl":"https://web.poecdn.com//gen/image/div.png",
                "DefaultCurrency":{"Text":"Exalted Orb","RelativePrice":1}}
             ]"#,
         )
@@ -663,6 +687,11 @@ mod tests {
             league.base_id.as_deref(),
             Some("Metadata/Items/Currency/CurrencyAddModToRare")
         );
+        assert_eq!(
+            league.base_icon.as_deref(),
+            Some("https://web.poecdn.com//gen/image/ex.png")
+        );
+        assert!(league.divine_icon.is_some());
         assert_eq!(current_league(&[]), None);
     }
 
@@ -678,6 +707,7 @@ mod tests {
         assert_eq!(list[0].id, "currency");
         assert_eq!(list[1].kind, "unique");
         assert_eq!(list[1].label, "Accessories");
+        assert_eq!(list[0].icon, None);
     }
 
     #[test]

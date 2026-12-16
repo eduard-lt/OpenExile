@@ -15,12 +15,15 @@ export interface League {
   baseId: string | null;
   /** One Divine Orb in the base currency. */
   divine: number | null;
+  baseIcon: string | null;
+  divineIcon: string | null;
 }
 
 export interface Category {
   kind: "currency" | "unique";
   id: string;
   label: string;
+  icon: string | null;
 }
 
 export interface Item {

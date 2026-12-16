@@ -153,12 +153,19 @@ mockIPC(
         Object.assign(settings, a.settings as object);
         return null;
       case "economy_league":
-        return fetched({ name: "Conquerors of Wraeclast", base: "Exalted Orb", baseId: exalt, divine: 412 });
+        return fetched({
+          name: "Conquerors of Wraeclast", base: "Exalted Orb", baseId: exalt, divine: 412,
+          baseIcon: "https://web.poecdn.com/ex.png", divineIcon: "https://web.poecdn.com/div.png",
+        });
       case "economy_categories":
         return fetched([
-          { kind: "currency", id: "currency", label: "Currency" },
-          { kind: "currency", id: "fragments", label: "Fragments" },
-          { kind: "unique", id: "accessory", label: "Accessories" },
+          { kind: "currency", id: "currency", label: "Currency", icon: "https://web.poecdn.com/k1.png" },
+          { kind: "currency", id: "fragments", label: "Fragments", icon: "https://web.poecdn.com/k2.png" },
+          { kind: "currency", id: "runes", label: "Runes", icon: "https://web.poecdn.com/k3.png" },
+          { kind: "currency", id: "essences", label: "Essences", icon: "https://web.poecdn.com/k4.png" },
+          { kind: "unique", id: "accessory", label: "Accessories", icon: "https://web.poecdn.com/k5.png" },
+          { kind: "unique", id: "armour", label: "Armour", icon: "https://web.poecdn.com/k6.png" },
+          { kind: "unique", id: "weapon", label: "Weapons", icon: null },
         ]);
       case "economy_list":
         if (empty) throw "No prices yet: could not reach poe2scout (offline).";
