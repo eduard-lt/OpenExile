@@ -53,3 +53,11 @@ page for the same item helps.
       Ctrl+Alt+D again closes it too. Clicking in the game closes it.
 - [ ] A unique: its modifiers are listed off; turning one on narrows to that roll.
 - [ ] A skill gem: Gem level is on with the gem's level.
+
+## 5. Listings (part 2)
+
+- [ ] On the **Price check** page, set **Listings to search** to Instant buyout. Ctrl+D
+      shows "instant" next to merchant listings.
+- [ ] Ctrl+Alt+D: under Listings pick Online, Listed in 3 days and One per seller, then
+      Search. The listings change and each seller shows once, with their account name.
+- [ ] Compare the cheapest instant price with the trade site.

@@ -145,7 +145,22 @@ pub struct Filters {
     pub waystone_tier: Option<f64>,
     /// Some(true): corrupted only; Some(false): uncorrupted only; None: either.
     pub corrupted: Option<bool>,
+    /// Which listings: "securable" (instant buyout), "available" (instant buyout or seller
+    /// online), "online" or "any". Empty means "online", the price check's first choice.
+    #[serde(default)]
+    pub listing: String,
+    /// Only listings from the last "1day", "3days", "1week", "2weeks", "1month" or
+    /// "2months"; None for any time.
+    #[serde(default)]
+    pub listed: Option<String>,
+    /// One listing per seller, so one seller's many copies do not fill the list.
+    #[serde(default)]
+    pub one_per_seller: bool,
 }
+
+/// The listing choices the trade site knows; anything else is searched as "online".
+const LISTING: [&str; 4] = ["securable", "available", "online", "any"];
+const LISTED: [&str; 6] = ["1day", "3days", "1week", "2weeks", "1month", "2months"];
 
 /// Mirrors `Search` in src/price-check.ts.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -544,8 +559,13 @@ pub fn query(search: &Search) -> Value {
         .category
         .as_ref()
         .filter(|_| chosen.any_base && search.name.is_none());
+    let status = if LISTING.contains(&chosen.listing.as_str()) {
+        chosen.listing.as_str()
+    } else {
+        "online"
+    };
     let mut query = json!({
-        "status": { "option": "online" },
+        "status": { "option": status },
         "stats": [{ "type": "and", "filters": filters }],
     });
     if category.is_none() {
@@ -586,6 +606,12 @@ pub fn query(search: &Search) -> Value {
     if let Some(corrupted) = chosen.corrupted {
         let option = if corrupted { "true" } else { "false" };
         put("misc_filters", "corrupted", json!({ "option": option }));
+    }
+    if let Some(listed) = chosen.listed.as_deref().filter(|l| LISTED.contains(l)) {
+        put("trade_filters", "indexed", json!({ "option": listed }));
+    }
+    if chosen.one_per_seller {
+        put("trade_filters", "collapse", json!({ "option": "true" }));
     }
     if !groups.is_empty() {
         query["filters"] = Value::Object(groups);
@@ -635,8 +661,8 @@ pub fn current_league(leagues: &[String]) -> Option<String> {
 }
 
 /// One listing from the trade site's fetch, as the price check shows it. Mirrors
-/// `Listing` in src/price-check.ts. No account or character names: the overlay does not
-/// need them.
+/// `Listing` in src/price-check.ts. Only the account name, which the clickable price
+/// check shows (the trade site shows it to everyone); no character names.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Listing {
@@ -649,6 +675,10 @@ pub struct Listing {
     pub online: bool,
     /// How many are in the stack, for currency and other stackable items.
     pub stack: Option<u64>,
+    /// The seller's account name.
+    pub seller: Option<String>,
+    /// Sold by the seller's merchant, without a whisper (the listing has a fee).
+    pub instant: bool,
 }
 
 /// Reads the fetch answer: listings with a price, in the order sent (cheapest first).
@@ -663,8 +693,8 @@ pub fn listings(body: &str) -> Option<Vec<Listing>> {
                 let price = listing.get("price")?;
                 let amount = price.get("amount")?.as_f64()?;
                 let currency = price.get("currency")?.as_str()?.to_string();
-                let online = listing
-                    .get("account")
+                let account = listing.get("account");
+                let online = account
                     .and_then(|account| account.get("online"))
                     .is_some_and(|online| !online.is_null());
                 Some(Listing {
@@ -679,6 +709,11 @@ pub fn listings(body: &str) -> Option<Vec<Listing>> {
                         .get("item")
                         .and_then(|item| item.get("stackSize"))
                         .and_then(Value::as_u64),
+                    seller: account
+                        .and_then(|account| account.get("name"))
+                        .and_then(Value::as_str)
+                        .map(str::to_string),
+                    instant: listing.get("fee").is_some_and(|fee| !fee.is_null()),
                 })
             })
             .collect(),
@@ -882,6 +917,27 @@ Some line the site does not have 5\r
     }
 
     #[test]
+    fn listing_filters_go_in_the_status_and_trade_filters() {
+        let mut search = parse(RARE, &test_index()).unwrap();
+        assert_eq!(query(&search)["query"]["status"]["option"], "online");
+        search.filters.listing = "securable".into();
+        search.filters.listed = Some("3days".into());
+        search.filters.one_per_seller = true;
+        let query_with = query(&search);
+        assert_eq!(query_with["query"]["status"]["option"], "securable");
+        let trade = &query_with["query"]["filters"]["trade_filters"]["filters"];
+        assert_eq!(trade["indexed"]["option"], "3days");
+        assert_eq!(trade["collapse"]["option"], "true");
+        // Unknown choices fall back instead of reaching the trade site.
+        search.filters.listing = "everything".into();
+        search.filters.listed = Some("forever".into());
+        search.filters.one_per_seller = false;
+        let fallback = query(&search);
+        assert_eq!(fallback["query"]["status"]["option"], "online");
+        assert!(fallback["query"]["filters"].get("trade_filters").is_none());
+    }
+
+    #[test]
     fn implicit_modifiers_have_their_own_stats_when_the_data_has_them() {
         let mut index = test_index();
         index.stats.insert(
@@ -1073,11 +1129,11 @@ Some line the site does not have 5\r
     }
 
     #[test]
-    fn reads_listings_without_names_and_skips_unpriced_ones() {
+    fn reads_listings_with_the_account_name_and_skips_unpriced_ones() {
         let body = r#"{"result":[
             {"id":"a","listing":{"indexed":"2026-12-16T10:00:00Z","account":{"name":"Someone",
               "online":{"league":"Conquerors of Wraeclast"},"lastCharacterName":"X"},
-              "price":{"type":"~price","amount":12,"currency":"exalted"}},
+              "price":{"type":"~price","amount":12,"currency":"exalted"},"fee":3},
              "item":{"name":"","typeLine":"Divine Orb","stackSize":3}},
             {"id":"b","listing":{"indexed":"2026-12-15T10:00:00Z","account":{"name":"Other","online":null},
               "price":{"type":"~b/o","amount":1.5,"currency":"divine"}},"item":{}},
@@ -1093,6 +1149,9 @@ Some line the site does not have 5\r
         assert_eq!(found[0].listed.as_deref(), Some("2026-12-16T10:00:00Z"));
         assert!(!found[1].online);
         assert_eq!(found[1].stack, None);
+        assert_eq!(found[0].seller.as_deref(), Some("Someone"));
+        assert!(found[0].instant);
+        assert!(!found[1].instant);
         assert_eq!(listings("nonsense"), None);
         assert_eq!(listings(r#"{"result":[]}"#), Some(vec![]));
     }

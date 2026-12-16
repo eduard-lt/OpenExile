@@ -9,6 +9,8 @@ import { reportTone } from "./ui/report-tone.ts";
 import {
   itemNumberFilters,
   kindTag,
+  LISTED_CHOICES,
+  LISTING_CHOICES,
   readNumber,
   searchable,
   searchLabel,
@@ -234,6 +236,46 @@ onMounted(async () => {
         </div>
       </section>
 
+      <section v-if="opened?.api" class="group" aria-label="Listings">
+        <h2>Listings</h2>
+        <div class="seg" role="group" aria-label="Which listings">
+          <button
+            v-for="choice in LISTING_CHOICES"
+            :key="choice.value"
+            type="button"
+            :class="{ on: search.filters.listing === choice.value }"
+            :aria-pressed="search.filters.listing === choice.value"
+            :title="choice.long"
+            @click="search.filters.listing = choice.value"
+          >
+            {{ choice.label }}
+          </button>
+        </div>
+        <div class="listing-row">
+          <label class="listed">
+            Listed in
+            <select
+              class="select"
+              :value="search.filters.listed ?? ''"
+              @change="search.filters.listed = ($event.target as HTMLSelectElement).value || null"
+            >
+              <option v-for="choice in LISTED_CHOICES" :key="choice.label" :value="choice.value ?? ''">{{ choice.label }}</option>
+            </select>
+          </label>
+          <div class="filter" :class="{ on: search.filters.onePerSeller }">
+            <button
+              type="button"
+              class="filter-name"
+              role="switch"
+              :aria-checked="search.filters.onePerSeller"
+              @click="search.filters.onePerSeller = !search.filters.onePerSeller"
+            >
+              One per seller
+            </button>
+          </div>
+        </div>
+      </section>
+
       <div class="actions">
         <button type="button" class="btn btn-primary" :disabled="busy" @click="runSearch">
           {{ opened?.api ? searchLabel(search) : "Open search on trade site" }}
@@ -241,7 +283,7 @@ onMounted(async () => {
         <button v-if="opened?.api" type="button" class="btn btn-quiet" @click="openSite">Open on trade site</button>
       </div>
 
-      <PriceList v-if="prices" :check="prices" class="prices" />
+      <PriceList v-if="prices" :check="prices" sellers class="prices" />
     </template>
     <p v-else class="message">Press the price check key over an item.</p>
 
@@ -453,6 +495,29 @@ h2 {
   border-color: var(--label-edge);
   background: var(--label);
   color: var(--ink);
+}
+
+.listing-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.listed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.listed .select {
+  height: 28px;
+  font-size: var(--text-sm);
+}
+
+.listing-row .filter-name {
+  flex: none;
 }
 
 .actions {

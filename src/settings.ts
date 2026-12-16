@@ -24,7 +24,15 @@ export interface Settings {
   notes: Note[];
   shownNote: number;
   scroll: Scroll;
-  trade: { league: string; useApi: boolean; openBrowser: boolean; whisperHelper: boolean; logPath: string };
+  trade: {
+    league: string;
+    useApi: boolean;
+    openBrowser: boolean;
+    whisperHelper: boolean;
+    logPath: string;
+    /** "securable", "available", "online" or "any"; see `Trade` in settings.rs. */
+    listing: string;
+  };
   economy: { starred: Starred[]; unit: string };
 }
 

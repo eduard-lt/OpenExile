@@ -9,6 +9,7 @@ import {
   readNumber,
   searchLabel,
   searchedCount,
+  sellerState,
   showNumber,
   summary,
   turnOn,
@@ -87,6 +88,9 @@ const search = (stats: StatFilter[], name: string | null = null): Search => ({
     gemLevel: null,
     waystoneTier: null,
     corrupted: false,
+    listing: "online",
+    listed: null,
+    onePerSeller: false,
   },
 });
 
@@ -123,4 +127,10 @@ test("only the item's own numbers get a filter, and explicit mods have no tag", 
   assert.deepEqual(filters, [["itemLevel", 82], ["runeSockets", 2]]);
   assert.equal(kindTag("explicit"), "");
   assert.equal(kindTag("implicit"), "implicit");
+});
+
+test("a merchant listing reads as instant, others by whether the seller is online", () => {
+  assert.equal(sellerState({ ...listing(1), instant: true, online: false }), "instant");
+  assert.equal(sellerState(listing(1)), "online");
+  assert.equal(sellerState(listing(1, "exalted", false)), "offline");
 });
