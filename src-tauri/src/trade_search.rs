@@ -182,8 +182,8 @@ fn title(item: &str) -> String {
 /// The price check you can click (Ctrl+Alt+D): copies and checks like the quick one, then
 /// opens the window with the item's modifiers. An item that cannot be read goes to the
 /// overlay as a message instead.
-fn run_window(handle: &AppHandle) -> Result<Opened, Done> {
-    let (item, search, clipboard) = copy_and_parse().map_err(Done::text)?;
+fn run_window(handle: &AppHandle) -> Result<Opened, String> {
+    let (item, search, clipboard) = copy_and_parse()?;
     let api = trade_settings(handle).use_api;
     // In link mode the first search waits for the player's click, so the browser does
     // not open before the modifiers are chosen.
@@ -248,7 +248,7 @@ pub fn on_hotkey(handle: AppHandle, pinned: bool) {
         let shown: Box<dyn FnOnce() + Send> = if pinned {
             match run_window(&handle) {
                 Ok(opened) => Box::new(move || price_window::open(&main, opened)),
-                Err(done) => Box::new(move || overlay::show(&main, done.message, done.item)),
+                Err(message) => Box::new(move || overlay::show(&main, message, None)),
             }
         } else {
             let done = run(&handle);
