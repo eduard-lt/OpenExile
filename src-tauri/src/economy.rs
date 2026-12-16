@@ -130,6 +130,9 @@ pub struct ScoutHistory {
 #[serde(rename_all = "PascalCase")]
 pub struct ScoutAnyItem {
     pub item_id: u32,
+    /// The category's id, such as "currency" or "accessory".
+    #[serde(default)]
+    pub category_api_id: String,
     #[serde(default)]
     pub text: String,
     #[serde(default)]
@@ -440,6 +443,75 @@ pub fn traded(hour: &ExchangeHour, league: &str, base_id: &str) -> Vec<Traded> {
         .collect();
     traded.sort_by_key(|entry| std::cmp::Reverse(entry.volume));
     traded
+}
+
+// ---------------------------------------------------------------------------------------
+// Search across every category.
+
+/// One search hit. Mirrors `Found` in src/economy/types.ts.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Found {
+    pub id: u32,
+    pub name: String,
+    /// Uniques: the base type.
+    pub base: Option<String>,
+    pub category: String,
+    pub price: Option<f64>,
+    pub icon: Option<String>,
+}
+
+fn found(item: &ScoutAnyItem) -> Found {
+    let (name, base) = match item.name.as_deref().filter(|name| !name.is_empty()) {
+        Some(name) => {
+            let base = item
+                .text
+                .strip_prefix(name)
+                .map(str::trim)
+                .filter(|base| !base.is_empty())
+                .map(str::to_string);
+            (name.to_string(), base)
+        }
+        None => (item.text.clone(), None),
+    };
+    Found {
+        id: item.item_id,
+        name,
+        base,
+        category: item.category_api_id.clone(),
+        price: (item.current_price > 0.0).then_some(item.current_price),
+        icon: item.icon_url.clone().filter(|url| icon_allowed(url)),
+    }
+}
+
+/// Items whose name holds every word of the query, names that start with it first, then
+/// the most valuable. At most `limit`.
+pub fn search(items: &[ScoutAnyItem], query: &str, limit: usize) -> Vec<Found> {
+    let wanted = fold(query);
+    if wanted.is_empty() {
+        return Vec::new();
+    }
+    let words: Vec<&str> = wanted.split(' ').collect();
+    let mut hits: Vec<(bool, f64, Found)> = items
+        .iter()
+        .filter_map(|item| {
+            // The name too, in case the text holds only the base type.
+            let text = fold(&format!(
+                "{} {}",
+                item.name.as_deref().unwrap_or(""),
+                item.text
+            ));
+            words.iter().all(|word| text.contains(word)).then(|| {
+                (
+                    !text.trim().starts_with(&wanted),
+                    -item.current_price,
+                    found(item),
+                )
+            })
+        })
+        .collect();
+    hits.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    hits.into_iter().take(limit).map(|hit| hit.2).collect()
 }
 
 // ---------------------------------------------------------------------------------------
@@ -977,6 +1049,37 @@ mod tests {
         assert_eq!(index.currency_price("chaos"), Some(7.5));
         assert_eq!(index.currency_price("Headhunter"), None);
         assert_eq!(index.currency_price("mirror"), None);
+    }
+
+    #[test]
+    fn search_finds_every_word_and_puts_name_starts_first() {
+        let items: Vec<ScoutAnyItem> = serde_json::from_str(
+            r#"[
+                {"ItemId":1,"CategoryApiId":"currency","Text":"Divine Orb","ApiId":"divine","CurrentPrice":201.0,"IconUrl":"https://web.poecdn.com/d.png"},
+                {"ItemId":2,"CategoryApiId":"currency","Text":"Perfect Exalted Orb","CurrentPrice":300.0},
+                {"ItemId":3,"CategoryApiId":"currency","Text":"Exalted Orb","ApiId":"exalted","CurrentPrice":1.0},
+                {"ItemId":4,"CategoryApiId":"accessory","Text":"Headhunter Leather Belt","Name":"Headhunter","CurrentPrice":9000.0}
+            ]"#,
+        )
+        .unwrap();
+        let names = |query| {
+            search(&items, query, 10)
+                .into_iter()
+                .map(|hit| hit.name)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names("exalted"), ["Exalted Orb", "Perfect Exalted Orb"]);
+        assert_eq!(
+            names("orb"),
+            ["Perfect Exalted Orb", "Divine Orb", "Exalted Orb"]
+        );
+        assert_eq!(names("  leather   head "), ["Headhunter"]);
+        assert!(names("").is_empty());
+        let hit = &search(&items, "headhunter", 1)[0];
+        assert_eq!(hit.base.as_deref(), Some("Leather Belt"));
+        assert_eq!(hit.category, "accessory");
+        assert_eq!(hit.price, Some(9000.0));
+        assert_eq!(search(&items, "orb", 1).len(), 1);
     }
 
     #[test]

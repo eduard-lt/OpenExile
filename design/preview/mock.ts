@@ -48,6 +48,15 @@ const settings = {
   shownNote: 0,
   scroll: { stashTabs: true, stashTabsKey: "Ctrl", scrollClick: false, scrollClickKey: "Shift" },
   trade: { league: "", useApi: true, openBrowser: false, whisperHelper: true, logPath: "" },
+  economy: {
+    starred: empty
+      ? []
+      : [
+          { kind: "currency", category: "currency", id: 1, name: "Divine Orb" },
+          { kind: "unique", category: "accessory", id: 100, name: "Headhunter" },
+        ],
+    unit: "auto",
+  },
 };
 
 const item = `Item Class: Rings
@@ -245,6 +254,15 @@ mockIPC(
         const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11" fill="#cdbd92" stroke="#54473a" stroke-width="2"/></svg>`;
         const data = `data:image/svg+xml;base64,${btoa(svg)}`;
         return Object.fromEntries((a.urls as string[]).map((url) => [url, data]));
+      }
+      case "economy_search": {
+        const words = String(a.query).toLowerCase().split(/\s+/).filter(Boolean);
+        const all = [...economyItems("currency"), ...economyItems("unique")];
+        return fetched(
+          all
+            .filter((i) => words.length && words.every((w) => `${i.name} ${i.base ?? ""}`.toLowerCase().includes(w)))
+            .map((i) => ({ id: i.id, name: i.name, base: i.base, category: i.category, price: i.price, icon: i.icon })),
+        );
       }
       case "economy_checks":
         return [

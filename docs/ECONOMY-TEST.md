@@ -54,3 +54,19 @@ shows for the same item at the same time.
 
 - [ ] Make the window narrow (about 500 px): the trend and exchange columns hide, the
       chart still fits.
+
+## 6. Overview, starred items and search (round 2)
+
+- [ ] The page opens on **Overview**: a Divine Orb card (price in ex), up to three
+      "Most traded, last hour" cards, **Rising today** and **Falling today** (currency
+      only, items listed fewer than 5 times left out), and your **Starred** cards.
+- [ ] Open a category and press the star before an item: it turns ivory, the count next to
+      **Starred** in the sidebar goes up, and the item shows under **Starred** and on the
+      overview. Close and reopen the app: it is still starred.
+- [ ] Type in **Search every item** (2 letters or more): items from every category show
+      under "In other categories" with their price. Clicking one opens its category and
+      its chart.
+- [ ] **Auto / ex / div** switches every price. It stays after a restart.
+- [ ] In a chart, the range buttons (1 day / 3 days / 1 week for currency, 1 week / 2 weeks
+      / All for uniques) change the chart and the "Low · High" line next to them.
+- [ ] Note anything you would want on the overview that is missing.

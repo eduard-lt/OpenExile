@@ -155,7 +155,7 @@ onMounted(async () => {
         :settings="settings"
         @save="patch({ trade: $event })"
       />
-      <EconomyPage v-else-if="page === 'economy'" />
+      <EconomyPage v-else-if="page === 'economy'" :settings="settings" @save="patch({ economy: $event })" />
       <FavoritesPage
         v-else-if="page === 'favorites'"
         :favorites="settings.favorites"

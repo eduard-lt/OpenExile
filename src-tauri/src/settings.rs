@@ -145,6 +145,29 @@ impl Default for Trade {
     }
 }
 
+/// An item starred on the Economy page.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Starred {
+    /// "currency" or "unique".
+    pub kind: String,
+    /// poe2scout's category id, such as "currency" or "accessory".
+    pub category: String,
+    /// poe2scout's item id.
+    pub id: u32,
+    /// Shown while the price is loading, and if poe2scout drops the item.
+    pub name: String,
+}
+
+/// The Economy page's choices.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Economy {
+    pub starred: Vec<Starred>,
+    /// "auto" (divines once worth one), "base" or "divine".
+    pub unit: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -160,6 +183,7 @@ pub struct Settings {
     pub shown_note: usize,
     pub scroll: Scroll,
     pub trade: Trade,
+    pub economy: Economy,
 }
 
 impl Default for Settings {
@@ -174,6 +198,7 @@ impl Default for Settings {
             shown_note: 0,
             scroll: Scroll::default(),
             trade: Trade::default(),
+            economy: Economy::default(),
         }
     }
 }
@@ -275,6 +300,15 @@ Then the Grelwood"
             whisper_helper: false,
             log_path: r"D:\Games\Path of Exile 2\logs\Client.txt".into(),
         };
+        settings.economy = Economy {
+            starred: vec![Starred {
+                kind: "unique".into(),
+                category: "accessory".into(),
+                id: 17,
+                name: "Headhunter".into(),
+            }],
+            unit: "divine".into(),
+        };
         save(&path, &settings).unwrap();
         assert_eq!(load(&path), (settings, None));
         fs::remove_dir_all(folder).unwrap();
@@ -322,6 +356,8 @@ Then the Grelwood"
         assert!(!settings.trade.open_browser);
         assert!(settings.trade.whisper_helper);
         assert_eq!(settings.trade.log_path, "");
+        assert!(settings.economy.starred.is_empty());
+        assert_eq!(settings.economy.unit, "");
         assert_eq!(settings.hotkeys.trade_search, "F10");
     }
 

@@ -35,11 +35,23 @@ export interface PriceText {
   sub: string | null;
 }
 
+/** How prices are shown: in divines once worth one (auto), always in the base currency, or always in divines. */
+export type PriceUnit = "auto" | "base" | "divine";
+
+function inDivines(price: number, league: Pick<League, "base" | "divine">, unit: PriceUnit): boolean {
+  if (!league.divine || league.base === "Divine Orb" || unit === "base") return false;
+  return unit === "divine" || price >= league.divine;
+}
+
 /** A price in the league's base currency; worth a divine or more, also in divines. */
-export function formatPrice(price: number | null, league: Pick<League, "base" | "divine">): PriceText {
+export function formatPrice(
+  price: number | null,
+  league: Pick<League, "base" | "divine">,
+  unit: PriceUnit = "auto",
+): PriceText {
   const base = shortCurrency(league.base);
   if (price == null) return { main: "No price", sub: null };
-  if (league.divine && league.base !== "Divine Orb" && price >= league.divine) {
+  if (league.divine && inDivines(price, league, unit)) {
     return { main: `${formatNumber(price / league.divine)} div`, sub: `${formatNumber(price)} ${base}` };
   }
   return { main: `${formatNumber(price)} ${base}`, sub: null };
@@ -57,9 +69,10 @@ export interface PricePart {
 export function priceParts(
   price: number | null,
   league: Pick<League, "base" | "divine">,
+  unit: PriceUnit = "auto",
 ): { main: PricePart; sub: PricePart | null } | null {
   if (price == null) return null;
-  if (league.divine && league.base !== "Divine Orb" && price >= league.divine) {
+  if (league.divine && inDivines(price, league, unit)) {
     return {
       main: { amount: formatNumber(price / league.divine), unit: "divine" },
       sub: { amount: formatNumber(price), unit: "base" },
@@ -210,4 +223,53 @@ export function formatDate(time: number, withHour = false): string {
   const day = date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   if (!withHour) return day;
   return `${day}, ${date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+}
+
+/** The key a starred item is kept under. */
+export function starKey(item: { kind: string; category: string; id: number }): string {
+  return `${item.kind}:${item.category}:${item.id}`;
+}
+
+/**
+ * The biggest rises and falls over the last day, among items with a price and a change.
+ * Items listed fewer than `minListed` times are left out when the count is known, since a
+ * handful of listings can move by thousands of percent.
+ */
+export function movers(items: Item[], count: number, minListed = 5): { risers: Item[]; fallers: Item[] } {
+  const known = items.filter(
+    (item) =>
+      item.price != null &&
+      item.changeDay != null &&
+      Number.isFinite(item.changeDay) &&
+      (item.listed == null || item.listed >= minListed),
+  );
+  const risers = known
+    .filter((item) => item.changeDay! > 0)
+    .sort((a, b) => b.changeDay! - a.changeDay!)
+    .slice(0, count);
+  const fallers = known
+    .filter((item) => item.changeDay! < 0)
+    .sort((a, b) => a.changeDay! - b.changeDay!)
+    .slice(0, count);
+  return { risers, fallers };
+}
+
+/** The points of the last `seconds` before the newest one; all of them when `seconds` is 0. */
+export function recent(points: Point[], seconds: number): Point[] {
+  if (!seconds || !points.length) return points;
+  const from = points[points.length - 1].time - seconds;
+  return points.filter((point) => point.time >= from);
+}
+
+/** Lowest and highest price, and the change from first to last. */
+export function spread(points: Point[]): { low: number; high: number; change: number | null } | null {
+  if (!points.length) return null;
+  const prices = points.map((point) => point.price);
+  const first = prices[0];
+  const last = prices[prices.length - 1];
+  return {
+    low: Math.min(...prices),
+    high: Math.max(...prices),
+    change: first > 0 ? ((last - first) / first) * 100 : null,
+  };
 }
