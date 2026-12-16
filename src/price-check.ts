@@ -1,6 +1,8 @@
 // The price check in the overlay: what the Rust side sends (src-tauri/src/overlay.rs) and
 // how it is read out. No Vue here, so it is tested with `npm test`.
 
+import type { Help } from "./trade-helper.ts";
+
 export interface Listing {
   amount: number;
   /** The trade site's currency id, such as "exalted". */
@@ -15,6 +17,8 @@ export interface PriceCheck {
   league: string;
   total: number;
   listings: Listing[];
+  /** poe2scout's market price for uniques and currency, when it has one. */
+  market?: Help | null;
 }
 
 const SHORT: Record<string, string> = {

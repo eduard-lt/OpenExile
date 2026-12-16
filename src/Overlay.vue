@@ -7,21 +7,24 @@ import ItemCard from "./ui/ItemCard.vue";
 import Keys from "./ui/Keys.vue";
 import OverlayPanel from "./ui/OverlayPanel.vue";
 import PriceList from "./PriceList.vue";
+import TradeHelpCard from "./TradeHelpCard.vue";
 import type { PriceCheck } from "./price-check.ts";
+import type { TradeHelp } from "./trade-helper.ts";
 import { keyHelp, reportTone } from "./ui/report-tone.ts";
 
 // The status panel in the game's top-left corner: what the last key press did, and the
 // item it copied. Click-through: it never takes clicks or the focus.
 
-// Mirrors `Report` in src-tauri/src/lib.rs.
+// Mirrors `Report` in src-tauri/src/overlay.rs.
 interface Report {
   keys: string;
   message: string;
   item: string | null;
   prices: PriceCheck | null;
+  helper: TradeHelp | null;
 }
 
-const report = ref<Report>({ keys: "", message: "Starting...", item: null, prices: null });
+const report = ref<Report>({ keys: "", message: "Starting...", item: null, prices: null, helper: null });
 const tone = computed(() => reportTone(report.value.message));
 const keys = computed(() => keyHelp(report.value.keys));
 const icons = { ok: "check", warn: "warn", error: "warn", info: "info" } as const;
@@ -47,6 +50,7 @@ onMounted(async () => {
     </p>
     <ItemCard v-if="report.item" :text="report.item" :compact="!!report.prices" class="item" />
     <PriceList v-if="report.prices" :check="report.prices" class="prices" />
+    <TradeHelpCard v-if="report.helper" :helper="report.helper" class="prices" />
 
     <template v-if="keys.length" #foot>
       <ul class="keys">

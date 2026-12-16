@@ -9,7 +9,9 @@ use std::thread;
 
 use tauri::{AppHandle, Manager};
 
+use crate::economy_api::{self, Help};
 use crate::overlay::PriceCheck;
+use crate::trade::{Listing, Search};
 use crate::{game, item_copy, links, overlay, trade, trade_api, App};
 
 /// What one key press ends with, for the overlay.
@@ -99,18 +101,22 @@ fn run(handle: &AppHandle) -> Done {
         };
     }
     match trade_api::fetch(&found) {
-        Ok(listings) => Done {
-            message: format!(
-                "Price check: {} found in {}.{skipped}{opened}{clipboard}",
-                found.total, trade.league
-            ),
-            item: Some(item),
-            prices: Some(PriceCheck {
-                league: trade.league.clone(),
-                total: found.total,
-                listings,
-            }),
-        },
+        Ok(listings) => {
+            let market = market(handle, &search, &listings);
+            Done {
+                message: format!(
+                    "Price check: {} found in {}.{skipped}{opened}{clipboard}",
+                    found.total, trade.league
+                ),
+                item: Some(item),
+                prices: Some(PriceCheck {
+                    league: trade.league.clone(),
+                    total: found.total,
+                    listings,
+                    market,
+                }),
+            }
+        }
         Err(reason) => Done {
             message: format!(
                 "Price check: {} found, but the listings could not be read: {reason}.{opened}{clipboard}",
@@ -120,6 +126,24 @@ fn run(handle: &AppHandle) -> Done {
             prices: None,
         },
     }
+}
+
+/// poe2scout's market price for a unique or a currency, next to the listings. Uniques are
+/// compared with the cheapest listing; stacks of currency are not, since a stack's price
+/// can be for the whole stack. Rares and other gear have no market price.
+fn market(handle: &AppHandle, search: &Search, listings: &[Listing]) -> Option<Help> {
+    match (&search.unique, &search.name) {
+        (Some(true), Some(name)) => {
+            let cheapest = listings
+                .first()
+                .map(|listing| (listing.amount, listing.currency.as_str()));
+            Some(economy_api::help(handle, name, cheapest, 1.0))
+        }
+        (None, _) => Some(economy_api::help(handle, &search.base, None, 1.0)),
+        _ => None,
+    }
+    // An item poe2scout does not know is not worth a line.
+    .filter(|help| help.market.is_some())
 }
 
 pub fn on_hotkey(handle: AppHandle) {

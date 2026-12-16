@@ -1,13 +1,18 @@
 //! Finding the game window and sending the copy keys, arrow keys and clicks. Nothing here reads game memory
-//! or game files; it only asks Windows about windows and sends a key press.
+//! or game files; it only asks Windows about windows and sends a key press. `exe_path`
+//! asks Windows where the game was started from, so the trading helper can find its log.
 
 use std::mem::size_of;
+use std::path::PathBuf;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use windows::core::w;
-use windows::Win32::Foundation::{HWND, POINT, RECT};
+use windows::core::{w, PWSTR};
+use windows::Win32::Foundation::{CloseHandle, HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
+use windows::Win32::System::Threading::{
+    OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE,
     KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC,
@@ -15,7 +20,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_CONTROL, VK_LEFT, VK_LWIN, VK_MENU, VK_RIGHT, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetClientRect, GetForegroundWindow, IsIconic, SetForegroundWindow,
+    FindWindowW, GetClientRect, GetForegroundWindow, GetWindowThreadProcessId, IsIconic,
+    SetForegroundWindow,
 };
 
 use crate::settings::HeldKey;
@@ -31,6 +37,36 @@ pub struct Area {
 /// PoE1 and PoE2 share a window class, so match on the PoE2 title.
 fn window() -> Option<HWND> {
     unsafe { FindWindowW(None, w!("Path of Exile 2")) }.ok()
+}
+
+/// Where the running game's program file is, such as
+/// `D:\Steam\steamapps\common\Path of Exile 2\PathOfExileSteam.exe`. Asks only for
+/// the limited information right, which reads the file name and nothing else.
+pub fn exe_path() -> Option<PathBuf> {
+    let game = window()?;
+    let mut id = 0u32;
+    unsafe { GetWindowThreadProcessId(game, Some(&mut id)) };
+    if id == 0 {
+        return None;
+    }
+    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id) }.ok()?;
+    let mut buffer = vec![0u16; 1024];
+    let mut length = buffer.len() as u32;
+    let found = unsafe {
+        QueryFullProcessImageNameW(
+            process,
+            PROCESS_NAME_WIN32,
+            PWSTR(buffer.as_mut_ptr()),
+            &mut length,
+        )
+    };
+    unsafe {
+        let _ = CloseHandle(process);
+    }
+    found.ok()?;
+    Some(PathBuf::from(String::from_utf16_lossy(
+        &buffer[..length as usize],
+    )))
 }
 
 pub fn is_foreground() -> bool {

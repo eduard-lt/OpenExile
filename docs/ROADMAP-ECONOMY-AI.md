@@ -134,6 +134,68 @@ listings" endpoint as well as the search, under the 0.1 limits:
 The overlay shows the cheapest listings and the poe2scout price for uniques and currency
 where one exists.
 
+## Part 2b: Trading helper overlay
+
+Asked by the owner on 2026-12-16: an overlay that pops up while trading and helps the
+player make a good economic decision. Decided the same day: it opens by hotkey and also
+pops up on trade whispers read from the game log (see [RULES.md](RULES.md)).
+
+### When a player trades in PoE2
+
+| Moment | What the player needs to know | What we can see |
+|---|---|---|
+| **Someone whispers to buy** an item the player listed | Is my listed price still fair, or did the market move? | The whisper line in the game log (`Client.txt`): item, price, league, stash position. To confirm on the owner's PC that PoE2 writes it there |
+| **Currency Exchange** (in-game window) | Is this ratio good, which way is the price going, how much trades? | Nothing by itself: the window is only on screen. The player picks the pair, or we remember the last one |
+| **Pricing an item to sell** | What to list it for, and whether to sell now or hold | The copied item (F7 or F10) plus the price check |
+| **Buying** on the trade site | Is this listing a good deal? | Happens in the browser, not the game. The price check covers it |
+
+### What the helper shows
+
+One small panel, the same for every moment:
+
+- **Market price** now (poe2scout, or the price check's cheapest listings), with its age.
+- **Trend:** 24 h and 7 d change and a small chart. Clearly labelled as past movement,
+  not a forecast.
+- **Liquidity:** traded volume, so the player knows if it sells fast or slowly.
+- **Verdict:** a plain line with the reason, for example "Listed 18% under market, price
+  up 12% this week". For a Currency Exchange ratio the player types: "4% better than
+  this hour's average".
+- Nothing is advice to buy or sell automatically. The player decides.
+
+Smart parts, in order of value:
+
+1. **Underpriced warning on whispers:** the most common real loss is selling something
+   listed days ago at an old price. The helper compares the whisper's price with today's
+   market and warns.
+2. **Fair ratio for the Currency Exchange:** the hour's lowest and highest ratios from
+   GGG's own data show the real range, so a bad ratio stands out.
+3. **Sell now or hold:** for items with a clear multi-day trend and enough volume only.
+   Otherwise it says "not enough data" instead of guessing.
+4. Later, with optional AI: "explain this" sends the panel's numbers to the player's
+   chosen AI.
+
+### Triggers and RULES.md
+
+- **Hotkey (fits today's rules):** one key opens the helper for the copied item or the
+  last Currency Exchange pair. One press, one read of the clipboard, no game action.
+- **Whisper pop-up (decided by the owner, 2026-12-16):** the app would follow the game log and show the
+  helper when a trade whisper arrives. GGG allows reading logs while the user knows what
+  is done with them. Our [RULES.md](RULES.md) was stricter, so it now has an exception
+  for this use only: read new log lines for trade
+  whispers only, show information only, never act in the game, a setting turns it off,
+  and nothing leaves the PC except the normal price lookup.
+- **Never:** reading the Currency Exchange window from the screen on its own, typing
+  replies, inviting players or clicking for them. Those would be screen reading as a
+  trigger or macros. A "reply" button that types `/invite` would be a separate macro
+  decision.
+
+### How other tools approach it
+
+- PoE1 tools such as MercuryTrade showed incoming trade whispers from the game log with
+  quick-reply buttons. In PoE2, price check overlays (Exiled Exchange 2, PoE Overlay) show
+  prices on a key press. PoE Overlay also offers in-game buying. We found none that warns
+  when a listing is under today's market. Learn from behaviour only (clean-room rules).
+
 ## Part 3: Optional AI
 
 ### What the owner asked for, in our words
@@ -247,6 +309,7 @@ PC, sending nothing.
 | **E3** Items | Uniques and other categories, search, 24 h and 7 d change | The owner tests in the live league |
 | **E4** Price check | Overlay price check with search and fetch (Part 2) | The owner's in-game test |
 | **E5** Economy in other 0.2 features | Economy overlay, heatmap, top 50 investments | Per the 0.2 plan |
+| **E6** Trading helper | Hotkey helper panel and whisper pop-up (Part 2b) | The owner uses it for a few real trades |
 | **A1** MCP tools | `prices`, `copied_item`, `search_regex` for MCP apps | The owner asks Claude Desktop and one other app about a copied item |
 | **A2** PoB engine | Headless PoB PoE2 runs a pasted build (shared with 1.0 PoB import) | Numbers match the PoB app for 3 builds |
 | **A3** Build tools | `load_build`, `calc_build`, `compare_builds`, `try_item` | "Is this item an upgrade?" answered with PoB numbers |
@@ -259,12 +322,16 @@ E1 to E5 fit in 0.2. A1 can start after E1. A2 goes with the 1.0 PoB work.
 
 - Economy: list page, currency or item page with chart.
 - Price check panel in the overlay.
+- Trading helper panel (Part 2b): price, trend, volume, verdict; and the whisper pop-up.
 - AI settings: turn on, pick a provider, key or local address, model, what is sent,
   remove key, optional downloads (PoB engine, LAYA), MCP setup steps per app.
 - Chat panel, with tool results such as a chart or a PoB stat table inline.
 - Build compare view: before and after stats.
 
 ## Open questions
+
+- Trading helper: show a verdict line, or only the numbers? (Plan: verdict with its
+  reason.)
 
 - Does poe2scout's author agree to many players calling the API? (The owner may want
   to ask.)

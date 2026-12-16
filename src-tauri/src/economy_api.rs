@@ -15,8 +15,9 @@ use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
 use crate::economy::{
-    self, Budget, Cache, Category, Exchange, ExchangeHour, Fetched, Item, League, Point,
-    ScoutCategories, ScoutHistory, ScoutLeague, ScoutPage, HISTORY_FOR, LIST_FOR,
+    self, Budget, Cache, Category, Exchange, ExchangeHour, Fetched, Item, League, MarketIndex,
+    Point, ScoutAnyItem, ScoutCategories, ScoutHistory, ScoutLeague, ScoutPage, Verdict,
+    HISTORY_FOR, LIST_FOR,
 };
 use crate::trade;
 use crate::trade_api::USER_AGENT;
@@ -368,6 +369,110 @@ pub async fn economy_history(handle: AppHandle, item: u32) -> Result<Fetched<Vec
 #[tauri::command]
 pub async fn economy_exchange(handle: AppHandle) -> Result<Fetched<Exchange>, String> {
     blocking(move || exchange(&handle)).await
+}
+
+/// What the trading helper shows for one item. Mirrors `Help` in src/trade-helper.ts.
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Help {
+    pub item: String,
+    /// The item's picture as a data URL, when there is one.
+    pub icon: Option<String>,
+    /// Short name of the base currency, such as "ex".
+    pub unit: String,
+    /// Market price of one, in the base currency (poe2scout).
+    pub market: Option<f64>,
+    /// One Divine Orb in the base currency, to show large prices in divines.
+    pub divine: Option<f64>,
+    /// The asking price of one, in the base currency.
+    pub asked: Option<f64>,
+    pub change_day: Option<f64>,
+    pub change_week: Option<f64>,
+    /// How many were listed at the last count.
+    pub listed: Option<i64>,
+    pub verdict: Option<Verdict>,
+    /// Why something is missing, in plain words.
+    pub note: Option<String>,
+    /// When the market price was fetched, unix seconds.
+    pub fetched_at: Option<u64>,
+}
+
+/// Market price, trend and volume for one unique or currency, and how an asking price
+/// (amount in a currency, for `count` of them) compares. At most three requests to
+/// poe2scout, all cached: the item list, the leagues and the item's history.
+pub fn help(handle: &AppHandle, item: &str, asking: Option<(f64, &str)>, count: f64) -> Help {
+    let mut help = Help {
+        item: item.to_string(),
+        unit: "ex".into(),
+        ..Help::default()
+    };
+    let league = match league(handle) {
+        Ok(league) => league.data,
+        Err(reason) => {
+            help.note = Some(reason);
+            return help;
+        }
+    };
+    help.unit = economy::short_currency(&league.base);
+    help.divine = league.divine.filter(|_| league.base != "Divine Orb");
+    let fetched = match get(
+        handle,
+        Source::Scout,
+        &economy::all_items_url(&league.name),
+        LIST_FOR,
+    ) {
+        Ok(fetched) => fetched,
+        Err(reason) => {
+            help.note = Some(reason);
+            return help;
+        }
+    };
+    help.fetched_at = Some(fetched.fetched_at);
+    let items: Vec<ScoutAnyItem> = match parse(fetched.data, Source::Scout) {
+        Ok(items) => items,
+        Err(reason) => {
+            help.note = Some(reason);
+            return help;
+        }
+    };
+    let index = MarketIndex::new(items);
+    let count = if count > 0.0 { count } else { 1.0 };
+    if let Some((amount, currency)) = asking {
+        help.asked = index
+            .currency_price(currency)
+            .map(|price| amount * price / count);
+        if help.asked.is_none() {
+            help.note = Some(format!("No price known for the currency \"{currency}\"."));
+        }
+    }
+    let Some(found) = index.find(item) else {
+        help.note = Some(
+            "poe2scout has no market price for this item. Rares and magic items have none; \
+             press the price check key over it instead."
+                .into(),
+        );
+        return help;
+    };
+    help.market = (found.current_price > 0.0).then_some(found.current_price);
+    if let Some(url) = found
+        .icon_url
+        .as_deref()
+        .filter(|url| economy::icon_allowed(url))
+    {
+        if let Ok(cache) = cache(handle) {
+            help.icon = icon(&cache.dir().join("icons"), url);
+        }
+    }
+    if let (Some(asked), Some(market)) = (help.asked, help.market) {
+        help.verdict = economy::verdict(asked, market);
+    }
+    if let Ok(history) = history(handle, found.item_id) {
+        let points = history.data;
+        help.change_day = economy::change_since(&points, 86_400);
+        help.change_week = economy::change_since(&points, 7 * 86_400);
+        help.listed = points.last().map(|point| point.listed);
+    }
+    help
 }
 
 /// The most pictures fetched for one call; the page asks again for the rest.

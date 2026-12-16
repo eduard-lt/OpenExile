@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, onUnmounted, ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import type { Settings } from "../settings.ts";
 import Group from "../ui/Group.vue";
@@ -42,6 +42,40 @@ function setUseApi(useApi: boolean) {
 function setOpenBrowser(openBrowser: boolean) {
   emit("save", { ...props.settings.trade, openBrowser });
 }
+
+function setWhisperHelper(whisperHelper: boolean) {
+  emit("save", { ...props.settings.trade, whisperHelper });
+}
+
+function setLogPath(event: Event) {
+  // Empty means next to the running game.
+  const logPath = (event.target as HTMLInputElement).value.trim();
+  if (logPath === props.settings.trade.logPath) return;
+  emit("save", { ...props.settings.trade, logPath });
+}
+
+// Mirrors `Status` in src-tauri/src/trade_helper.rs.
+interface HelperStatus {
+  path: string | null;
+  note: string | null;
+}
+
+const helper = ref<HelperStatus>({ path: null, note: null });
+let timer: number | undefined;
+
+async function loadHelperStatus() {
+  try {
+    helper.value = await invoke<HelperStatus>("trade_helper_status");
+  } catch {
+    // The status line is a hint only.
+  }
+}
+
+onMounted(() => {
+  void loadHelperStatus();
+  timer = window.setInterval(loadHelperStatus, 2000);
+});
+onUnmounted(() => window.clearInterval(timer));
 </script>
 
 <template>
@@ -107,10 +141,53 @@ function setOpenBrowser(openBrowser: boolean) {
       </template>
     </Row>
   </Group>
+
+  <Group id="trade-helper" title="Trade whispers">
+    <Row>
+      <template #text>
+        <Toggle
+          :checked="settings.trade.whisperHelper"
+          label="Show the market price when someone whispers to buy"
+          @change="setWhisperHelper"
+        />
+      </template>
+      <template #help>
+        Reads the new lines of the game's chat log (Client.txt). When a buyer whispers, the
+        overlay shows the item, their offer and today's market price from poe2scout. Only
+        buy whispers are used; OpenExile never answers or invites anyone.
+        <span v-if="settings.trade.whisperHelper && (helper.path || helper.note)" role="status">
+          <br />{{ helper.note ?? `Reading ${helper.path}` }}
+        </span>
+      </template>
+    </Row>
+    <Row
+      v-if="settings.trade.whisperHelper"
+      label="Game log"
+      label-id="trade-log-path"
+      for="trade-log-input"
+    >
+      <template #help>
+        Leave it empty to find it next to the running game. Otherwise, the full path to
+        Client.txt in the game's logs folder.
+      </template>
+      <input
+        id="trade-log-input"
+        class="input log"
+        :value="settings.trade.logPath"
+        placeholder="Found next to the game"
+        spellcheck="false"
+        @change="setLogPath"
+      />
+    </Row>
+  </Group>
 </template>
 
 <style scoped>
 .league {
   width: 220px;
+}
+
+.log {
+  width: 320px;
 }
 </style>

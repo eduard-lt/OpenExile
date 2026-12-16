@@ -125,6 +125,24 @@ pub struct ScoutHistory {
     pub price_history: Vec<ScoutLog>,
 }
 
+/// One entry of poe2scout's list of every priced item (`/Items`).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct ScoutAnyItem {
+    pub item_id: u32,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default)]
+    pub name: Option<String>,
+    /// The trade site's id for currency, such as "divine".
+    #[serde(default)]
+    pub api_id: Option<String>,
+    #[serde(default)]
+    pub current_price: f64,
+    #[serde(default)]
+    pub icon_url: Option<String>,
+}
+
 // ---------------------------------------------------------------------------------------
 // GGG currency exchange answer.
 
@@ -425,6 +443,114 @@ pub fn traded(hour: &ExchangeHour, league: &str, base_id: &str) -> Vec<Traded> {
 }
 
 // ---------------------------------------------------------------------------------------
+// Market lookups for the trading helper.
+
+fn fold(text: &str) -> String {
+    text.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
+/// Every priced item by name, and currencies also by their trade site id.
+pub struct MarketIndex {
+    items: Vec<ScoutAnyItem>,
+}
+
+impl MarketIndex {
+    pub fn new(items: Vec<ScoutAnyItem>) -> Self {
+        Self { items }
+    }
+
+    /// The item a whisper or a copied item names: "Headhunter Leather Belt", "Headhunter"
+    /// or "Divine Orb", case and spacing ignored.
+    pub fn find(&self, name: &str) -> Option<&ScoutAnyItem> {
+        let wanted = fold(name);
+        self.items
+            .iter()
+            .find(|item| fold(&item.text) == wanted)
+            .or_else(|| {
+                self.items
+                    .iter()
+                    .find(|item| item.name.as_deref().is_some_and(|n| fold(n) == wanted))
+            })
+    }
+
+    /// One of a currency in the base currency: by trade id ("divine") or by name
+    /// ("Divine Orb", "divine orb").
+    pub fn currency_price(&self, currency: &str) -> Option<f64> {
+        let wanted = fold(currency);
+        self.items
+            .iter()
+            .filter(|item| item.current_price > 0.0)
+            .find(|item| {
+                item.api_id.as_deref().is_some_and(|id| fold(id) == wanted)
+                    || (item.name.is_none() && fold(&item.text) == wanted)
+            })
+            .map(|item| item.current_price)
+    }
+}
+
+/// How a price compares with the market, in plain words. Mirrors `Verdict` in
+/// src/trade-helper.ts.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Verdict {
+    /// "under" (worth a look before selling), "fair" or "over".
+    pub tone: String,
+    pub text: String,
+}
+
+/// Compares one item's asking price with the market price, both in the base currency.
+/// Within 10% counts as fair. The words describe; the player decides.
+pub fn verdict(asked: f64, market: f64) -> Option<Verdict> {
+    if asked <= 0.0 || market <= 0.0 {
+        return None;
+    }
+    let percent = (asked - market) / market * 100.0;
+    Some(if percent <= -10.0 {
+        Verdict {
+            tone: "under".into(),
+            text: format!("{}% under today's market price.", percent.abs().round()),
+        }
+    } else if percent >= 10.0 {
+        Verdict {
+            tone: "over".into(),
+            text: format!("{}% over today's market price.", percent.round()),
+        }
+    } else {
+        Verdict {
+            tone: "fair".into(),
+            text: "Close to today's market price.".into(),
+        }
+    })
+}
+
+/// Short names players use for the common currencies, as on the economy page.
+pub fn short_currency(name: &str) -> String {
+    match name {
+        "Exalted Orb" => "ex".into(),
+        "Divine Orb" => "div".into(),
+        "Chaos Orb" => "c".into(),
+        other => other.into(),
+    }
+}
+
+/// Percent change from the price about `seconds` before the last point to the last one.
+pub fn change_since(points: &[Point], seconds: i64) -> Option<f64> {
+    let last = points.last()?;
+    let target = last.time - seconds;
+    let old = points
+        .iter()
+        .filter(|point| point.time <= target + 3_600)
+        .min_by_key(|point| (point.time - target).abs())?;
+    if old.time == last.time || last.time - old.time < seconds / 2 {
+        return None;
+    }
+    percent(last.price, old.price)
+}
+
+// ---------------------------------------------------------------------------------------
 // Item pictures.
 
 /// Pictures come only from GGG's image server, over https.
@@ -620,6 +746,11 @@ pub fn encode(text: &str) -> String {
         }
     }
     out
+}
+
+/// Every priced unique and currency with its current price, in one answer.
+pub fn all_items_url(league: &str) -> String {
+    format!("{SCOUT}/Leagues/{}/Items", encode(league))
 }
 
 pub fn leagues_url() -> String {
@@ -819,6 +950,62 @@ mod tests {
             r#"{"ItemId":3,"Text":"Y","CategoryApiId":"currency","IconUrl":"https://evil.example/y.png"}"#,
         );
         assert_eq!(item(found).icon, None);
+    }
+
+    fn index() -> MarketIndex {
+        let items: Vec<ScoutAnyItem> = serde_json::from_str(
+            r#"[
+              {"ItemId":1,"CategoryApiId":"currency","Text":"Divine Orb","Name":null,"Type":null,"ApiId":"divine","CurrentPrice":200,"IconUrl":null},
+              {"ItemId":2,"CategoryApiId":"currency","Text":"Exalted Orb","Name":null,"ApiId":"exalted","CurrentPrice":1},
+              {"ItemId":3,"CategoryApiId":"currency","Text":"Chaos Orb","ApiId":"chaos","CurrentPrice":7.5},
+              {"ItemId":4,"CategoryApiId":"accessory","Text":"Headhunter Leather Belt","Name":"Headhunter","Type":"Leather Belt","ApiId":null,"CurrentPrice":6000}
+            ]"#,
+        )
+        .unwrap();
+        MarketIndex::new(items)
+    }
+
+    #[test]
+    fn the_market_index_finds_items_and_currency_prices() {
+        let index = index();
+        assert_eq!(index.find("Headhunter Leather Belt").unwrap().item_id, 4);
+        assert_eq!(index.find("headhunter").unwrap().item_id, 4);
+        assert_eq!(index.find("Divine  Orb").unwrap().item_id, 1);
+        assert!(index.find("Gale Coil").is_none());
+        assert_eq!(index.currency_price("divine"), Some(200.0));
+        assert_eq!(index.currency_price("Exalted Orb"), Some(1.0));
+        assert_eq!(index.currency_price("chaos"), Some(7.5));
+        assert_eq!(index.currency_price("Headhunter"), None);
+        assert_eq!(index.currency_price("mirror"), None);
+    }
+
+    #[test]
+    fn verdicts_name_the_difference() {
+        let under = verdict(800.0, 1000.0).unwrap();
+        assert_eq!(under.tone, "under");
+        assert_eq!(under.text, "20% under today's market price.");
+        assert_eq!(verdict(1050.0, 1000.0).unwrap().tone, "fair");
+        let over = verdict(1500.0, 1000.0).unwrap();
+        assert_eq!(over.text, "50% over today's market price.");
+        assert_eq!(verdict(0.0, 1000.0), None);
+    }
+
+    #[test]
+    fn change_since_compares_with_the_point_a_while_ago() {
+        let day = 86_400;
+        let points: Vec<Point> = (0..=8)
+            .map(|d| Point {
+                time: d * day,
+                price: 100.0 + d as f64 * 10.0,
+                listed: 1,
+            })
+            .collect();
+        let day_change = change_since(&points, day).unwrap();
+        assert!((day_change - (180.0 / 170.0 * 100.0 - 100.0)).abs() < 1e-9);
+        let week_change = change_since(&points, 7 * day).unwrap();
+        assert!((week_change - (180.0 / 110.0 * 100.0 - 100.0)).abs() < 1e-9);
+        assert_eq!(change_since(&points[..2], 7 * day), None);
+        assert_eq!(change_since(&[], day), None);
     }
 
     #[test]

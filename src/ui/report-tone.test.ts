@@ -39,3 +39,7 @@ test("splits the key help line", () => {
   ]);
   assert.deepEqual(keyHelp(""), []);
 });
+
+test("a trade whisper stays neutral whatever the buyer is called", () => {
+  assert.equal(reportTone("Trade whisper: FailedHero wants to buy Headhunter Leather Belt."), "info");
+});

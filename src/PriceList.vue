@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import MarketLine from "./MarketLine.vue";
 import { cheapestFirst, formatAmount, formatListed, summary, type PriceCheck } from "./price-check.ts";
 
 // The cheapest listings from a price check, inside the click-through overlay. Read-only:
@@ -20,6 +21,7 @@ const now = Date.now();
         <span class="seller" :class="{ online: listing.online }">{{ listing.online ? "online" : "offline" }}</span>
       </li>
     </ol>
+    <MarketLine v-if="check.market" :help="check.market" class="market" />
   </section>
 </template>
 
@@ -53,6 +55,12 @@ const now = Date.now();
   background: var(--label);
   color: var(--ink);
   font-weight: 600;
+}
+
+.market {
+  margin-top: var(--s2);
+  padding-top: var(--s2);
+  border-top: 1px solid var(--grain);
 }
 
 .amount {
