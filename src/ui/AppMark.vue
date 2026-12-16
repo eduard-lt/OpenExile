@@ -1,12 +1,13 @@
 <script setup lang="ts">
 // The app icon: Eduard's own artwork, the same files as the installer and tray icon
 // (master image in design/icon/icon-1024.png). The browser picks the size that matches
-// the screen's scale, so the mark stays sharp at 16 px.
+// the screen's scale, so the mark stays sharp at 16 px. `?no-inline` keeps the small
+// PNGs as files: Vite would otherwise turn them into data: URLs, which the app's CSP blocks.
 import { computed } from "vue";
-import icon16 from "../assets/app-icon/icon-16.png";
-import icon32 from "../assets/app-icon/icon-32.png";
-import icon64 from "../assets/app-icon/icon-64.png";
-import icon128 from "../assets/app-icon/icon-128.png";
+import icon16 from "../assets/app-icon/icon-16.png?no-inline";
+import icon32 from "../assets/app-icon/icon-32.png?no-inline";
+import icon64 from "../assets/app-icon/icon-64.png?no-inline";
+import icon128 from "../assets/app-icon/icon-128.png?no-inline";
 
 const props = withDefaults(defineProps<{ size?: number }>(), { size: 20 });
 
