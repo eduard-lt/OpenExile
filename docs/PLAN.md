@@ -464,6 +464,26 @@ request because the price client cannot be tested without a page.
   know. The league was 5 days old, so the trend skips the days before its first price.
 - Checklist: [ECONOMY-TEST.md](ECONOMY-TEST.md).
 
+#### Economy page, round 2
+
+**Status: built, waiting for the owner's test.** Owner (2026-12-16): "the economy tab needs
+more work, nicer features, favorites, categories like the website but with extra flare".
+
+- **Overview** is the first view: the Divine Orb's price, the three most traded
+  currencies of the last hour (GGG's exchange), the biggest rises and falls of the day
+  (currency, thin markets under 5 listings left out), and the starred items as cards
+  with their week's trend.
+- **Starred** ("favorites"; named so it is not mixed up with the Favorites links page):
+  a star on every row and in the chart's header. Kept in settings.json
+  (`economy.starred`), shown in the sidebar with a count and as its own list.
+- **Search every item** uses poe2scout's list of every priced item (one request, kept 15
+  minutes) and shows hits from all categories; a click opens the item.
+- **Auto / ex / div** switch for every price (`economy.unit`).
+- The chart has ranges (1 day, 3 days, 1 week for currency; 1 week, 2 weeks, all for
+  uniques) and the low, high and change over the range.
+- The owner's screenshot of 2026-12-16 without item pictures came from a build before E1
+  to E3's pictures; the icon branch (PR 14) also lacks `img-src data:` in its CSP.
+
 #### Price check result (E4)
 
 **Status: built, waiting for the owner's test.** F10 is now a price check in the overlay

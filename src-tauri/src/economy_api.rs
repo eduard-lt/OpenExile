@@ -371,6 +371,42 @@ pub async fn economy_exchange(handle: AppHandle) -> Result<Fetched<Exchange>, St
     blocking(move || exchange(&handle)).await
 }
 
+/// poe2scout's list of every priced item, kept like the category lists.
+fn all_items(handle: &AppHandle, league: &str) -> Result<Fetched<Vec<ScoutAnyItem>>, String> {
+    let fetched = get(
+        handle,
+        Source::Scout,
+        &economy::all_items_url(league),
+        LIST_FOR,
+    )?;
+    Ok(Fetched {
+        data: parse(fetched.data, Source::Scout)?,
+        fetched_at: fetched.fetched_at,
+        note: fetched.note,
+    })
+}
+
+/// The most hits one search returns.
+const SEARCH_LIMIT: usize = 30;
+
+fn search(handle: &AppHandle, query: &str) -> Result<Fetched<Vec<economy::Found>>, String> {
+    let league = league(handle)?.data;
+    let all = all_items(handle, &league.name)?;
+    Ok(Fetched {
+        data: economy::search(&all.data, query, SEARCH_LIMIT),
+        fetched_at: all.fetched_at,
+        note: all.note,
+    })
+}
+
+#[tauri::command]
+pub async fn economy_search(
+    handle: AppHandle,
+    query: String,
+) -> Result<Fetched<Vec<economy::Found>>, String> {
+    blocking(move || search(&handle, &query)).await
+}
+
 /// What the trading helper shows for one item. Mirrors `Help` in src/trade-helper.ts.
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -415,12 +451,7 @@ pub fn help(handle: &AppHandle, item: &str, asking: Option<(f64, &str)>, count: 
     };
     help.unit = economy::short_currency(&league.base);
     help.divine = league.divine.filter(|_| league.base != "Divine Orb");
-    let fetched = match get(
-        handle,
-        Source::Scout,
-        &economy::all_items_url(&league.name),
-        LIST_FOR,
-    ) {
+    let fetched = match all_items(handle, &league.name) {
         Ok(fetched) => fetched,
         Err(reason) => {
             help.note = Some(reason);
@@ -428,13 +459,7 @@ pub fn help(handle: &AppHandle, item: &str, asking: Option<(f64, &str)>, count: 
         }
     };
     help.fetched_at = Some(fetched.fetched_at);
-    let items: Vec<ScoutAnyItem> = match parse(fetched.data, Source::Scout) {
-        Ok(items) => items,
-        Err(reason) => {
-            help.note = Some(reason);
-            return help;
-        }
-    };
+    let items = fetched.data;
     let index = MarketIndex::new(items);
     let count = if count > 0.0 { count } else { 1.0 };
     if let Some((amount, currency)) = asking {

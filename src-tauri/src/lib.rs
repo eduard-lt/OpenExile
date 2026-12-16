@@ -148,7 +148,8 @@ pub fn run() {
             economy_api::economy_history,
             economy_api::economy_exchange,
             economy_api::economy_icons,
-            economy_api::economy_checks
+            economy_api::economy_checks,
+            economy_api::economy_search
         ])
         .setup(|app| {
             let settings_path = app.path().app_config_dir()?.join("settings.json");

@@ -5,11 +5,13 @@ import { sparkArea, sparkPath } from "./format.ts";
 // A small trend line of daily prices, oldest on the left, filled below. Green when the
 // price rose over the period, red when it fell (the owner's choice for price movement).
 // Decorative: the percentage next to it carries the number.
-const props = defineProps<{ values: number[]; tone?: "up" | "down" | "flat" }>();
-const width = 96;
-const height = 26;
-const line = computed(() => sparkPath(props.values, width, height));
-const area = computed(() => sparkArea(props.values, width, height));
+const props = withDefaults(defineProps<{ values: number[]; tone?: "up" | "down" | "flat"; width?: number; height?: number }>(), {
+  tone: "flat",
+  width: 96,
+  height: 26,
+});
+const line = computed(() => sparkPath(props.values, props.width, props.height));
+const area = computed(() => sparkArea(props.values, props.width, props.height));
 </script>
 
 <template>

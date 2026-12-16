@@ -13,6 +13,10 @@ import {
   priceParts,
   sparkArea,
   sparkPath,
+  movers,
+  recent,
+  spread,
+  starKey,
 } from "./format.ts";
 import type { Item } from "./types.ts";
 
@@ -127,4 +131,37 @@ test("changes have a direction", () => {
 test("the sparkline fill closes at the bottom", () => {
   assert.equal(sparkArea([1, 3], 60, 20), "M0 20 L60 0 L60 20 L0 20 Z");
   assert.equal(sparkArea([1], 60, 20), "");
+});
+
+test("the unit switch keeps prices in one currency", () => {
+  assert.deepEqual(formatPrice(100, league, "divine"), { main: "0.25 div", sub: "100 ex" });
+  assert.deepEqual(formatPrice(800, league, "base"), { main: "800 ex", sub: null });
+  assert.deepEqual(formatPrice(800, league, "auto"), { main: "2 div", sub: "800 ex" });
+  assert.equal(priceParts(100, league, "divine")!.main.unit, "divine");
+  assert.equal(priceParts(800, league, "base")!.main.unit, "base");
+  assert.deepEqual(formatPrice(100, { base: "Exalted Orb", divine: null }, "divine"), { main: "100 ex", sub: null });
+});
+
+test("movers leave out thin markets and unknown changes", () => {
+  const list = [
+    { ...item("a", 10, 50), listed: 100 },
+    { ...item("b", 10, 3000), listed: 2 },
+    { ...item("c", 10, -20), listed: null },
+    { ...item("d", null, 80), listed: 100 },
+    { ...item("e", 10, 5), listed: 100 },
+    { ...item("f", 10, null), listed: 100 },
+    { ...item("g", 10, -40), listed: 50 },
+  ];
+  const { risers, fallers } = movers(list, 2);
+  assert.deepEqual(risers.map((i) => i.name), ["a", "e"]);
+  assert.deepEqual(fallers.map((i) => i.name), ["g", "c"]);
+});
+
+test("ranges, low and high", () => {
+  const points = [0, 1, 2, 3].map((d) => ({ time: d * 86400, price: [10, 30, 5, 20][d], listed: 1 }));
+  assert.equal(recent(points, 86400).length, 2);
+  assert.equal(recent(points, 0).length, 4);
+  assert.deepEqual(spread(points), { low: 5, high: 30, change: 100 });
+  assert.equal(spread([]), null);
+  assert.equal(starKey({ kind: "unique", category: "accessory", id: 7 }), "unique:accessory:7");
 });

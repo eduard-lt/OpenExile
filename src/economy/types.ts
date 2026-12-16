@@ -68,3 +68,21 @@ export interface SourceCheck {
   at: number;
   headers: [string, string][];
 }
+
+/** One hit of the search across every category. Mirrors `Found` in economy.rs. */
+export interface Found {
+  id: number;
+  name: string;
+  base: string | null;
+  category: string;
+  price: number | null;
+  icon: string | null;
+}
+
+/** An item starred on the page. Mirrors `Starred` in settings.rs. */
+export interface Starred {
+  kind: "currency" | "unique";
+  category: string;
+  id: number;
+  name: string;
+}

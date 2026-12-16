@@ -4,6 +4,7 @@ import type { Preset } from "./regex/presets.ts";
 import type { Favorite } from "./quick/favorites.ts";
 import type { Note } from "./quick/notes.ts";
 import type { Scroll } from "./scroll.ts";
+import type { Starred } from "./economy/types.ts";
 
 export interface Settings {
   hotkeys: {
@@ -23,6 +24,7 @@ export interface Settings {
   shownNote: number;
   scroll: Scroll;
   trade: { league: string; useApi: boolean; openBrowser: boolean; whisperHelper: boolean; logPath: string };
+  economy: { starred: Starred[]; unit: string };
 }
 
 export interface Status {
