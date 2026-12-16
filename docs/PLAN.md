@@ -514,8 +514,8 @@ has". Plan in three parts, one PR each:
    or any (a setting on the Price check page picks the first choice, default online),
    listed within 1 day to 1 month, one per seller. The window shows each listing's
    seller account and "instant" for merchant listings; the overlay still shows no
-   names. Bulk exchange for currency stacks needs the trade site's exchange endpoint,
-   which docs/RULES.md does not cover yet: waiting for the owner's decision.
+   names. Bulk exchange for currency stacks: not built. Owner's decision (2026-12-16):
+   keep poe2scout's market line for currency; no exchange endpoint.
 3. Pseudo totals (total resistances, total life), modifier tiers, wiki and poe2db
    links, search history.
 
