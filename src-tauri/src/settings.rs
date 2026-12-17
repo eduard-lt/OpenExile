@@ -207,12 +207,16 @@ pub struct Ritual {
     /// Favours worth this many Divine Orbs or more get a frame on the grid and a mark on
     /// the Ritual page.
     pub highlight_above: f64,
+    /// Items the player always wants framed, whatever their price (owner, 2026-12-17), by
+    /// name as poe2scout shows it ("Omen of Whittling", "Bramblejack").
+    pub watched: Vec<String>,
 }
 
 impl Default for Ritual {
     fn default() -> Self {
         Self {
             highlight_above: 1.0,
+            watched: Vec::new(),
         }
     }
 }

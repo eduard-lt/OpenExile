@@ -779,7 +779,8 @@ Rune rewards, ritual loot, Well of Souls. One screen capture per manual key pres
 - **Ritual page:** every Omen, An Audience with the King and the 25 most valuable uniques
   with today's price, marked when worth the highlight price (setting, in Divine Orbs,
   default 1), and short advice on deferring and rerolling. Ranked by live price, not a
-  fixed list.
+  fixed list. **Your watch list** (owner, 2026-12-17): any item picked there (search, or
+  the star on a line) is always looked for and framed, marked ★, whatever its price.
 - Not done: a "Ritual line" in the Ctrl+D price check. The copied item text has no Tribute
   price, so value per Tribute comes from the Favours key instead (hover, then press).
 - Limits: unique pictures are matched only for uniques worth at least a tenth of the

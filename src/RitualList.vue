@@ -22,7 +22,7 @@ defineProps<{ scan: FavourScan }>();
       >
         <img v-if="favour.icon" :src="favour.icon" alt="" class="icon" />
         <span v-else class="icon" aria-hidden="true"></span>
-        <span class="name">{{ favour.name }}<span v-if="favour.unsure" class="unsure"> (or its mirror)</span></span>
+        <span class="name"><span v-if="favour.watched" title="On your watch list">★ </span>{{ favour.name }}<span v-if="favour.unsure" class="unsure"> (or its mirror)</span></span>
         <span class="where">{{ place(favour) }}</span>
         <span class="total">{{ worth(favour.price, scan) }}</span>
       </li>

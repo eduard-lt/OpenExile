@@ -26,7 +26,7 @@ onMounted(async () => {
       :class="{ valuable: favour.valuable, best: favour.best }"
       :style="{ gridArea: area(favour) }"
     >
-      <span class="tag">{{ worth(favour.price, scan) }}<template v-if="favour.unsure">?</template></span>
+      <span class="tag"><template v-if="favour.watched">★ </template>{{ worth(favour.price, scan) }}<template v-if="favour.unsure">?</template></span>
     </div>
   </div>
 </template>
