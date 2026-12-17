@@ -300,6 +300,77 @@ PC, sending nothing.
 - GGG's developer docs say nothing about AI tools (read 2026-12-16). Read again before
   building.
 
+## Part 5: Crafting simulator
+
+Asked by the owner on 2026-12-17: a crafting helper and simulator in the app, like
+[Craft of Exile](https://www.craftofexile.com/?game=poe2), that helps players craft their
+gear. The owner also asked whether LAYA or the optional AI fits here.
+
+### What it does (first version, C1)
+
+- Pick an item class, a base and an item level. The page lists every prefix and suffix
+  that base can roll at that level, with its tiers, and how often each family comes up.
+- Mark what you want: a family at a tier or better ("T2 or better life").
+- Use currency on a pretend item: Transmutation, Augmentation, Regal, Alchemy, Exalted,
+  Chaos, Annulment, Fracturing, each with Greater and Perfect grades where they exist, and
+  the crafting omens (Sinistral and Dextral Exaltation, Coronation, Annulment, Erasure;
+  Greater and Homogenising Exaltation; Homogenising Coronation; Whittling).
+- Next to each orb: the chance to gain a wanted modifier, the chance to lose one, and the
+  best next step. Odds are exact where the list of results is small, and estimated from
+  4000 simulated tries for Alchemy and Greater Exaltation. Undo and a list of steps.
+- Plain maths, no AI. Nothing is read from or sent to the game, so the macro rules do not
+  apply.
+- Round 2 (same PR, 2026-12-17): essences (the player picks the modifier the essence
+  names, because the essence list is not in RePoE's PoE2 export), Abyssal bones with a
+  hidden desecrated modifier and a reveal of three options (equal chances, no weights
+  known), the Crystallisation, Necromancy, Abyssal Echoes, lord and Light omens, and
+  starting from a real item pasted from an advanced copy (Ctrl+Alt+C).
+- Not yet: Divine and Vaal, catalysts, Omen of Putrefaction, essence-only modifiers, and
+  multi-step plans ("cheapest way to this item").
+
+### Data: the pools are fine, the weights are the problem
+
+- **Pools, tiers, item levels, text:** the RePoE PoE2 export we already use for the
+  search builders (`mods_by_base`, `mods`, `base_items`). `npm run craft-data` turns it
+  into `src/data/craft-data.json` (about 550 KB, loaded only when the page opens). Same
+  notice and accepted risk as the regex data. Game version 1.0.0.5 on 2026-12-17.
+- **Weights are not in the game files.** RePoE's PoE2 spawn weights are only 1 (can roll)
+  or 0 (cannot); GGG keeps the real ones on its servers. Every weight players use is a
+  community estimate: counted from mass crafting and recombinator results in Early Access,
+  and from trade listings since (conquestcapped "Mod Weights and Tiers Explained", read
+  2026-12-17). Desecrated mods have no published weights at all.
+- Who has estimates: Craft of Exile and poe2db. Neither publishes them under a licence.
+  [pyoe2-craftpath](https://docs.rs/crate/pyoe2-craftpath) (MIT) uses Craft of Exile's
+  weights with their permission; POE2 How To Craft (AGPL) uses poe2db's. Our clean-room
+  rules say we do not copy another tool's data without permission.
+- Until there is a source we may use, `src/data/craft-weights.json` is empty and every tier
+  counts as equally likely. The page says so in a warning. This makes top tiers look far
+  more common than they are, so the odds are for comparing orbs, not exact.
+- Owner's choice (2026-12-17): ask Craft of Exile for permission; the owner sends the
+  email. Until they answer, equal weights and the warning stay.
+
+### LAYA or the AI assistant?
+
+- **LAYA: no.** Crafting odds are exact maths over pools and weights. A yes or no model
+  would only guess at numbers we can work out, and it would need the same weights to learn
+  from. It stays a research item for Part 3's trials.
+- **The optional AI: yes, as a planner on top of the engine.** The engine becomes MCP
+  tools (Part 3, way A): `craft_pool` (what can roll on a base), `craft_odds` (chance of
+  each orb from an item state) and `craft_simulate` (run a step list many times: average
+  cost and hit rate). The player asks "how do I make a 3-res, high-life body armour for
+  under 5 divines?"; the AI proposes a plan and the engine checks every number, so the AI
+  never invents odds. Off by default, the player's own provider, as in Part 3.
+
+### Steps
+
+| Step | What | Done when |
+|---|---|---|
+| **C1** Simulator | Pools, wants, orbs, omens, odds, undo (this PR) | The owner checks the rules list on the page in the game |
+| **C2** Weights | The source the owner picks, loaded into `craft-weights.json` | Odds for 3 common crafts match Craft of Exile within a few percent |
+| **C3** More crafting | Essences, desecration and its omens, start from a copied item (done in PR 32); catalysts, Divine and Vaal (to do) | The owner's own crafts can all be replayed |
+| **C4** Plans | Run a step list many times: hit rate, average orbs, cost in exalts from the economy prices | A plan's cost is close to the owner's real attempts |
+| **C5** AI planner | MCP tools above (needs A1) | The owner asks an AI for a plan and the numbers come from the engine |
+
 ## Phases after 0.1
 
 | Phase | Goal | Done when |

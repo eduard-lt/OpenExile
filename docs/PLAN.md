@@ -32,6 +32,7 @@ built in the open.
 | Releases | A `v*` tag builds a draft GitHub release; the owner publishes it by hand |
 | Look of the app | "Specimen labels": dark walnut ground, chosen things become ivory labels (owner, 2026-12-16). Rules in [DESIGN.md](../DESIGN.md), product brief in [PRODUCT.md](../PRODUCT.md) |
 | Regex builder data | [RePoE PoE2 export](https://repoe-fork.github.io/poe2/), shipped with the app (owner, 2026-11-29). See [Regex builder data](#regex-builder-data) |
+| Crafting simulator data | Pools and tiers from the same RePoE export (`npm run craft-data`). Weights are not in the game files; until there is a source we may use, every tier counts as equally likely and the page says so. See [ROADMAP-ECONOMY-AI.md Part 5](ROADMAP-ECONOMY-AI.md#part-5-crafting-simulator) (2026-12-17) |
 
 ## Architecture
 
@@ -793,7 +794,8 @@ Rune rewards, ritual loot, Well of Souls. One screen capture per manual key pres
 
 ### 1.0 Builds and polish
 
-PoB import, GGG Build Planner, compare item, crafting simulator, whiteboard, keyboard
+PoB import, GGG Build Planner, compare item, crafting simulator (started early, owner
+2026-12-17: [ROADMAP-ECONOMY-AI.md Part 5](ROADMAP-ECONOMY-AI.md#part-5-crafting-simulator)), whiteboard, keyboard
 layout overlay and hotkey editor, UI customization, tips.
 
 #### Skill tree planner (owner's choice, 2026-12-17)
