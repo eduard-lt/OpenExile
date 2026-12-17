@@ -292,15 +292,18 @@ pub fn on_hotkey(handle: AppHandle) {
     });
 }
 
-fn window(handle: &AppHandle) -> WebviewWindow {
-    handle
-        .get_webview_window("favours")
-        .expect("the favours window is declared in tauri.conf.json")
+/// The frames window. None while the app is still building its windows at start-up: the
+/// overlay page can ask for an update before this window exists.
+fn window(handle: &AppHandle) -> Option<WebviewWindow> {
+    handle.get_webview_window("favours")
 }
 
 /// Lets every click pass through to the game.
 pub fn make_click_through(handle: &AppHandle) -> tauri::Result<()> {
-    window(handle).set_ignore_cursor_events(true)
+    match window(handle) {
+        Some(window) => window.set_ignore_cursor_events(true),
+        None => Ok(()),
+    }
 }
 
 /// The scan the frames show, if they should be on screen now.
@@ -316,12 +319,17 @@ fn wanted(handle: &AppHandle) -> Option<FavourScan> {
 
 /// Whether the frames window shows something it should not, or the other way round.
 pub fn out_of_date(handle: &AppHandle) -> bool {
-    window(handle).is_visible().unwrap_or(false) != wanted(handle).is_some()
+    let Some(window) = window(handle) else {
+        return false;
+    };
+    window.is_visible().unwrap_or(false) != wanted(handle).is_some()
 }
 
 /// Shows the frames over the grid, or hides them. Call on the main thread.
 pub fn update(handle: &AppHandle) {
-    let window = window(handle);
+    let Some(window) = window(handle) else {
+        return;
+    };
     let result = match wanted(handle).zip(game::area()) {
         Some((scan, area)) => {
             let (x, y, cell) = scan.grid;
