@@ -32,7 +32,13 @@ pub struct WindowState {
     /// Which side of the game it sits on: true for the right half.
     right: AtomicBool,
     shown: Mutex<Option<Opened>>,
+    /// The last price checks, newest first, for Recent in the window. Kept only while
+    /// the app runs.
+    history: Mutex<Vec<Opened>>,
 }
+
+/// How many price checks Recent keeps.
+const HISTORY: usize = 10;
 
 /// What the window shows. Mirrors `Opened` in src/price-check.ts.
 #[derive(Clone, Serialize)]
@@ -125,6 +131,7 @@ pub fn open(handle: &AppHandle, opened: Opened) {
         eprintln!("could not send the price check: {error}");
     }
     let shown = state(handle);
+    remember(&mut shown.history.lock().unwrap(), opened.clone());
     *shown.shown.lock().unwrap() = Some(opened);
     shown.had_focus.store(false, Ordering::SeqCst);
     shown.open.store(true, Ordering::SeqCst);
@@ -144,6 +151,14 @@ pub fn open(handle: &AppHandle, opened: Opened) {
     if !hwnd(handle).is_some_and(game::activate) {
         eprintln!("Windows did not let the price check take the focus");
     }
+}
+
+/// Puts a price check first in the history; the same item checked again replaces its
+/// older entry.
+fn remember(history: &mut Vec<Opened>, opened: Opened) {
+    history.retain(|old| old.title != opened.title);
+    history.insert(0, opened);
+    history.truncate(HISTORY);
 }
 
 /// Hides the window. With `give_back`, the game becomes the active window again first.
@@ -179,6 +194,13 @@ pub fn price_check_current(handle: AppHandle) -> Option<Opened> {
     state(&handle).shown.lock().unwrap().clone()
 }
 
+/// Recent in the window: the last price checks, newest first. Picking one shows it
+/// again without asking the trade site.
+#[tauri::command]
+pub fn price_check_history(handle: AppHandle) -> Vec<Opened> {
+    state(&handle).history.lock().unwrap().clone()
+}
+
 /// Esc in the window.
 #[tauri::command]
 pub fn price_check_close(handle: AppHandle) {
@@ -204,6 +226,34 @@ pub fn price_check_size(handle: AppHandle, width: f64, height: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn opened(title: &str) -> Opened {
+        let search = crate::trade::parse(
+            "Item Class: Stackable Currency\nRarity: Currency\nDivine Orb\n",
+            crate::trade::index(),
+        )
+        .unwrap();
+        Opened {
+            title: title.into(),
+            search,
+            message: String::new(),
+            prices: None,
+            api: true,
+        }
+    }
+
+    #[test]
+    fn history_keeps_the_newest_ten_once_each() {
+        let mut history = Vec::new();
+        for i in 0..12 {
+            remember(&mut history, opened(&format!("item {i}")));
+        }
+        remember(&mut history, opened("item 5"));
+        let titles: Vec<&str> = history.iter().map(|o| o.title.as_str()).collect();
+        assert_eq!(titles.len(), 10);
+        assert_eq!(&titles[..3], ["item 5", "item 11", "item 10"]);
+        assert_eq!(titles.iter().filter(|t| **t == "item 5").count(), 1);
+    }
 
     #[test]
     fn sits_on_the_half_away_from_the_item() {

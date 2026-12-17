@@ -152,6 +152,8 @@ pub fn run() {
             trade_search::trade_leagues,
             trade_search::price_check_search,
             trade_search::price_check_open_site,
+            trade_search::price_check_open_page,
+            price_window::price_check_history,
             price_window::price_check_current,
             price_window::price_check_close,
             price_window::price_check_size,

@@ -516,8 +516,21 @@ has". Plan in three parts, one PR each:
    seller account and "instant" for merchant listings; the overlay still shows no
    names. Bulk exchange for currency stacks: not built. Owner's decision (2026-12-16):
    keep poe2scout's market line for currency; no exchange endpoint.
-3. Pseudo totals (total resistances, total life), modifier tiers, wiki and poe2db
-   links, search history.
+3. **Built (PR on top of part 2).** Pseudo totals for magic and rare items, in both
+   price checks: total elemental resistance, total resistance (with chaos), total
+   life, mana, strength, dexterity, intelligence and attributes, each only when two or
+   more lines add to it (implicit and rune lines count, as on the trade site). A total
+   starts on and its lines start off, so the search asks for the sum, as Awakened PoE
+   Trade does. Wiki and poe2db buttons open the item's page (unique name, else base
+   type). Recent lists the last 10 price checks while the app runs; picking one shows it
+   again without asking the trade site. Modifier tiers need tier data the app does not
+   have (the trade site's lists have none); left for later.
+- Fix (owner's report, 2026-12-17): an Incurable Hide (stackable currency) showed
+  "cheapest 1 ex" from 808 listings while the in-game Currency Exchange paid 15.6 chaos
+  each. For currency the exchange is the real market and the trade site's cheapest
+  single listings are often stale or bait. Currency price checks now compare the
+  cheapest listing with poe2scout's exchange-based price and say in yellow when it is
+  under half of it ("go by the exchange price"), or that the exchange price is unknown.
 
 #### Economy page, round 2
 

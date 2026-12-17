@@ -140,8 +140,16 @@ fn check(handle: &AppHandle, search: &Search, extra: &str) -> (String, Option<Pr
     match trade_api::fetch(&found) {
         Ok(listings) => {
             let market = market(handle, search, &listings);
+            let warning = if is_currency(search) {
+                currency_warning(
+                    market.as_ref().and_then(|help| help.market),
+                    market.as_ref().and_then(|help| help.asked),
+                )
+            } else {
+                ""
+            };
             let message = format!(
-                "Price check: {} found in {}.{skipped}{opened}{extra}",
+                "Price check: {} found in {}.{warning}{skipped}{opened}{extra}",
                 found.total, trade.league
             );
             let prices = PriceCheck {
@@ -215,22 +223,49 @@ fn run_window(handle: &AppHandle) -> Result<Opened, String> {
     })
 }
 
-/// poe2scout's market price for a unique or a currency, next to the listings. Uniques are
-/// compared with the cheapest listing; stacks of currency are not, since a stack's price
-/// can be for the whole stack. Rares and other gear have no market price.
+/// Currency and other stackables bought in the in-game Currency Exchange (not gems, which
+/// are searched like gear).
+fn is_currency(search: &Search) -> bool {
+    search.unique.is_none()
+        && !search
+            .info
+            .item_class
+            .as_deref()
+            .is_some_and(|class| class.ends_with("Gems"))
+}
+
+/// poe2scout's market price for a unique or a currency, next to the listings, compared
+/// with the cheapest listing (a stack's listed price is per item, as the stash sets it).
+/// Rares and other gear have no market price.
 fn market(handle: &AppHandle, search: &Search, listings: &[Listing]) -> Option<Help> {
+    let cheapest = listings
+        .first()
+        .map(|listing| (listing.amount, listing.currency.as_str()));
     match (&search.unique, &search.name) {
-        (Some(true), Some(name)) => {
-            let cheapest = listings
-                .first()
-                .map(|listing| (listing.amount, listing.currency.as_str()));
-            Some(economy_api::help(handle, name, cheapest, 1.0))
-        }
-        (None, _) => Some(economy_api::help(handle, &search.base, None, 1.0)),
+        (Some(true), Some(name)) => Some(economy_api::help(handle, name, cheapest, 1.0)),
+        (None, _) => Some(economy_api::help(handle, &search.base, cheapest, 1.0)),
         _ => None,
     }
     // An item poe2scout does not know is not worth a line.
     .filter(|help| help.market.is_some())
+}
+
+/// For currency the in-game Currency Exchange is the real market, and the trade site's
+/// cheapest single listings are often stale or bait (owner's report, 2026-12-17: an
+/// Incurable Hide showed 1 ex while the exchange paid 15.6 chaos). Both prices are in the
+/// base currency, when known.
+fn currency_warning(market: Option<f64>, cheapest: Option<f64>) -> &'static str {
+    match (market, cheapest) {
+        (Some(market), Some(cheapest)) if cheapest < market / 2.0 => {
+            " The cheapest listings are far under the exchange price: for currency, go by \
+             the exchange price below."
+        }
+        (Some(_), _) => "",
+        (None, _) => {
+            " Exchange price unknown: trade site listings for currency can be far under \
+             the in-game Currency Exchange. Check the exchange before selling."
+        }
+    }
 }
 
 /// `pinned`: the keep-open key, which opens the price check you can click. Call on the
@@ -302,10 +337,63 @@ pub fn price_check_open_site(handle: AppHandle, search: Search) -> Result<(), St
     links::open_in_browser(&trade::link(&trade.league, &trade::query(&search)))
 }
 
+/// Wiki or poe2db in the price check window: the item's page, by its unique name or its
+/// base type. Only these two sites; the page sends the name, not a link.
+#[tauri::command]
+pub fn price_check_open_page(site: String, name: String) -> Result<(), String> {
+    links::open_in_browser(&page_link(&site, &name)?)
+}
+
+fn page_link(site: &str, name: &str) -> Result<String, String> {
+    let page = trade::encode(&name.trim().replace(' ', "_"));
+    if page.is_empty() {
+        return Err("The item has no name to look up.".into());
+    }
+    match site {
+        "wiki" => Ok(format!("https://www.poe2wiki.net/wiki/{page}")),
+        "poe2db" => Ok(format!("https://poe2db.tw/us/{page}")),
+        _ => Err("Unknown site.".into()),
+    }
+}
+
 /// The trade site's leagues, for the Settings page. Only on the player's click.
 #[tauri::command]
 pub async fn trade_leagues() -> Result<Vec<String>, String> {
     tauri::async_runtime::spawn_blocking(trade_api::leagues)
         .await
         .map_err(|error| error.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn currency_far_under_the_exchange_price_is_called_out() {
+        // 1 ex listed against an exchange price of about 120 ex.
+        assert!(currency_warning(Some(120.0), Some(1.0)).contains("far under"));
+        assert_eq!(currency_warning(Some(120.0), Some(100.0)), "");
+        assert_eq!(currency_warning(Some(120.0), None), "");
+        assert!(currency_warning(None, Some(1.0)).contains("Exchange price unknown"));
+    }
+
+    #[test]
+    fn item_pages_use_underscores_and_only_known_sites() {
+        assert_eq!(
+            page_link("wiki", "Prospero's Coin").unwrap(),
+            "https://www.poe2wiki.net/wiki/Prospero%27s_Coin"
+        );
+        assert_eq!(
+            page_link("poe2db", "Chain Mail").unwrap(),
+            "https://poe2db.tw/us/Chain_Mail"
+        );
+        assert!(page_link("elsewhere", "Chain Mail").is_err());
+        assert!(page_link("wiki", "  ").is_err());
+    }
+
+    #[test]
+    fn the_title_is_the_name_lines() {
+        let item = "Item Class: Body Armours\r\nRarity: Rare\r\nDoom Shell\r\nChain Mail\r\n--------\r\nArmour: 120\r\n";
+        assert_eq!(title(item), "Doom Shell, Chain Mail");
+    }
 }

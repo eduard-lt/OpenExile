@@ -455,6 +455,9 @@ pub fn parse(text: &str, index: &Index) -> Result<Search, String> {
             }
         }
     }
+    if unique == Some(false) {
+        add_pseudo_totals(&mut stats);
+    }
     let info = item_info(header, &sections);
     let filters = Filters {
         corrupted: unique.map(|_| corrupted),
@@ -473,6 +476,146 @@ pub fn parse(text: &str, index: &Index) -> Result<Search, String> {
         info,
         filters,
     })
+}
+
+/// A total the trade site adds up over every modifier ("pseudo" stats), such as total
+/// elemental resistance: which pseudo stat, its words, and what each line adds to it.
+struct Total {
+    id: &'static str,
+    words: &'static str,
+    parts: fn(&str) -> f64,
+}
+
+/// How much of each resistance a modifier text gives, per one of its value.
+fn resistances(text: &str) -> [f64; 4] {
+    let mut out = [0.0; 4];
+    let Some(rest) = text.strip_prefix("#% to ") else {
+        return out;
+    };
+    if rest == "all Elemental Resistances" {
+        return [1.0, 1.0, 1.0, 0.0];
+    }
+    let Some(names) = rest
+        .strip_suffix(" Resistances")
+        .or_else(|| rest.strip_suffix(" Resistance"))
+    else {
+        return out;
+    };
+    for (i, element) in ["Fire", "Cold", "Lightning", "Chaos"].iter().enumerate() {
+        if names.split(" and ").any(|name| name == *element) {
+            out[i] = 1.0;
+        }
+    }
+    out
+}
+
+/// How much of each attribute a modifier text gives, per one of its value.
+fn attributes(text: &str) -> [f64; 3] {
+    let Some(names) = text.strip_prefix("# to ") else {
+        return [0.0; 3];
+    };
+    if names == "all Attributes" {
+        return [1.0; 3];
+    }
+    let mut out = [0.0; 3];
+    for (i, attribute) in ["Strength", "Dexterity", "Intelligence"].iter().enumerate() {
+        if names.split(" and ").any(|name| name == *attribute) {
+            out[i] = 1.0;
+        }
+    }
+    out
+}
+
+const TOTALS: [Total; 9] = [
+    Total {
+        id: "pseudo.pseudo_total_elemental_resistance",
+        words: "total Elemental Resistance",
+        parts: |t| resistances(t)[..3].iter().sum(),
+    },
+    Total {
+        id: "pseudo.pseudo_total_resistance",
+        words: "total Resistance",
+        parts: |t| resistances(t).iter().sum(),
+    },
+    Total {
+        id: "pseudo.pseudo_total_life",
+        words: "total maximum Life",
+        parts: |t| f64::from(u8::from(t == "# to maximum Life")),
+    },
+    Total {
+        id: "pseudo.pseudo_total_mana",
+        words: "total maximum Mana",
+        parts: |t| f64::from(u8::from(t == "# to maximum Mana")),
+    },
+    Total {
+        id: "pseudo.pseudo_total_strength",
+        words: "total Strength",
+        parts: |t| attributes(t)[0],
+    },
+    Total {
+        id: "pseudo.pseudo_total_dexterity",
+        words: "total Dexterity",
+        parts: |t| attributes(t)[1],
+    },
+    Total {
+        id: "pseudo.pseudo_total_intelligence",
+        words: "total Intelligence",
+        parts: |t| attributes(t)[2],
+    },
+    Total {
+        id: "pseudo.pseudo_total_attributes",
+        words: "total Attributes",
+        parts: |t| attributes(t).iter().sum(),
+    },
+    Total {
+        id: "pseudo.pseudo_total_chaos_resistance",
+        words: "total Chaos Resistance",
+        parts: |t| resistances(t)[3],
+    },
+];
+
+/// Adds the totals that two or more lines add to, as Awakened PoE Trade does: buyers
+/// search "total resistance", not each resistance. A total starts on and the lines in
+/// it start off, so an item with fire and cold resistance is found by its sum. A total
+/// that only repeats a smaller one (all resistances are elemental) is left out.
+fn add_pseudo_totals(stats: &mut Vec<StatFilter>) {
+    let mut totals = Vec::new();
+    let mut covered: Vec<usize> = Vec::new();
+    let mut last_sum = None;
+    for total in &TOTALS {
+        let mut sum = 0.0;
+        let mut lines = Vec::new();
+        for (i, stat) in stats.iter().enumerate() {
+            let (Some(value), false) = (stat.value, stat.id.is_empty()) else {
+                continue;
+            };
+            let share = (total.parts)(&template(&stat.text).0);
+            if share > 0.0 {
+                sum += share * value;
+                lines.push(i);
+            }
+        }
+        // The same lines as the total before it (total resistance without chaos): skip.
+        if lines.len() < 2 || last_sum == Some((lines.clone(), sum)) {
+            continue;
+        }
+        last_sum = Some((lines.clone(), sum));
+        covered.extend(lines);
+        totals.push(StatFilter {
+            id: total.id.to_string(),
+            text: format!("+{} {}", number(sum), total.words),
+            kind: "pseudo".into(),
+            value: Some(sum),
+            min: Some(sum),
+            max: None,
+            enabled: true,
+        });
+    }
+    for i in covered {
+        stats[i].enabled = false;
+    }
+    // Totals first: they are what the search is about.
+    stats.splice(0..0, totals);
 }
 
 /// Reads the item class and the numbers the item filters use.
@@ -850,17 +993,23 @@ Some line the site does not have 5\r
             .filter(|s| s.enabled)
             .map(|s| s.id.as_str())
             .collect();
-        // The rune line starts off; armour on armour is the local stat.
+        // The rune line starts off; armour on armour is the local stat. The rune's fire
+        // and the cold resistance are searched as one total, which comes first.
         assert_eq!(
             on,
-            ["explicit.life", "explicit.cold", "explicit.armour_local"]
+            [
+                "pseudo.pseudo_total_elemental_resistance",
+                "explicit.life",
+                "explicit.armour_local"
+            ]
         );
-        let life = &search.stats[1];
+        assert_eq!(search.stats[0].text, "+30 total Elemental Resistance");
+        let life = &search.stats[2];
         assert_eq!((life.min, life.value), (Some(60.0), Some(60.0)));
         assert_eq!(life.text, "+60 to maximum Life");
         assert_eq!(search.skipped, 1);
         // Every line is listed, in the item's order, so the player can turn it on.
-        let rune = &search.stats[0];
+        let rune = &search.stats[1];
         assert_eq!((rune.kind.as_str(), rune.enabled), ("rune", false));
         // Old data has no rune stats: the explicit stat's number is used.
         assert_eq!(rune.id, "rune.fire");
@@ -876,10 +1025,13 @@ Some line the site does not have 5\r
     #[test]
     fn turned_off_modifiers_and_item_filters_change_the_query() {
         let mut search = parse(RARE, &test_index()).unwrap();
-        search.stats[1].enabled = false;
-        search.stats[0].enabled = true;
-        search.stats[2].min = Some(25.0);
-        search.stats[2].max = Some(30.0);
+        // 0 total resistance, 1 rune, 2 life, 3 cold, 4 armour, 5 unmatched.
+        search.stats[0].enabled = false;
+        search.stats[2].enabled = false;
+        search.stats[1].enabled = true;
+        search.stats[3].enabled = true;
+        search.stats[3].min = Some(25.0);
+        search.stats[3].max = Some(30.0);
         search.filters = Filters {
             any_base: true,
             item_level: Some(80.0),
@@ -914,6 +1066,79 @@ Some line the site does not have 5\r
             2
         );
         assert!(filters.get("misc_filters").is_none());
+    }
+
+    #[test]
+    fn resistances_and_attributes_add_up_to_pseudo_totals() {
+        let mut index = test_index();
+        for (id, text) in [
+            ("explicit.light", "#% to Lightning Resistance"),
+            ("explicit.allres", "#% to all Elemental Resistances"),
+            ("explicit.chaos", "#% to Chaos Resistance"),
+            ("explicit.str", "# to Strength"),
+            ("explicit.strdex", "# to Strength and Dexterity"),
+        ] {
+            index
+                .stats
+                .insert(("explicit".into(), text.into()), id.into());
+        }
+        let ring = "Item Class: Rings\nRarity: Rare\nGale Loop\nGold Ring\n--------\nItem Level: 80\n--------\n+60 to maximum Life\n+20% to Cold Resistance\n+30% to Lightning Resistance\n+10% to all Elemental Resistances\n+12 to Strength\n";
+        let search = parse(ring, &index).unwrap();
+        let totals: Vec<(&str, &str, bool)> = search
+            .stats
+            .iter()
+            .filter(|s| s.kind == "pseudo")
+            .map(|s| (s.id.as_str(), s.text.as_str(), s.enabled))
+            .collect();
+        // 20 + 30 + 3 x 10; no chaos, so total resistance would only repeat it.
+        assert_eq!(
+            totals,
+            [(
+                "pseudo.pseudo_total_elemental_resistance",
+                "+80 total Elemental Resistance",
+                true
+            )]
+        );
+        assert_eq!(search.stats[0].min, Some(80.0));
+        // The lines in the total are off; life and strength stay on.
+        let on: Vec<&str> = search
+            .stats
+            .iter()
+            .filter(|s| s.enabled)
+            .map(|s| s.id.as_str())
+            .collect();
+        assert_eq!(
+            on,
+            [
+                "pseudo.pseudo_total_elemental_resistance",
+                "explicit.life",
+                "explicit.str"
+            ]
+        );
+
+        let with_chaos = "Item Class: Rings\nRarity: Rare\nGale Loop\nGold Ring\n--------\n+20% to Cold Resistance\n+13% to Chaos Resistance\n+12 to Strength\n+5 to Strength and Dexterity\n";
+        let search = parse(with_chaos, &index).unwrap();
+        let totals: Vec<&str> = search
+            .stats
+            .iter()
+            .filter(|s| s.kind == "pseudo")
+            .map(|s| s.text.as_str())
+            .collect();
+        assert_eq!(
+            totals,
+            [
+                "+33 total Resistance",
+                "+17 total Strength",
+                "+22 total Attributes"
+            ]
+        );
+    }
+
+    #[test]
+    fn uniques_get_no_totals() {
+        let ring = "Item Class: Rings\nRarity: Unique\nAndvarius\nGold Ring\n--------\n+20% to Cold Resistance\n+20% to Fire Resistance\n";
+        let search = parse(ring, &test_index()).unwrap();
+        assert!(search.stats.iter().all(|s| s.kind != "pseudo"));
     }
 
     #[test]
@@ -1081,7 +1306,7 @@ Some line the site does not have 5\r
             query["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"],
             "nonunique"
         );
-        let first = &query["query"]["stats"][0]["filters"][0];
+        let first = &query["query"]["stats"][0]["filters"][1];
         assert_eq!(first["id"], "explicit.life");
         assert_eq!(first["value"]["min"].to_string(), "60");
         assert_eq!(query["sort"]["price"], "asc");

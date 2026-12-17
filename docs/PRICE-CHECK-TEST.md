@@ -61,3 +61,12 @@ page for the same item helps.
 - [ ] Ctrl+Alt+D: under Listings pick Online, Listed in 3 days and One per seller, then
       Search. The listings change and each seller shows once, with their account name.
 - [ ] Compare the cheapest instant price with the trade site.
+
+## 6. Totals, pages and Recent (part 3)
+
+- [ ] A rare with two or more resistances: the first line reads "+N total Elemental
+      Resistance" (ivory) and the single resistances are off. Check N adds up, and that
+      the cheapest listings are close to the trade site's own "total resistance" search.
+- [ ] Wiki and poe2db open the item's page in the browser.
+- [ ] Price check three items with Ctrl+Alt+D, then pick the first one under Recent: it
+      shows again at once, with no new search.

@@ -35,12 +35,35 @@ const message = ref("");
 const prices = ref<PriceCheck | null>(null);
 const busy = ref(false);
 const frame = ref<InstanceType<typeof OverlayPanel>>();
+const recent = ref<Opened[]>([]);
 
 const tone = computed(() => reportTone(message.value));
 const numbers = computed(() => (search.value ? itemNumberFilters(search.value.info) : []));
 const canPickBase = computed(() => !!search.value?.info.category && !search.value?.name);
 
-function show(next: Opened) {
+async function loadRecent() {
+  recent.value = await invoke<Opened[]>("price_check_history");
+}
+
+/** Recent: shows an earlier price check again; nothing is sent to the trade site. */
+function showRecent(event: Event) {
+  const index = Number((event.target as HTMLSelectElement).value);
+  const earlier = recent.value[index];
+  if (earlier) show(earlier, false);
+  (event.target as HTMLSelectElement).value = "";
+}
+
+async function openPage(site: "wiki" | "poe2db") {
+  if (!search.value) return;
+  try {
+    await invoke("price_check_open_page", { site, name: search.value.name ?? search.value.base });
+  } catch (reason) {
+    message.value = String(reason);
+  }
+}
+
+function show(next: Opened, fresh = true) {
+  if (fresh) void loadRecent();
   opened.value = next;
   // A copy, so the player's changes never touch what the Rust side sent.
   search.value = structuredClone(next.search);
@@ -130,6 +153,14 @@ onMounted(async () => {
 
     <template v-if="search">
       <p class="message" :class="tone" role="status">{{ message }}</p>
+      <div class="tools">
+        <button type="button" class="btn btn-quiet btn-sm" @click="openPage('wiki')">Wiki</button>
+        <button type="button" class="btn btn-quiet btn-sm" @click="openPage('poe2db')">poe2db</button>
+        <select v-if="recent.length > 1" class="select recent" aria-label="Recent price checks" value="" @change="showRecent">
+          <option value="" disabled>Recent</option>
+          <option v-for="(earlier, index) in recent" :key="index" :value="index">{{ earlier.title }}</option>
+        </select>
+      </div>
 
       <section v-if="search.stats.length" class="group" aria-label="Modifiers">
         <h2>
@@ -352,6 +383,21 @@ h1 {
 
 .group {
   margin-top: var(--s3);
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  margin-top: var(--s2);
+}
+
+.recent {
+  width: auto;
+  max-width: 220px;
+  height: 28px;
+  margin-left: auto;
+  font-size: var(--text-sm);
 }
 
 h2 {
