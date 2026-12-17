@@ -167,6 +167,7 @@ pub fn run() {
             preset_list::close_presets,
             preset_list::preset_list_size,
             links::open_favorite,
+            links::open_guide,
             notes::current_note,
             notes::notes_size,
             trade_search::trade_leagues,

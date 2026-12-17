@@ -70,6 +70,23 @@ pub fn open_favorite(handle: AppHandle, url: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Guide videos the Temple planner links to. Fixed here, so the page can only ask for
+/// one of these by name, never for a link of its own.
+const GUIDES: &[(&str, &str)] = &[
+    ("temple-mechanics", "https://www.youtube.com/watch?v=P2GEhEHDhuk"),
+    ("temple-rush", "https://www.youtube.com/watch?v=fX3mdULsIEA"),
+];
+
+/// Opens one of the fixed guide videos in the default browser.
+#[tauri::command]
+pub fn open_guide(id: String) -> Result<(), String> {
+    let (_, url) = GUIDES
+        .iter()
+        .find(|(name, _)| *name == id)
+        .ok_or_else(|| "Unknown guide.".to_string())?;
+    open_in_browser(url)
+}
+
 /// Opens a web link in the default browser. Only http and https links without spaces
 /// or quotes pass. Longer than favorites may be, since a trade search can sit inside the link.
 pub fn open_in_browser(url: &str) -> Result<(), String> {

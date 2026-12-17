@@ -8,10 +8,12 @@ Write down anything that looks wrong, with a screenshot of the game and of the p
 
 ## 1. Copy a board
 
-- [ ] Open **Temple planner** (In game group). A 9 by 9 diamond shows, with the Entrance
-      at the lower edge.
-- [ ] Open the Temple Console in the game. Is it 9 by 9? Where is the Entrance? Move the
-      Entrance on the page to the same tile (pick **Entrance**, click the tile).
+- [ ] Open **Temple planner** (In game group). The guide is open the first time. Walk
+      through it with **Next**; the two video buttons open YouTube in your browser.
+      Is anything in the guide wrong for 1.0?
+- [ ] A 9 by 9 diamond shows, the Entrance in the lower-left wall and Atziri's door in the
+      upper-right wall. Are they on the same tiles as in your Console? If not, move them
+      (**Entrance** and **Atziri's door** under Board).
 - [ ] Mark tiles that are not part of your board with **Not on the board**.
 - [ ] Draw your Paths and rooms. Each room shows its tier in the corner. Do the tiers
       match the game (the room name in the game changes with the tier)? Note every room
@@ -23,12 +25,21 @@ Write down anything that looks wrong, with a screenshot of the game and of the p
 - [ ] Add the Room Cards you hold (the names are the ones on the cards).
 - [ ] Pick a goal. **Where to place them** lists the cards in order with a tile and a
       reason; the numbers on the board show the tiles.
-- [ ] Are the green tiles the same tiles the game lets you place on? Note any that differ.
+- [ ] Tiles with a dotted edge are where some card can go. Point at one: it lists which
+      of your cards fit there. Does the game agree? Try a card the planner says does not
+      fit (for example a Dynamo next to a room): does the game refuse it?
 - [ ] Place the cards in the game as suggested. Do the tiers in the game match what the
       reasons promised?
 - [ ] **I placed them** puts them on the board and empties the hand.
 
-## 3. Rules to check
+## 3. Rush to Atziri
+
+- [ ] Mark the Architect where he is this run. Pick the goal **Rush to Atziri**. The
+      strip above the board says how many tiles are left to Atziri's door; the road shows
+      as lighter tiles.
+- [ ] Does the plan lead the road toward the door and put spare rooms to the side?
+
+## 4. Rules to check
 
 Each line of **Rules to check in the game** at the bottom of the page: right, wrong, or
 not seen. A wrong rule is a one-line fix in `src/temple/rules.ts`.

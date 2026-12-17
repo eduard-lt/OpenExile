@@ -1,16 +1,21 @@
 <script setup lang="ts">
 // Temple Console planner (roadmap part 4a). The player copies the board and the Room Cards
 // in hand from the game by hand; plain rules rank where each card should go. Nothing is
-// read from the game or the screen, and nothing is placed in the game.
+// read from the game or the screen, and nothing is placed in the game. A guide teaches
+// the temple and the rush to Atziri, step by step.
 import { computed, reactive, ref, watch } from "vue";
 import {
   bestSpots,
   cardName,
   emptyBoard,
+  isEdge,
+  legalSpots,
   loadBoard,
   openTiles,
   planHand,
+  roadTiles,
   roomStates,
+  rushScore,
   saveBoard,
   tileName,
   type Board,
@@ -18,33 +23,21 @@ import {
   type Options,
   type Tile,
 } from "../temple/board.ts";
-import { GOALS, ROOM, ROOMS, SIZE, TO_CHECK, type GoalId, type RoomId } from "../temple/rules.ts";
+import { CHAPTERS } from "../temple/guide.ts";
+import { GOALS, ROOM, ROOMS, TO_CHECK, WINGS, joinsText, upgradeText, type GoalId, type RoomId } from "../temple/rules.ts";
 import Group from "../ui/Group.vue";
 import Icon from "../ui/Icon.vue";
 import PageHeader from "../ui/PageHeader.vue";
 import Select from "../ui/Select.vue";
 import Toggle from "../ui/Toggle.vue";
+import RoomGuide from "./temple/RoomGuide.vue";
+import TempleBoard from "./temple/TempleBoard.vue";
+import TempleGuide from "./temple/TempleGuide.vue";
 
 const STORE = "openexile.temple.v1";
 
-const SHORT: Record<RoomId, string> = {
-  garrison: "Gar",
-  commander: "Cmd",
-  armoury: "Arm",
-  generator: "Gen",
-  synthflesh: "Lab",
-  surgeon: "Srg",
-  golem: "Glm",
-  smithy: "Smi",
-  alchemy: "Alc",
-  thaumaturge: "Thm",
-  corruption: "Cor",
-  sacrificial: "Sac",
-  spymaster: "Spy",
-  other: "•",
-};
-
-type Tool = "path" | "entrance" | "off" | "empty" | RoomId;
+type Marker = "path" | "entrance" | "door" | "architect" | "off" | "empty";
+type Tool = Marker | RoomId;
 
 interface Saved {
   board: string;
@@ -52,20 +45,36 @@ interface Saved {
   goal: GoalId;
   tier4: boolean;
   arteries: boolean;
+  guide: { open: boolean; chapter: number; step: number };
 }
 
 function restore(): Saved {
+  const fresh: Saved = {
+    board: saveBoard(emptyBoard()),
+    hand: [],
+    goal: "balanced",
+    tier4: false,
+    arteries: false,
+    // The guide is open the first time, so new players start with the basics.
+    guide: { open: true, chapter: 0, step: 0 },
+  };
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) ?? "null") as Partial<Saved> | null;
+    if (!saved) return fresh;
+    const guide = saved.guide;
     return {
-      board: saved?.board ?? saveBoard(emptyBoard()),
-      hand: (saved?.hand ?? []).filter((card) => card === "path" || ROOM.has(card as RoomId)),
-      goal: GOALS.some((goal) => goal.id === saved?.goal) ? saved!.goal! : "balanced",
-      tier4: !!saved?.tier4,
-      arteries: !!saved?.arteries,
+      board: saved.board ?? fresh.board,
+      hand: (saved.hand ?? []).filter((card) => card === "path" || ROOM.has(card as RoomId)),
+      goal: GOALS.some((goal) => goal.id === saved.goal) ? saved.goal! : "balanced",
+      tier4: !!saved.tier4,
+      arteries: !!saved.arteries,
+      guide:
+        guide && CHAPTERS[guide.chapter]?.steps[guide.step]
+          ? { open: !!guide.open, chapter: guide.chapter, step: guide.step }
+          : { ...fresh.guide, open: !!guide?.open || !saved.board },
     };
   } catch {
-    return { board: saveBoard(emptyBoard()), hand: [], goal: "balanced", tier4: false, arteries: false };
+    return fresh;
   }
 }
 
@@ -73,14 +82,16 @@ const first = restore();
 const board = ref<Board>(loadBoard(first.board));
 const hand = ref<Card[]>(first.hand);
 const options = reactive<Options>({ goal: first.goal, tier4: first.tier4, arteries: first.arteries });
+const guide = reactive({ ...first.guide });
 const tool = ref<Tool>("path");
 const manualTier = ref(1);
 const picked = ref<number | null>(null);
+const note = ref("");
 
 watch(
-  [board, hand, options],
+  [board, hand, options, guide],
   () => {
-    const saved: Saved = { board: saveBoard(board.value), hand: hand.value, ...options };
+    const saved: Saved = { board: saveBoard(board.value), hand: hand.value, ...options, guide: { ...guide } };
     localStorage.setItem(STORE, JSON.stringify(saved));
   },
   { deep: true },
@@ -88,10 +99,25 @@ watch(
 
 const states = computed(() => roomStates(board.value, options));
 const open = computed(() => new Set(openTiles(board.value)));
+const road = computed(() => roadTiles(board.value));
+const rush = computed(() => rushScore(board.value));
 const plan = computed(() => (hand.value.length ? planHand(board.value, hand.value, { ...options }) : null));
-const planAt = computed(() => new Map((plan.value?.steps ?? []).map((step, n) => [step.index, { n: n + 1, step }])));
+const planAt = computed(() => new Map((plan.value?.steps ?? []).map((step, n) => [step.index, { n: n + 1, card: step.card }])));
 const hasEntrance = computed(() => board.value.tiles.some((tile) => tile.kind === "entrance"));
 const broken = computed(() => [...states.value.values()].filter((state) => state.broken));
+const goal = computed(() => GOALS.find((g) => g.id === options.goal)!);
+const shows = computed(() => (guide.open ? CHAPTERS[guide.chapter]?.steps[guide.step]?.shows : undefined));
+
+/** A line or two about the board as it stands, for the strip above it. */
+const summary = computed(() => {
+  const list = [...states.value.values()];
+  return {
+    rooms: list.length,
+    high: list.filter((s) => s.tier >= 3).length,
+    unpowered: list.filter((s) => s.unpowered).length,
+    cut: list.filter((s) => s.cut).length,
+  };
+});
 
 /** Other good tiles for each distinct card in hand, against today's board. */
 const perCard = computed(() => {
@@ -101,36 +127,50 @@ const perCard = computed(() => {
     .map((card) => ({ card, spots: bestSpots(board.value, card, options, 3) }));
 });
 
-const palette = computed(() => [
-  { id: "path" as Tool, name: "Path" },
-  ...ROOMS.map((room) => ({ id: room.id as Tool, name: room.id === "other" ? "Other room" : room.tiers[0] })),
-]);
+const wings = WINGS.map((wing) => ({ ...wing, rooms: ROOMS.filter((room) => room.wing === wing.id) }));
+const MARKERS: { id: Marker; name: string; help: string }[] = [
+  { id: "entrance", name: "Entrance", help: "Where you come in. Only one." },
+  { id: "door", name: "Atziri's door", help: "The edge tile in front of Atziri's door." },
+  { id: "architect", name: "Architect", help: "Where the Architect waits this run." },
+  { id: "off", name: "Not on the board", help: "A tile your Console does not have." },
+  { id: "empty", name: "Eraser", help: "Clears a tile." },
+];
+
 const manualRoom = computed(() => {
   const room = ROOM.get(tool.value as RoomId);
   return room?.upgrade.kind === "manual" ? room : null;
 });
 
 function setTile(i: number) {
+  note.value = "";
+  const t = tool.value;
+  if (t === "door") {
+    if (!isEdge(i)) {
+      note.value = "Atziri's door is in the wall: pick a tile on the edge of the board.";
+      return;
+    }
+    board.value = { ...board.value, atziri: i };
+    return;
+  }
   const tiles = board.value.tiles.slice();
   const now = tiles[i];
   let next: Tile;
-  const t = tool.value;
   if (t === "empty") next = { kind: "empty" };
   else if (t === "path" || t === "off") next = now.kind === t ? { kind: "empty" } : { kind: t };
-  else if (t === "entrance") {
-    for (let k = 0; k < tiles.length; k++) if (tiles[k].kind === "entrance") tiles[k] = { kind: "empty" };
-    next = { kind: "entrance" };
+  else if (t === "entrance" || t === "architect") {
+    for (let k = 0; k < tiles.length; k++) if (tiles[k].kind === t) tiles[k] = { kind: "empty" };
+    next = { kind: t };
   } else if (now.kind === "room" && now.room === t && !manualRoom.value) next = { kind: "empty" };
   else next = manualRoom.value ? { kind: "room", room: t, tier: manualTier.value } : { kind: "room", room: t };
   tiles[i] = next;
-  board.value = { tiles };
+  board.value = { ...board.value, tiles };
 }
 
 function clearTile(i: number) {
   if (board.value.tiles[i].kind === "entrance") return;
   const tiles = board.value.tiles.slice();
   tiles[i] = { kind: "empty" };
-  board.value = { tiles };
+  board.value = { ...board.value, tiles };
 }
 
 function addCard(card: Card) {
@@ -147,7 +187,7 @@ function applyPlan() {
   for (const step of plan.value.steps) {
     tiles[step.index] = step.card === "path" ? { kind: "path" } : { kind: "room", room: step.card };
   }
-  board.value = { tiles };
+  board.value = { ...board.value, tiles };
   hand.value = [];
 }
 
@@ -156,350 +196,496 @@ function resetBoard() {
   hand.value = [];
 }
 
-function label(i: number): string {
-  const tile = board.value.tiles[i];
-  const where = tileName(i);
-  switch (tile.kind) {
-    case "empty":
-      return `${where}: empty`;
-    case "off":
-      return `${where}: not part of the board`;
-    case "entrance":
-      return `${where}: Entrance`;
-    case "path":
-      return `${where}: Path`;
-    case "room": {
-      const state = states.value.get(i);
-      const room = ROOM.get(tile.room)!;
-      return `${where}: ${state?.name ?? room.family}, ${room.family} Tier ${state?.tier ?? 1}`;
-    }
-  }
+function goGuide(chapter: number, step: number) {
+  guide.chapter = chapter;
+  guide.step = step;
+  guide.open = true;
 }
 
-function short(i: number): string {
-  const tile = board.value.tiles[i];
-  if (tile.kind === "room") return SHORT[tile.room];
-  if (tile.kind === "entrance") return "In";
-  return "";
-}
-
-function stepText(card: Card): string {
-  return cardName(card);
-}
 function gain(value: number): string {
   return value >= 0.05 ? `+${value.toFixed(1)}` : value <= -0.05 ? value.toFixed(1) : "±0";
 }
+function wingOf(card: Card): string {
+  return card === "path" ? "path" : ROOM.get(card)!.wing;
+}
+
+/** What the tile under the pointer holds, and for an empty tile, which cards in hand fit. */
+const info = computed(() => {
+  const i = picked.value;
+  if (i === null) return null;
+  const tile = board.value.tiles[i];
+  const where = tileName(i);
+  if (tile.kind === "room") {
+    const room = ROOM.get(tile.room)!;
+    const state = states.value.get(i);
+    return {
+      where,
+      title: state?.name ?? room.family,
+      sub: `${room.family}, Tier ${state?.tier ?? 1}${state?.becomes ? `, becomes ${state.becomes}` : ""}`,
+      lines: [`Joins: ${joinsText(room)}.`, upgradeText(room), room.needsPower ? `Generators in range: ${state?.power ?? 0}.` : ""].filter(Boolean),
+      warn: state?.broken ?? (state?.cut ? "Not joined to the Entrance: nothing here can be reached." : state?.unpowered ? "No Generator in range." : ""),
+      wing: room.wing,
+    };
+  }
+  const kinds: Record<Exclude<Tile["kind"], "room">, string> = {
+    empty: i === board.value.atziri ? "Empty, in front of Atziri's door" : "Empty",
+    off: "Not part of the board",
+    entrance: "Entrance",
+    path: "Path",
+    architect: "The Architect",
+  };
+  const fits =
+    tile.kind === "empty" && open.value.has(i)
+      ? [...new Set(hand.value)].filter((card) => legalSpots(board.value, card).includes(i)).map(cardName)
+      : [];
+  return {
+    where,
+    title: kinds[tile.kind],
+    sub: tile.kind === "empty" ? (open.value.has(i) ? "A card can go here." : "Not next to the temple yet.") : "",
+    lines: fits.length ? [`From your hand: ${fits.join(", ")}.`] : [],
+    warn: "",
+    wing: "",
+  };
+});
 </script>
 
 <template>
-  <PageHeader title="Temple planner">
-    Copy your Temple Console here, add the Room Cards you hold, and see where each card does the
-    most. Plain rules, no AI, nothing read from the game. Room rules change between patches: check
-    the list at the bottom in the game.
-    <template #actions>
-      <button type="button" class="btn btn-sm" @click="resetBoard">
-        <Icon name="trash" /> New board
-      </button>
-    </template>
-  </PageHeader>
-
-  <div class="layout">
-    <div class="board-wrap">
-      <div class="diamond" :style="{ '--n': SIZE }" role="grid" aria-label="Temple Console board">
-        <button
-          v-for="(tile, i) in board.tiles"
-          :key="i"
-          type="button"
-          class="tile"
-          :class="[
-            tile.kind,
-            tile.kind === 'room' ? `room-${tile.room}` : '',
-            {
-              open: tile.kind === 'empty' && open.has(i),
-              broken: states.get(i)?.broken,
-              planned: planAt.has(i),
-              picked: picked === i,
-            },
-          ]"
-          :aria-label="label(i)"
-          :title="label(i)"
-          @click="setTile(i)"
-          @contextmenu.prevent="clearTile(i)"
-          @focus="picked = i"
-          @mouseenter="picked = i"
-        >
-          <span class="tile-face">
-            <template v-if="planAt.has(i)">
-              <span class="step">{{ planAt.get(i)!.n }}</span>
-              <span class="ghost">{{ planAt.get(i)!.step.card === "path" ? "Path" : SHORT[planAt.get(i)!.step.card as RoomId] }}</span>
-            </template>
-            <template v-else>
-              <span class="abbr">{{ short(i) }}</span>
-              <span v-if="states.get(i)" class="tier">{{ states.get(i)!.tier }}</span>
-            </template>
-          </span>
+  <div class="temple">
+    <PageHeader title="Temple planner">
+      Copy your Temple Console, add the Room Cards you hold, and see where each one does the most.
+      New to the temple? The guide walks you through it, including the rush to Atziri.
+      <template #actions>
+        <button type="button" class="btn btn-sm" :aria-pressed="guide.open" @click="guide.open = !guide.open">
+          <Icon name="book" /> {{ guide.open ? "Hide guide" : "Guide" }}
         </button>
-      </div>
-      <p class="faint small hover-line" aria-live="polite">
-        {{ picked !== null ? label(picked) : "Point at a tile to see what it holds." }}
-      </p>
-    </div>
+        <button type="button" class="btn btn-sm" @click="resetBoard"><Icon name="trash" /> New board</button>
+      </template>
+    </PageHeader>
 
-    <div class="side">
-      <Group title="1. Copy the board" id="temple-mark">
-        <template #help>
-          Pick what to draw, then click tiles. Click again to clear, or right-click. The top of the
-          diamond here is the top of the Console in the game.
-        </template>
-        <div class="palette" role="toolbar" aria-label="What to draw">
-          <button
-            v-for="item in palette"
-            :key="item.id"
-            type="button"
-            class="chip"
-            :class="{ on: tool === item.id }"
-            :aria-pressed="tool === item.id"
-            @click="tool = item.id"
-          >
-            {{ item.name }}
-          </button>
-          <button type="button" class="chip" :class="{ on: tool === 'entrance' }" :aria-pressed="tool === 'entrance'" @click="tool = 'entrance'">
-            Entrance
-          </button>
-          <button type="button" class="chip" :class="{ on: tool === 'off' }" :aria-pressed="tool === 'off'" @click="tool = 'off'">
-            Not on the board
-          </button>
-          <button type="button" class="chip" :class="{ on: tool === 'empty' }" :aria-pressed="tool === 'empty'" @click="tool = 'empty'">
-            Clear
-          </button>
-        </div>
-        <label v-if="manualRoom" class="field">
-          <span>{{ manualRoom.family }} tier (raised by {{ (manualRoom.upgrade as { how: string }).how }})</span>
-          <Select :value="manualTier" @change="manualTier = Number(($event.target as HTMLSelectElement).value)">
-            <option v-for="t in options.tier4 ? 4 : 3" :key="t" :value="t">Tier {{ t }}: {{ manualRoom.tiers[t - 1] }}</option>
-          </Select>
-        </label>
-        <p v-if="!hasEntrance" class="warn small">Mark the Entrance: cards can only join what is joined to it.</p>
-        <p v-for="state in broken" :key="state.index" class="warn small">
-          {{ state.name }} ({{ tileName(state.index) }}): {{ state.broken }}
-        </p>
-      </Group>
+    <TempleGuide
+      v-if="guide.open"
+      :chapter="guide.chapter"
+      :step="guide.step"
+      @go="goGuide"
+      @close="guide.open = false"
+    />
 
-      <Group title="2. Your Room Cards" id="temple-hand">
-        <template #help>Add each card you hold. The names are the ones on the cards.</template>
-        <div class="palette" role="toolbar" aria-label="Add a card">
-          <button
-            v-for="item in palette.filter((p) => p.id !== 'other')"
-            :key="item.id"
-            type="button"
-            class="chip"
-            @click="addCard(item.id as Card)"
-          >
-            <Icon name="plus" :size="12" /> {{ item.name }}
-          </button>
+    <div class="work">
+      <section class="board-panel" :class="{ spot: shows === 'board' }" aria-labelledby="temple-board-title">
+        <header class="strip">
+          <h2 id="temple-board-title">Your Console</h2>
+          <p v-if="options.goal === 'rush'" class="stats">
+            <span v-if="rush.reached" class="ok">Atziri's door reached</span>
+            <span v-else-if="rush.toGo > 0"><strong>{{ rush.toGo }}</strong> {{ rush.toGo === 1 ? "tile" : "tiles" }} to Atziri</span>
+            <span v-else class="warning">No way through to Atziri</span>
+            <span><strong>{{ rush.road }}</strong> on the road</span>
+            <span>Architect {{ rush.architect ? "reached" : board.tiles.some((t) => t.kind === "architect") ? "not reached" : "not marked" }}</span>
+          </p>
+          <p v-else class="stats">
+            <span><strong>{{ summary.rooms }}</strong> rooms</span>
+            <span><strong>{{ summary.high }}</strong> at Tier 3 or more</span>
+            <span v-if="summary.unpowered" class="warning"><strong>{{ summary.unpowered }}</strong> without power</span>
+            <span v-if="summary.cut" class="warning"><strong>{{ summary.cut }}</strong> not joined</span>
+          </p>
+        </header>
+        <div class="board-scroll">
+          <TempleBoard
+            :board="board"
+            :states="states"
+            :plan="planAt"
+            :open="open"
+            :road="road"
+            :show-road="options.goal === 'rush'"
+            :picked="picked"
+            @draw="setTile"
+            @clear="clearTile"
+            @point="picked = $event"
+          />
         </div>
-        <ul v-if="hand.length" class="hand">
-          <li v-for="(card, k) in hand" :key="k">
-            {{ stepText(card) }}
-            <button type="button" class="btn btn-quiet btn-icon" :aria-label="`Remove ${stepText(card)}`" @click="removeCard(k)">
-              <Icon name="close" :size="12" />
-            </button>
+        <div class="info" aria-live="polite">
+          <template v-if="info">
+            <p class="info-title">
+              <span v-if="info.wing" class="swatch" :class="`wing-${info.wing}`" aria-hidden="true" />
+              <strong>{{ info.title }}</strong> <span class="faint">{{ info.where }}</span>
+            </p>
+            <p v-if="info.sub" class="faint">{{ info.sub }}</p>
+            <p v-for="line in info.lines" :key="line">{{ line }}</p>
+            <p v-if="info.warn" class="warning">{{ info.warn }}</p>
+          </template>
+          <p v-else class="faint">Point at a tile to see what it is, what it joins and what raises it.</p>
+        </div>
+        <ul class="legend" aria-label="Legend">
+          <li v-for="wing in WINGS" :key="wing.id" :title="wing.help">
+            <span class="swatch" :class="`wing-${wing.id}`" aria-hidden="true" />{{ wing.name }}
           </li>
+          <li><span class="key path" aria-hidden="true" />Path</li>
+          <li><span class="key open" aria-hidden="true" />A card can go here</li>
+          <li><span class="key planned" aria-hidden="true" />Plan</li>
+          <li v-if="options.goal === 'rush'"><span class="key road" aria-hidden="true" />The road</li>
         </ul>
-        <div class="goal">
-          <label class="field">
-            <span>Goal</span>
-            <Select :value="options.goal" @change="options.goal = ($event.target as HTMLSelectElement).value as GoalId">
-              <option v-for="goal in GOALS" :key="goal.id" :value="goal.id">{{ goal.name }}</option>
+      </section>
+
+      <div class="side">
+        <Group title="1. Copy the board" id="temple-mark">
+          <template #help>Pick what to draw, then click tiles. Click again or right-click to clear.</template>
+          <div class="wings">
+            <div v-for="wing in wings" :key="wing.id" class="wing-row">
+              <span class="wing-name"><span class="swatch" :class="`wing-${wing.id}`" aria-hidden="true" />{{ wing.name }}</span>
+              <div class="chips" role="toolbar" :aria-label="`${wing.name} rooms`">
+                <button
+                  v-for="room in wing.rooms"
+                  :key="room.id"
+                  type="button"
+                  class="chip"
+                  :class="{ on: tool === room.id }"
+                  :aria-pressed="tool === room.id"
+                  :title="room.family"
+                  @click="tool = room.id"
+                >
+                  {{ room.id === "other" ? "Other room" : room.tiers[0] }}
+                </button>
+              </div>
+            </div>
+            <div class="wing-row">
+              <span class="wing-name">Board</span>
+              <div class="chips" role="toolbar" aria-label="Paths and markers">
+                <button type="button" class="chip" :class="{ on: tool === 'path' }" :aria-pressed="tool === 'path'" @click="tool = 'path'">Path</button>
+                <button
+                  v-for="marker in MARKERS"
+                  :key="marker.id"
+                  type="button"
+                  class="chip"
+                  :class="{ on: tool === marker.id }"
+                  :aria-pressed="tool === marker.id"
+                  :title="marker.help"
+                  @click="tool = marker.id"
+                >
+                  {{ marker.name }}
+                </button>
+              </div>
+            </div>
+          </div>
+          <label v-if="manualRoom" class="field">
+            <span>{{ manualRoom.family }} tier (raised by {{ (manualRoom.upgrade as { how: string }).how }})</span>
+            <Select :value="manualTier" @change="manualTier = Number(($event.target as HTMLSelectElement).value)">
+              <option v-for="t in options.tier4 ? 4 : 3" :key="t" :value="t">Tier {{ t }}: {{ manualRoom.tiers[t - 1] }}</option>
             </Select>
           </label>
-          <p class="faint small">{{ GOALS.find((g) => g.id === options.goal)?.help }}</p>
-          <Toggle :checked="options.tier4" label="Tier 4 rooms (Temple Atlas: Transcendent Progress)" @change="options.tier4 = $event" />
-          <Toggle :checked="options.arteries" label="Efficient Arteries (Temple Atlas)" @change="options.arteries = $event" />
-        </div>
-      </Group>
+          <p v-if="note" class="warning small">{{ note }}</p>
+          <p v-if="!hasEntrance" class="warning small">Mark the Entrance: cards can only join what is joined to it.</p>
+          <p v-for="state in broken" :key="state.index" class="error small">
+            {{ state.name }} ({{ tileName(state.index) }}): {{ state.broken }}
+          </p>
+        </Group>
 
-      <Group v-if="plan" title="3. Where to place them" id="temple-plan">
-        <template #help>
-          Place them in this order. The numbers on the board show the tiles. Ranked for
-          {{ GOALS.find((g) => g.id === options.goal)?.name.toLowerCase() }}.
-        </template>
-        <p v-if="!plan.steps.length" class="warn small">No legal tile for these cards. Check the Entrance and the board.</p>
-        <ol class="plan">
-          <li v-for="(step, n) in plan.steps" :key="n">
-            <div class="plan-head">
-              <strong>{{ stepText(step.card) }}</strong>
-              <span class="faint small">{{ tileName(step.index) }}</span>
-              <span class="score">{{ gain(step.gain) }}</span>
-            </div>
-            <ul class="reasons small">
-              <li v-for="reason in step.reasons" :key="reason">{{ reason }}</li>
-            </ul>
-          </li>
-        </ol>
-        <p v-if="plan.steps.length < hand.length" class="warn small">
-          {{ hand.length - plan.steps.length }} card(s) have no legal tile after the others.
-        </p>
-        <p>
-          <button type="button" class="btn btn-sm btn-primary" :disabled="!plan.steps.length" @click="applyPlan">
-            <Icon name="check" /> I placed them: put them on the board
-          </button>
-        </p>
-        <details class="alts">
-          <summary>Other good tiles for each card, one at a time</summary>
-          <div v-for="entry in perCard" :key="entry.card" class="alt">
-            <strong>{{ stepText(entry.card) }}</strong>
-            <ol>
-              <li v-for="spot in entry.spots" :key="spot.index" class="small">
-                {{ tileName(spot.index) }} <span class="score">{{ gain(spot.gain) }}</span>:
-                {{ spot.reasons.join(" ") }}
+        <Group title="2. Your Room Cards" id="temple-hand" :class="{ spot: shows === 'cards' || shows === 'goal' }">
+          <template #help>Add each card you hold, by the name on the card.</template>
+          <div class="chips add" role="toolbar" aria-label="Add a card">
+            <button type="button" class="chip" @click="addCard('path')"><Icon name="plus" :size="12" /> Path</button>
+            <button
+              v-for="room in ROOMS.filter((r) => r.id !== 'other')"
+              :key="room.id"
+              type="button"
+              class="chip"
+              :title="room.family"
+              @click="addCard(room.id)"
+            >
+              <span class="swatch" :class="`wing-${room.wing}`" aria-hidden="true" />{{ room.tiers[0] }}
+            </button>
+          </div>
+          <ul v-if="hand.length" class="hand" aria-label="Cards in hand">
+            <li v-for="(card, k) in hand" :key="k">
+              <span class="swatch" :class="`wing-${wingOf(card)}`" aria-hidden="true" />
+              {{ cardName(card) }}
+              <button type="button" class="btn btn-quiet btn-icon btn-sm" :aria-label="`Remove ${cardName(card)}`" @click="removeCard(k)">
+                <Icon name="close" :size="12" />
+              </button>
+            </li>
+          </ul>
+          <p v-else class="faint small empty">No cards yet. Add the ones on the left of your Console.</p>
+
+          <fieldset class="goals">
+            <legend>Goal</legend>
+            <label v-for="g in GOALS" :key="g.id" class="goal" :class="{ on: options.goal === g.id }">
+              <input v-model="options.goal" type="radio" name="temple-goal" :value="g.id" />
+              <span>
+                <strong>{{ g.name }}</strong>
+                <span class="faint small">{{ g.help }}</span>
+              </span>
+            </label>
+          </fieldset>
+          <div class="toggles">
+            <Toggle :checked="options.tier4" label="Tier 4 rooms (Temple Atlas: Transcendent Progress)" @change="options.tier4 = $event" />
+            <Toggle :checked="options.arteries" label="Efficient Arteries (Temple Atlas)" @change="options.arteries = $event" />
+          </div>
+        </Group>
+
+        <Group title="3. Where to place them" id="temple-plan" :class="{ spot: shows === 'plan' }">
+          <template #help>Place them in the game in this order; the numbers on the board show the tiles. Ranked for {{ goal.name.toLowerCase() }}.</template>
+          <p v-if="!plan" class="faint small empty">Add your Room Cards and the plan shows up here.</p>
+          <template v-else>
+            <p v-if="!plan.steps.length" class="warning small">No legal tile for these cards. Check the Entrance and the board.</p>
+            <ol class="plan">
+              <li v-for="(step, n) in plan.steps" :key="n">
+                <span class="step-num">{{ n + 1 }}</span>
+                <div>
+                  <div class="plan-head">
+                    <strong>{{ cardName(step.card) }}</strong>
+                    <span class="faint small">{{ tileName(step.index) }}</span>
+                    <span class="score">{{ gain(step.gain) }}</span>
+                  </div>
+                  <ul class="reasons small">
+                    <li v-for="reason in step.reasons" :key="reason">{{ reason }}</li>
+                  </ul>
+                </div>
               </li>
             </ol>
-          </div>
-        </details>
-      </Group>
+            <p v-if="plan.steps.length < hand.length" class="warning small">
+              {{ hand.length - plan.steps.length }} card(s) have no legal tile after the others.
+            </p>
+            <button type="button" class="btn btn-sm btn-primary" :disabled="!plan.steps.length" @click="applyPlan">
+              <Icon name="check" /> I placed them: put them on the board
+            </button>
+            <details class="alts">
+              <summary>Other good tiles for each card, one at a time</summary>
+              <div v-for="entry in perCard" :key="entry.card" class="alt">
+                <strong>{{ cardName(entry.card) }}</strong>
+                <ol>
+                  <li v-for="spot in entry.spots" :key="spot.index" class="small">
+                    {{ tileName(spot.index) }} <span class="score">{{ gain(spot.gain) }}</span>:
+                    {{ spot.reasons.join(" ") }}
+                  </li>
+                </ol>
+              </div>
+            </details>
+          </template>
+        </Group>
+      </div>
     </div>
-  </div>
 
-  <Group title="Rules to check in the game" id="temple-rules">
-    <template #help>
-      Gathered from guides and the patch notes in December 2026; they disagree in places. If one is
-      wrong, tell us and it is a one-line fix.
-    </template>
-    <ul class="limits small">
-      <li v-for="rule in TO_CHECK" :key="rule">{{ rule }}</li>
-    </ul>
-    <p class="faint small">
-      Not planned yet: which rooms the temple removes when it destabilises (the game picks at
-      random; rooms that would cut the temple apart become Paths), Medallions, vaults and reward
-      rooms (mark them as "Other room").
-    </p>
-  </Group>
+    <Group title="Room guide" id="temple-rooms" :class="{ spot: shows === 'rooms' }">
+      <template #help>What each Room Card is, what it may be placed next to, and what raises its tier. The planner uses exactly these rules.</template>
+      <RoomGuide />
+    </Group>
+
+    <Group id="temple-rules">
+      <details class="rules">
+        <summary>Rules to check in the game ({{ TO_CHECK.length }})</summary>
+        <p class="faint small">
+          Gathered from guides, a community planner and the patch notes up to 0.5; PoE2 1.0 may
+          have changed some. If one is wrong, tell us: each is a one-line fix.
+        </p>
+        <ul class="small">
+          <li v-for="rule in TO_CHECK" :key="rule">{{ rule }}</li>
+        </ul>
+        <p class="faint small">
+          Not planned yet: which rooms the temple removes when it destabilises (the game picks at
+          random), Medallions, and reward rooms (mark them as "Other room").
+        </p>
+      </details>
+    </Group>
+  </div>
 </template>
 
 <style scoped>
-.layout {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s5);
-  align-items: flex-start;
+.temple {
+  container: temple / inline-size;
+  /* Wing colours: only on the temple board, its legend and lists (see DESIGN.md). */
+  --wing-barracks: #7f9bb8;
+  --wing-forge: #c28752;
+  --wing-flesh: #c47b8c;
+  --wing-arcane: #9c87cf;
+  --wing-power: #67aba1;
+  --wing-special: #a99f8c;
+  --wing-path: var(--grain-strong);
+}
+.work {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--s4);
+  align-items: start;
   margin-bottom: var(--s4);
 }
-.board-wrap {
-  flex: 0 0 auto;
-  display: grid;
-  justify-items: center;
-  gap: 90px;
-  /* A 9 x 9 diamond of 40 px tiles is about 530 px across once turned. */
-  padding: 80px 80px var(--s4);
+@container temple (min-width: 980px) {
+  .work {
+    grid-template-columns: auto minmax(340px, 1fr);
+  }
 }
-.diamond {
-  --tile: 40px;
+.board-panel {
   display: grid;
-  grid-template-columns: repeat(var(--n), var(--tile));
-  grid-template-rows: repeat(var(--n), var(--tile));
-  gap: 2px;
-  transform: rotate(45deg);
-}
-.tile {
-  position: relative;
-  padding: 0;
+  gap: var(--s3);
+  padding: var(--s4);
   border: 1px solid var(--grain);
-  border-radius: 3px;
+  border-radius: var(--radius);
   background: var(--wood-2);
-  color: var(--text);
-  cursor: pointer;
 }
-.tile:hover,
-.tile.picked {
-  border-color: var(--brass);
+.spot {
+  outline: 2px solid var(--label-edge);
+  outline-offset: 2px;
+  transition: outline-color var(--medium) var(--ease);
 }
-.tile:focus-visible {
-  outline: 2px solid var(--brass);
-  outline-offset: 1px;
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
 }
-.tile-face {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  transform: rotate(-45deg);
-  font-size: var(--text-xs);
-  line-height: 1;
-}
-.tile.off {
-  background: transparent;
-  border-style: dashed;
-  border-color: var(--wood-3);
-}
-.tile.open {
-  background: var(--ok-fill);
-}
-.tile.path {
-  background: var(--brass-soft);
-  border-color: var(--brass);
-}
-.tile.entrance {
-  background: var(--brass);
-  color: var(--ink);
+.strip h2 {
+  margin: 0;
+  font-size: var(--text-lg);
   font-weight: 600;
 }
-.tile.room {
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+.stats strong {
+  color: var(--text);
+}
+.board-scroll {
+  overflow-x: auto;
+  padding: var(--s5) var(--s5) var(--s4);
+  display: flex;
+  justify-content: center;
+}
+.info {
+  min-height: 74px;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius-sm);
+  background: var(--wood-1);
+  font-size: var(--text-sm);
+}
+.info p {
+  margin: 0;
+}
+.info p + p {
+  margin-top: 2px;
+}
+.info-title {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+  color: var(--text-2);
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.swatch {
+  flex: none;
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  background: var(--wing, var(--text-3));
+}
+.key {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  border: 1px solid var(--grain-strong);
+  background: var(--wood-1);
+}
+.key.path {
+  background:
+    linear-gradient(90deg, transparent 36%, var(--text-3) 36%, var(--text-3) 64%, transparent 64%),
+    linear-gradient(0deg, transparent 36%, var(--text-3) 36%, var(--text-3) 64%, transparent 64%),
+    var(--wood-3);
+}
+.key.open {
+  border-style: dashed;
+  border-color: var(--text-3);
+}
+.key.planned {
   background: var(--label);
   border-color: var(--label-edge);
-  color: var(--ink);
-  font-weight: 600;
 }
-.tile.broken {
-  background: var(--avoid-fill);
-  border-color: var(--avoid-edge);
-  color: var(--avoid);
-}
-.tile.planned {
+.key.road {
   background: var(--wood-3);
-  border: 2px dashed var(--brass);
 }
-.tier {
-  position: absolute;
-  right: 4px;
-  bottom: 2px;
-  font-size: 10px;
-  color: var(--ink-2);
+.wing-barracks {
+  --wing: var(--wing-barracks);
 }
-.step {
-  position: absolute;
-  top: 2px;
-  left: 4px;
-  font-size: 10px;
-  color: var(--brass);
-  font-weight: 700;
+.wing-forge {
+  --wing: var(--wing-forge);
 }
-.ghost {
-  color: var(--brass);
+.wing-flesh {
+  --wing: var(--wing-flesh);
 }
-.hover-line {
-  margin: 0;
-  min-height: 1.4em;
+.wing-arcane {
+  --wing: var(--wing-arcane);
+}
+.wing-power {
+  --wing: var(--wing-power);
+}
+.wing-special {
+  --wing: var(--wing-special);
+}
+.wing-path {
+  --wing: var(--wing-path);
 }
 .side {
-  flex: 1 1 340px;
   min-width: 0;
 }
-.palette {
+.wings {
+  display: grid;
+  gap: var(--s2);
+  margin-bottom: var(--s2);
+}
+.wing-row {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  gap: var(--s2);
+  align-items: start;
+}
+.wing-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 4px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-2);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s1);
+}
+.chips.add {
   margin-bottom: var(--s3);
 }
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--s1);
-  padding: 3px var(--s2);
+  gap: 6px;
+  min-height: 26px;
+  padding: 2px var(--s2);
   border: 1px solid var(--grain-strong);
   border-radius: var(--radius-sm);
   background: var(--wood-3);
   color: var(--text);
+  font: inherit;
   font-size: var(--text-sm);
   cursor: pointer;
 }
@@ -515,7 +701,7 @@ function gain(value: number): string {
   display: grid;
   justify-items: start;
   gap: var(--s1);
-  margin-bottom: var(--s3);
+  margin: var(--s2) 0;
   font-size: var(--text-sm);
   color: var(--text-2);
 }
@@ -523,15 +709,16 @@ function gain(value: number): string {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s1);
-  margin: 0 0 var(--s3);
+  margin: 0 0 var(--s4);
   padding: 0;
   list-style: none;
 }
 .hand li {
   display: inline-flex;
   align-items: center;
-  gap: var(--s1);
+  gap: 6px;
   padding: 2px 2px 2px var(--s2);
+  border: 1px solid var(--label-edge);
   border-radius: var(--radius-sm);
   background: var(--label);
   color: var(--ink);
@@ -540,20 +727,75 @@ function gain(value: number): string {
 .hand .btn {
   color: var(--ink-2);
 }
+.empty {
+  margin: 0 0 var(--s4);
+}
+.goals {
+  display: grid;
+  gap: var(--s1);
+  margin: 0 0 var(--s3);
+  padding: 0;
+  border: 0;
+}
+.goals legend {
+  margin-bottom: var(--s1);
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
 .goal {
+  display: flex;
+  gap: var(--s2);
+  align-items: flex-start;
+  padding: var(--s2);
+  border: 1px solid var(--grain);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.goal:hover {
+  background: var(--wood-3);
+}
+.goal.on {
+  border-color: var(--label-edge);
+  background: var(--wood-3);
+}
+.goal input {
+  margin-top: 3px;
+  accent-color: var(--label);
+}
+.goal strong {
+  display: block;
+  font-size: var(--text-sm);
+}
+.goal .faint {
+  display: block;
+}
+.toggles {
   display: grid;
   gap: var(--s2);
-  margin-bottom: var(--s3);
-}
-.goal p {
-  margin: 0;
 }
 .plan {
+  display: grid;
+  gap: var(--s3);
   margin: 0 0 var(--s3);
-  padding-left: var(--s5);
+  padding: 0;
+  list-style: none;
 }
-.plan > li + li {
-  margin-top: var(--s3);
+.plan > li {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: var(--s2);
+}
+.step-num {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--label);
+  color: var(--ink);
+  font-size: var(--text-xs);
+  font-weight: 700;
 }
 .plan-head {
   display: flex;
@@ -566,14 +808,23 @@ function gain(value: number): string {
   font-variant-numeric: tabular-nums;
 }
 .reasons {
-  margin: var(--s1) 0 0;
+  margin: 2px 0 0;
   padding-left: var(--s4);
   color: var(--text-2);
 }
-.alts summary {
+.alts {
+  margin-top: var(--s3);
+}
+.alts summary,
+.rules summary {
   cursor: pointer;
   color: var(--text-2);
   font-size: var(--text-sm);
+}
+.rules summary {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--text);
 }
 .alt {
   margin-top: var(--s2);
@@ -583,19 +834,29 @@ function gain(value: number): string {
   padding-left: var(--s5);
   color: var(--text-2);
 }
-.warn {
-  color: var(--warn);
-  margin: var(--s1) 0;
+.rules ul {
+  margin: var(--s2) 0;
+  padding-left: var(--s4);
+  color: var(--text-2);
+}
+.rules li + li {
+  margin-top: var(--s1);
+}
+.faint {
+  color: var(--text-3);
 }
 .small {
   font-size: var(--text-sm);
 }
-.limits {
-  margin: 0 0 var(--s3);
-  padding-left: var(--s4);
-  color: var(--text-2);
+.ok {
+  color: var(--ok);
 }
-.limits li + li {
-  margin-top: var(--s1);
+.warning {
+  color: var(--warn);
+  margin: var(--s1) 0;
+}
+.error {
+  color: var(--avoid);
+  margin: var(--s1) 0;
 }
 </style>

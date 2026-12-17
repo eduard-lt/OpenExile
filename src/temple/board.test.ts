@@ -10,6 +10,7 @@ import {
   place,
   planHand,
   roomStates,
+  rushScore,
   saveBoard,
   type Board,
   type Options,
@@ -17,6 +18,7 @@ import {
 import { roomByName } from "./rules.ts";
 
 const options: Options = { goal: "loot", tier4: false, arteries: false };
+const rush: Options = { goal: "rush", tier4: false, arteries: false };
 
 /** A board from short codes: E entrance, p path, x off, letters for rooms. */
 function board(rows: string[]): Board {
@@ -35,10 +37,19 @@ function board(rows: string[]): Board {
     R: { kind: "room", room: "sacrificial", tier: 3 },
     Y: { kind: "room", room: "synthflesh" },
     U: { kind: "room", room: "surgeon" },
+    P: { kind: "room", room: "spymaster" },
+    K: { kind: "architect" },
   };
   const tiles = emptyBoard().tiles.map(() => ({ kind: "empty" }) as Board["tiles"][number]);
-  rows.forEach((line, r) => [...line].forEach((ch, c) => (tiles[index(r, c)] = codes[ch])));
-  return { tiles };
+  let atziri = emptyBoard().atziri;
+  rows.forEach((line, r) =>
+    [...line].forEach((ch, c) => {
+      // Z marks the empty tile in front of Atziri's door.
+      if (ch === "Z") atziri = index(r, c);
+      tiles[index(r, c)] = ch === "Z" ? { kind: "empty" } : codes[ch];
+    }),
+  );
+  return { tiles, atziri };
 }
 
 test("Room Card names are the Tier 1 names of a room family", () => {
@@ -72,14 +83,14 @@ test("a Smithy counts Generators in range, and a Generator's reach grows with it
   assert.equal(far.get(index(0, 0))!.unpowered, true);
   const lifted = roomStates(board(["S...DT", ".....R"]), options);
   assert.equal(lifted.get(index(0, 3 + 1))!.tier, 2); // one Thaumaturge next to it
-  assert.equal(lifted.get(index(0, 5))!.tier, 3); // the Thaumaturge copies the Tier 3 Altar
+  assert.equal(lifted.get(index(0, 5))!.tier, 2); // one Altar next to the Thaumaturge
   assert.equal(lifted.get(index(0, 0))!.tier, 2);
   assert.equal(lifted.get(index(0, 0))!.unpowered, false);
 });
 
-test("a Flesh Surgeon copies the best Synthflesh Lab next to it", () => {
+test("a Flesh Surgeon is one tier above the best Synthflesh Lab next to it", () => {
   const states = roomStates(board(["D.", "YU"]), options);
-  // Lab: one Generator in range and one Surgeon next to it = Tier 3. Surgeon copies it.
+  // Lab: one Generator in range and one Surgeon next to it = Tier 3. Surgeon stops at 3.
   assert.equal(states.get(index(1, 0))!.tier, 3);
   assert.equal(states.get(index(1, 1))!.tier, 3);
   assert.equal(states.get(index(1, 1))!.name, "Surgeon's Symphony");
@@ -130,4 +141,45 @@ test("the board survives a save and load; broken text gives an empty board", () 
   const b = board(["x.R", ".pG", ".E."]);
   assert.deepEqual(loadBoard(saveBoard(b)), b);
   assert.equal(loadBoard("nonsense").tiles.filter((t) => t.kind === "entrance").length, 1);
+});
+
+test("a Path goes only next to a Path; a room only next to a Path or a room it joins", () => {
+  const b = board([".....", "..G..", "..p..", "..E.."]);
+  const paths = legalSpots(b, "path");
+  assert.ok(paths.includes(index(2, 1)) && paths.includes(index(3, 1)));
+  assert.ok(!paths.includes(index(1, 1))); // only touches the Garrison
+  assert.ok(legalSpots(b, "commander").includes(index(1, 1))); // Commander joins a Garrison
+  assert.ok(!legalSpots(b, "generator").includes(index(1, 1))); // a Dynamo joins only a Path
+  assert.ok(legalSpots(b, "generator").includes(index(2, 1)));
+});
+
+test("rooms that do not connect are not joined to the Entrance", () => {
+  // The Commander touches only the Armoury, and those two do not connect.
+  const states = roomStates(board(["..C..", "..A..", "..p..", "..E.."]), options);
+  assert.equal(states.get(index(1, 2))!.cut, false);
+  assert.equal(states.get(index(0, 2))!.cut, true);
+});
+
+test("a Garrison needs a Commander and an Armoury for Tier 3, one kind gives Tier 2", () => {
+  assert.equal(roomStates(board([".C.", ".G."]), options).get(index(1, 1))!.tier, 2);
+  assert.equal(roomStates(board([".A.", ".G."]), options).get(index(1, 1))!.tier, 2);
+  assert.equal(roomStates(board([".A.", ".G.", ".C."]), options).get(index(1, 1))!.tier, 3);
+});
+
+test("a Garrison may not have both a Spymaster and a Commander next to it", () => {
+  const b = board([".....", ".PG..", "..p..", "..E.."]);
+  const spots = legalSpots(b, "commander");
+  assert.ok(!spots.includes(index(0, 2)) && !spots.includes(index(1, 3)));
+});
+
+test("rushing: the road counts tiles still to go to Atziri, and the planner heads there", () => {
+  const b = board(["....Z....", ".........", ".........", ".........", ".........", ".........", ".........", "....p....", "....E...."]);
+  assert.equal(rushScore(b).toGo, 7); // rows 6 to 0 of column 4, the door tile included
+  const plan = planHand(b, ["path", "path", "garrison", "commander"], rush);
+  let at = b;
+  for (const step of plan.steps) at = place(at, step.index, step.card);
+  assert.ok(rushScore(at).toGo <= 3, `to go ${rushScore(at).toGo}`);
+  assert.ok(plan.steps.some((step) => step.reasons.some((r) => r.includes("closer to Atziri"))));
+  const near = board(["....p....", "....p....", "....p....", "....p....", "....p....", "....p....", "....p....", "....p....", "....E...."]);
+  assert.equal(rushScore(near).reached, true);
 });

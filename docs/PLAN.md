@@ -703,6 +703,29 @@ exact and the board is small). Nothing is read from the game or the screen.
   Rules not yet checked in the game.
 - Checklist: [TEMPLE-TEST.md](TEMPLE-TEST.md).
 
+**Round 2 (owner feedback 2026-12-17: "needs more work, looks ugly, should teach us").**
+- **Connections:** a card may only go next to a joined tile it connects to (a Path only
+  next to a Path; a Commander only next to a Garrison or a Path; a Dynamo only next to a
+  Path; and so on). Rooms that touch only rooms they do not connect to are shown as "not
+  joined". Upgrade rules corrected: Garrison, Armoury and Generator need both upgrader
+  kinds for Tier 3; Flesh Surgeon is one tier above its Synthflesh Lab; Thaumaturge counts
+  Sacrificial Chambers. More "not allowed" pairs (Garrison with a Spymaster and a
+  Commander, Armoury with 2 Alchemy Labs, Garrison with 2 Synthflesh Labs). Source: a
+  community planner's rule list (facts only, no code or texts copied), written for 0.4;
+  PoE2 1.0 may differ.
+- **Rush to Atziri goal:** Atziri's door (an edge tile, movable) and the Architect can be
+  marked. The goal rewards a three-wide straight road from the Entrance to the door,
+  fewer tiles to go, reaching the Architect, and spare rooms on the edges.
+- **Guide:** a step-by-step tutorial on the page (how the temple works, Medallions and
+  losing rooms, rushing Atziri in two runs, using the planner), in our own words from the
+  two videos the owner picked (Scorpius on mechanics, GhazzyTV on the rush). The videos
+  open in the browser through a fixed command (`open_guide`), which only knows those two
+  links. A **Room guide** lists every card: what it joins and what raises it.
+- **Look:** the board is drawn like the Console (stone wall, Entrance lower-left, Atziri's
+  door upper-right, as on the owner's screenshot); rooms are coloured by wing (Barracks,
+  Forge, Flesh, Arcane, Power, Special), the plan is ivory labels with step numbers, and
+  pointing at a tile explains it. Wing colours are used only on the temple page.
+
 #### My listings result (roadmap 4c)
 
 **Status: built, waiting for the owner's test.** Asked by the owner (2026-12-16): "sync
