@@ -16,6 +16,7 @@ export interface Settings {
     tradeSearch: string;
     priceCheckPinned: string;
     runeshapePrices: string;
+    favoursHighlight: string;
     quit: string;
   };
   closeToTray: boolean;
@@ -39,6 +40,8 @@ export interface Settings {
     account: string;
   };
   economy: { starred: Starred[]; unit: string };
+  /** Favours worth this many Divine Orbs or more are framed (src-tauri/src/settings.rs `Ritual`). */
+  ritual: { highlightAbove: number; watched: string[] };
 }
 
 export interface Status {
@@ -92,6 +95,12 @@ export const actions: { id: ActionId; name: string; help: string; page?: string 
     name: "Runeshape reward prices",
     help: "With the Runeshape Combinations menu open: takes one picture of the game, reads the reward lines with Windows' text recognition and shows what each is worth, the most valuable marked. Nothing is sent to the game, and the screen is read only when you press the key. The picture is never saved.",
   },
+  {
+    id: "favoursHighlight",
+    name: "Ritual Favours highlight",
+    help: "With the Ritual Favours window open: takes one picture of the game, names the Omens and valuable uniques on the grid by their picture, frames the ones worth your highlight price (Ritual page) and lists them with today's price. Hover a favour first to also get its value per 1,000 Tribute. Nothing is sent to the game; the picture is never saved.",
+    page: "ritual",
+  },
   { id: "quit", name: "Quit OpenExile", help: "Same as Quit in the tray menu." },
 ];
 
@@ -105,5 +114,6 @@ export const defaultHotkeys: Settings["hotkeys"] = {
   tradeSearch: "Ctrl+KeyD",
   priceCheckPinned: "Ctrl+Alt+KeyD",
   runeshapePrices: "Ctrl+Alt+KeyR",
+  favoursHighlight: "Ctrl+Alt+KeyF",
   quit: "Ctrl+Shift+F6",
 };

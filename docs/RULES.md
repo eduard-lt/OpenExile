@@ -52,7 +52,8 @@ Source: [GGG developer docs](https://www.pathofexile.com/developer/docs), read o
   manual key press, never on a timer and never by watching the screen; the picture stays
   in memory for that one reading and is never saved or sent; nothing is sent to the game;
   our own overlay is hidden for the picture. First use: Runeshape reward prices (roadmap
-  Part 4e); the Ritual Favours highlight (4f) is meant to use the same rule.
+  Part 4e); second: the Ritual Favours highlight (4f), which also draws frames over the
+  game for two minutes after the press.
 - GGG does not allow its intellectual property to generate commercial revenue. Donations
   stay optional and unlock nothing.
 - Show this notice in a visible place: "This product isn't affiliated with or endorsed by

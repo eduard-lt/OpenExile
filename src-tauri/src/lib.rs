@@ -6,6 +6,7 @@ compile_error!("OpenExile currently supports Windows only.");
 mod clipboard;
 mod economy;
 mod economy_api;
+mod favours;
 mod game;
 mod hotkeys;
 mod item_copy;
@@ -19,6 +20,7 @@ mod preset_list;
 mod price_close;
 mod price_window;
 mod rewards;
+mod ritual;
 mod runeshape;
 mod screen;
 mod scroll;
@@ -63,6 +65,8 @@ pub struct App {
     preset_list: preset_list::ListState,
     price_window: price_window::WindowState,
     notes: notes::NotesState,
+    /// The Ritual Favours frames over the game.
+    favours: favours::FramesState,
 }
 
 /// The game counts as active while it is the active window, and also while the preset
@@ -137,6 +141,7 @@ pub fn run() {
                             trade_search::on_hotkey(handle.clone(), true)
                         }
                         Some(Action::RuneshapePrices) => runeshape::on_hotkey(handle.clone()),
+                        Some(Action::FavoursHighlight) => favours::on_hotkey(handle.clone()),
                         Some(Action::Quit) => handle.exit(0),
                         None => {}
                     }
@@ -175,7 +180,9 @@ pub fn run() {
             economy_api::economy_search,
             my_listings::my_listings_load,
             my_listings::my_listings_more,
-            my_listings::my_listings_open
+            my_listings::my_listings_open,
+            favours::current_favours,
+            favours::ritual_watch
         ])
         .setup(|app| {
             let settings_path = app.path().app_config_dir()?.join("settings.json");
@@ -204,6 +211,7 @@ pub fn run() {
                 preset_list: Default::default(),
                 price_window: Default::default(),
                 notes: Default::default(),
+                favours: Default::default(),
             });
             // Windows are created only now ("create": false in tauri.conf.json): a page can
             // call in while another window is still being built, so the state must exist.
@@ -212,6 +220,7 @@ pub fn run() {
             }
             overlay::make_click_through(app.handle())?;
             notes::make_click_through(app.handle())?;
+            favours::make_click_through(app.handle())?;
             tray::create(app)?;
             if !start_minimized {
                 tray::open_main_window(app.handle());

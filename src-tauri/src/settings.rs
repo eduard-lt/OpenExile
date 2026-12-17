@@ -28,6 +28,9 @@ pub struct Hotkeys {
     /// With the Runeshape Combinations menu open: one screenshot, the reward lines read
     /// and priced in the overlay (owner, 2026-12-16).
     pub runeshape_prices: String,
+    /// With the Ritual Favours window open: one screenshot, the items on its grid named
+    /// by their picture and the valuable ones framed (owner, 2026-12-16).
+    pub favours_highlight: String,
     pub quit: String,
 }
 
@@ -43,6 +46,7 @@ impl Default for Hotkeys {
             trade_search: "Ctrl+KeyD".into(),
             price_check_pinned: "Ctrl+Alt+KeyD".into(),
             runeshape_prices: "Ctrl+Alt+KeyR".into(),
+            favours_highlight: "Ctrl+Alt+KeyF".into(),
             quit: "Ctrl+Shift+F6".into(),
         }
     }
@@ -191,6 +195,27 @@ pub struct Economy {
     pub unit: String,
 }
 
+/// The Ritual helpers' choices.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Ritual {
+    /// Favours worth this many Divine Orbs or more get a frame on the grid and a mark on
+    /// the Ritual page.
+    pub highlight_above: f64,
+    /// Items the player always wants framed, whatever their price (owner, 2026-12-17), by
+    /// name as poe2scout shows it ("Omen of Whittling", "Bramblejack").
+    pub watched: Vec<String>,
+}
+
+impl Default for Ritual {
+    fn default() -> Self {
+        Self {
+            highlight_above: 1.0,
+            watched: Vec::new(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -207,6 +232,7 @@ pub struct Settings {
     pub scroll: Scroll,
     pub trade: Trade,
     pub economy: Economy,
+    pub ritual: Ritual,
     /// Which change of default keys this file has seen. Missing in files from before
     /// 2026-12-16 (0); see `migrate`.
     #[serde(default)]
@@ -214,8 +240,8 @@ pub struct Settings {
 }
 
 /// The current `keys_version`: 2 moved the price check from F10 to Ctrl+D; 3 added the
-/// Runeshape prices key.
-pub const KEYS_VERSION: u32 = 3;
+/// Runeshape prices key; 4 the Favours highlight key.
+pub const KEYS_VERSION: u32 = 4;
 
 /// Moves keys left at an old default to the new one (owner, 2026-12-16: "Ctrl+D, like
 /// Exiled Exchange", saved keys switch too). A key the player chose stays.
@@ -237,12 +263,34 @@ pub fn migrate(settings: &mut Settings) {
             &keys.next_note,
             &keys.trade_search,
             &keys.price_check_pinned,
+            &keys.favours_highlight,
             &keys.quit,
         ]
         .iter()
         .any(|other| other.to_lowercase() == new);
         if taken {
             keys.runeshape_prices.clear();
+        }
+    }
+    // The same for the Favours key (4).
+    if settings.keys_version < 4 {
+        let keys = &mut settings.hotkeys;
+        let new = keys.favours_highlight.to_lowercase();
+        let taken = [
+            &keys.toggle_overlay,
+            &keys.copy_item,
+            &keys.open_presets,
+            &keys.toggle_notes,
+            &keys.next_note,
+            &keys.trade_search,
+            &keys.price_check_pinned,
+            &keys.runeshape_prices,
+            &keys.quit,
+        ]
+        .iter()
+        .any(|other| !other.is_empty() && other.to_lowercase() == new);
+        if taken {
+            keys.favours_highlight.clear();
         }
     }
     settings.keys_version = settings.keys_version.max(KEYS_VERSION);
@@ -261,6 +309,7 @@ impl Default for Settings {
             scroll: Scroll::default(),
             trade: Trade::default(),
             economy: Economy::default(),
+            ritual: Ritual::default(),
             keys_version: KEYS_VERSION,
         }
     }
@@ -418,6 +467,18 @@ Then the Grelwood"
         settings.hotkeys.runeshape_prices = "F11".into();
         migrate(&mut settings);
         assert_eq!(settings.hotkeys.runeshape_prices, "F11");
+    }
+
+    #[test]
+    fn the_favours_key_never_takes_a_key_already_in_use() {
+        let mut settings: Settings = serde_json::from_str(r#"{"keysVersion":3}"#).unwrap();
+        migrate(&mut settings);
+        assert_eq!(settings.hotkeys.favours_highlight, "Ctrl+Alt+KeyF");
+        let used = r#"{"keysVersion":3,"hotkeys":{"copyItem":"Ctrl+Alt+KeyF"}}"#;
+        let mut settings: Settings = serde_json::from_str(used).unwrap();
+        migrate(&mut settings);
+        assert_eq!(settings.hotkeys.favours_highlight, "");
+        assert_eq!(settings.ritual.highlight_above, 1.0);
     }
 
     #[test]

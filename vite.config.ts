@@ -5,10 +5,10 @@ export default defineConfig({
   plugins: [vue()],
   clearScreen: false,
   build: {
-    // Five pages: the overlay, the preset list, the price check and the notes over the
-    // game, and the main window.
+    // Six pages: the overlay, the preset list, the price check, the notes and the Ritual
+    // favour frames over the game, and the main window.
     rollupOptions: {
-      input: ["index.html", "presets.html", "price-check.html", "notes.html", "main.html"],
+      input: ["index.html", "presets.html", "price-check.html", "notes.html", "favours.html", "main.html"],
     },
   },
   server: {
