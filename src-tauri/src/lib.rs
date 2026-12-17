@@ -18,6 +18,9 @@ mod owned;
 mod preset_list;
 mod price_close;
 mod price_window;
+mod rewards;
+mod runeshape;
+mod screen;
 mod scroll;
 mod settings;
 mod trade;
@@ -133,6 +136,7 @@ pub fn run() {
                         Some(Action::PriceCheckPinned) => {
                             trade_search::on_hotkey(handle.clone(), true)
                         }
+                        Some(Action::RuneshapePrices) => runeshape::on_hotkey(handle.clone()),
                         Some(Action::Quit) => handle.exit(0),
                         None => {}
                     }

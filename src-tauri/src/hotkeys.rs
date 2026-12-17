@@ -17,6 +17,7 @@ pub enum Action {
     NextNote,
     TradeSearch,
     PriceCheckPinned,
+    RuneshapePrices,
     Quit,
 }
 
@@ -61,6 +62,7 @@ pub fn parse(hotkeys: &Hotkeys) -> Result<Vec<Binding>, String> {
         (Action::NextNote, &hotkeys.next_note),
         (Action::TradeSearch, &hotkeys.trade_search),
         (Action::PriceCheckPinned, &hotkeys.price_check_pinned),
+        (Action::RuneshapePrices, &hotkeys.runeshape_prices),
         (Action::Quit, &hotkeys.quit),
     ] {
         if keys.is_empty() {
@@ -167,6 +169,7 @@ mod tests {
             next_note: String::new(),
             trade_search: String::new(),
             price_check_pinned: String::new(),
+            runeshape_prices: String::new(),
             quit: quit.into(),
         }
     }
@@ -174,7 +177,7 @@ mod tests {
     #[test]
     fn defaults_are_valid() {
         // Next note has no key by default.
-        assert_eq!(parse(&Hotkeys::default()).unwrap().len(), 7);
+        assert_eq!(parse(&Hotkeys::default()).unwrap().len(), 8);
     }
 
     #[test]

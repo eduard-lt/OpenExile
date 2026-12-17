@@ -739,12 +739,28 @@ hourly.
 
 Rune rewards, ritual loot, Well of Souls. One screen capture per manual key press.
 
-- **To do (owner, 2026-12-16): Runeshape Combinations prices.** When the Runeshape
-  Combinations menu is open, show the price of each reward on it (for example "3x Greater
-  Orb of Augmentation", "1x Uncut Spirit Gem (Level 19)", "2x Exalted Orb"). By RULES.md
-  the app cannot notice the menu by itself (screen reading as a trigger); the player
-  presses a key while it is open, the app reads the screen once and prices each line
-  from poe2scout. Its own thread.
+- **Runeshape Combinations prices (owner's to-do, 2026-12-16; roadmap Part 4e).** With
+  the menu open, the Runeshape prices key (default F2; owner 2026-12-17, Ctrl+Alt+R is a summoning
+  key in the game) takes one picture of the
+  game, reads the reward lines ("3x Regal Orb", "1x Uncut Spirit Gem (Level 19)") with
+  Windows' built-in text recognition and lists them in the overlay in menu order: count,
+  item, total value from poe2scout (price of one times the count), the most valuable as an
+  ivory label. Items poe2scout does not know show "no price". Owner's go-ahead for screen
+  reading once per key press: 2026-12-16 (see RULES.md).
+- How it reads: `screen.rs` takes the picture (the game's window area as on screen, our
+  overlay hidden first, made smaller if larger than the text recognition takes) and reads
+  each line with its box; `rewards.rs` finds "Nx Name" lines and matches names to
+  poe2scout's item list, allowing one wrong letter in eight but never a different gem
+  level. The Ritual Favours highlight (4f) is meant to reuse `screen.rs` and the line
+  boxes.
+- Limits: a game in exclusive full screen gives a black picture (the app says to use
+  Windowed or Windowed Fullscreen). Windows needs English text recognition, which comes
+  with English Windows; otherwise the app says how to add it. Prices list in the overlay
+  panel, not beside each menu line.
+- Checked in the cloud: unit tests for reading lines and matching names against the
+  owner's screenshot and poe2scout's real item names (2026-12-16), and the screen module
+  type-checks for Windows. Not yet tested in the game. Checklist:
+  [RUNESHAPE-TEST.md](RUNESHAPE-TEST.md).
 
 ### 1.0 Builds and polish
 

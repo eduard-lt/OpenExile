@@ -25,6 +25,9 @@ pub struct Hotkeys {
     /// The same price check, but the result stays until this key, or the show/hide key,
     /// is pressed again.
     pub price_check_pinned: String,
+    /// With the Runeshape Combinations menu open: one screenshot, the reward lines read
+    /// and priced in the overlay (owner, 2026-12-16).
+    pub runeshape_prices: String,
     pub quit: String,
 }
 
@@ -39,6 +42,8 @@ impl Default for Hotkeys {
             // Ctrl+D, as in Exiled Exchange 2 and Awakened PoE Trade (2026-12-16).
             trade_search: "Ctrl+KeyD".into(),
             price_check_pinned: "Ctrl+Alt+KeyD".into(),
+            // F2 (owner, 2026-12-17): Ctrl+Alt+R is a summoning key in the game.
+            runeshape_prices: "F2".into(),
             quit: "Ctrl+Shift+F6".into(),
         }
     }
@@ -209,14 +214,40 @@ pub struct Settings {
     pub keys_version: u32,
 }
 
-/// The current `keys_version`: 2 moved the price check from F10 to Ctrl+D.
-pub const KEYS_VERSION: u32 = 2;
+/// The current `keys_version`: 2 moved the price check from F10 to Ctrl+D; 3 added the
+/// Runeshape prices key; 4 moved it from Ctrl+Alt+R to F2.
+pub const KEYS_VERSION: u32 = 4;
 
 /// Moves keys left at an old default to the new one (owner, 2026-12-16: "Ctrl+D, like
 /// Exiled Exchange", saved keys switch too). A key the player chose stays.
 pub fn migrate(settings: &mut Settings) {
     if settings.keys_version < 2 && settings.hotkeys.trade_search == "F10" {
         settings.hotkeys.trade_search = Hotkeys::default().trade_search;
+    }
+    // Ctrl+Alt+R, the first default, is a summoning key in the game (owner, 2026-12-17).
+    if settings.keys_version == 3 && settings.hotkeys.runeshape_prices == "Ctrl+Alt+KeyR" {
+        settings.hotkeys.runeshape_prices = Hotkeys::default().runeshape_prices;
+    }
+    // If the player already uses the Runeshape default for something else, that action
+    // starts without a key rather than making every hotkey fall back to the defaults.
+    if settings.keys_version < 4 {
+        let keys = &mut settings.hotkeys;
+        let new = keys.runeshape_prices.to_lowercase();
+        let taken = [
+            &keys.toggle_overlay,
+            &keys.copy_item,
+            &keys.open_presets,
+            &keys.toggle_notes,
+            &keys.next_note,
+            &keys.trade_search,
+            &keys.price_check_pinned,
+            &keys.quit,
+        ]
+        .iter()
+        .any(|other| other.to_lowercase() == new);
+        if taken {
+            keys.runeshape_prices.clear();
+        }
     }
     settings.keys_version = settings.keys_version.max(KEYS_VERSION);
 }
@@ -374,6 +405,41 @@ Then the Grelwood"
         let mut settings: Settings = serde_json::from_str(picked).unwrap();
         migrate(&mut settings);
         assert_eq!(settings.hotkeys.trade_search, "Alt+KeyP");
+    }
+
+    #[test]
+    fn the_runeshape_key_never_takes_a_key_already_in_use() {
+        let free: Settings = serde_json::from_str(r#"{"keysVersion":2}"#).unwrap();
+        let mut settings = free;
+        migrate(&mut settings);
+        assert_eq!(settings.hotkeys.runeshape_prices, "F2");
+        let used = r#"{"keysVersion":2,"hotkeys":{"quit":"F2"}}"#;
+        let mut settings: Settings = serde_json::from_str(used).unwrap();
+        migrate(&mut settings);
+        assert_eq!(settings.hotkeys.runeshape_prices, "");
+        assert_eq!(settings.hotkeys.quit, "F2");
+        // Once migrated, the player's own choice is not touched again.
+        settings.hotkeys.runeshape_prices = "F11".into();
+        migrate(&mut settings);
+        assert_eq!(settings.hotkeys.runeshape_prices, "F11");
+    }
+
+    #[test]
+    fn the_first_runeshape_default_moves_to_f2() {
+        let old = r#"{"keysVersion":3,"hotkeys":{"runeshapePrices":"Ctrl+Alt+KeyR"}}"#;
+        let mut settings: Settings = serde_json::from_str(old).unwrap();
+        migrate(&mut settings);
+        assert_eq!(settings.hotkeys.runeshape_prices, "F2");
+        // A key the player picked stays.
+        let picked = r#"{"keysVersion":3,"hotkeys":{"runeshapePrices":"F3"}}"#;
+        let mut settings: Settings = serde_json::from_str(picked).unwrap();
+        migrate(&mut settings);
+        assert_eq!(settings.hotkeys.runeshape_prices, "F3");
+        // F2 already used for something else: no key rather than a clash.
+        let used = r#"{"keysVersion":3,"hotkeys":{"runeshapePrices":"Ctrl+Alt+KeyR","toggleNotes":"F2"}}"#;
+        let mut settings: Settings = serde_json::from_str(used).unwrap();
+        migrate(&mut settings);
+        assert_eq!(settings.hotkeys.runeshape_prices, "");
     }
 
     #[test]

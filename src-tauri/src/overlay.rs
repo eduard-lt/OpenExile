@@ -9,6 +9,7 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, 
 
 use crate::economy_api::{Help, Rates};
 use crate::price_close::{self, Watch};
+use crate::rewards::Reward;
 use crate::trade::Listing;
 use crate::whisper::Whisper;
 use crate::{game, game_active, hotkeys, notes, preset_list, price_window, scroll, App};
@@ -21,6 +22,24 @@ pub struct Report {
     item: Option<String>,
     prices: Option<PriceCheck>,
     helper: Option<TradeHelp>,
+    rewards: Option<RewardPrices>,
+}
+
+/// The reward lines read from the Runeshape Combinations menu, priced. Mirrors
+/// `RewardPrices` in src/rewards.ts.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RewardPrices {
+    pub league: String,
+    /// Short name of the base currency, such as "ex".
+    pub unit: String,
+    /// One Divine Orb in the base currency, to show large prices in divines.
+    pub divine: Option<f64>,
+    pub rewards: Vec<Reward>,
+    /// When poe2scout's prices were fetched, unix seconds.
+    pub fetched_at: Option<u64>,
+    /// Why prices are missing or old, in plain words.
+    pub note: Option<String>,
 }
 
 /// A trade whisper and what the market says about it. Mirrors `TradeHelp` in
@@ -54,6 +73,7 @@ impl Default for Report {
             item: None,
             prices: None,
             helper: None,
+            rewards: None,
         }
     }
 }
@@ -69,6 +89,7 @@ fn key_help(app: &App) -> String {
         (hotkeys.next_note, "next note"),
         (hotkeys.trade_search, "price check"),
         (hotkeys.price_check_pinned, "price check you can click"),
+        (hotkeys.runeshape_prices, "Runeshape prices"),
         (hotkeys.quit, "quit"),
     ]
     .into_iter()
@@ -231,6 +252,25 @@ pub fn show_helper(handle: &AppHandle, message: String, helper: TradeHelp) {
             ..Report::default()
         },
     );
+}
+
+/// Shows the Runeshape reward prices. They stay until the show/hide key or the next
+/// result, since the player moves the mouse to pick a reward. Call on the main thread.
+pub fn show_rewards(handle: &AppHandle, message: String, rewards: Option<RewardPrices>) {
+    put(
+        handle,
+        Report {
+            message,
+            rewards,
+            ..Report::default()
+        },
+    );
+}
+
+/// Takes the overlay off the screen before a screenshot, so the picture shows only the
+/// game. Call on the main thread.
+pub fn hide_for_screenshot(handle: &AppHandle) {
+    close(handle);
 }
 
 /// Shows a price check's result, which closes by itself when the mouse moves away unless

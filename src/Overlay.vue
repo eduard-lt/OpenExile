@@ -7,8 +7,10 @@ import ItemCard from "./ui/ItemCard.vue";
 import Keys from "./ui/Keys.vue";
 import OverlayPanel from "./ui/OverlayPanel.vue";
 import PriceList from "./PriceList.vue";
+import RewardList from "./RewardList.vue";
 import TradeHelpCard from "./TradeHelpCard.vue";
 import type { PriceCheck } from "./price-check.ts";
+import type { RewardPrices } from "./rewards.ts";
 import type { TradeHelp } from "./trade-helper.ts";
 import { keyHelp, reportTone } from "./ui/report-tone.ts";
 
@@ -22,9 +24,10 @@ interface Report {
   item: string | null;
   prices: PriceCheck | null;
   helper: TradeHelp | null;
+  rewards: RewardPrices | null;
 }
 
-const report = ref<Report>({ keys: "", message: "Starting...", item: null, prices: null, helper: null });
+const report = ref<Report>({ keys: "", message: "Starting...", item: null, prices: null, helper: null, rewards: null });
 const tone = computed(() => reportTone(report.value.message));
 const keys = computed(() => keyHelp(report.value.keys));
 const icons = { ok: "check", warn: "warn", error: "warn", info: "info" } as const;
@@ -51,6 +54,7 @@ onMounted(async () => {
     <ItemCard v-if="report.item" :text="report.item" :compact="!!report.prices" class="item" />
     <PriceList v-if="report.prices" :check="report.prices" class="prices" />
     <TradeHelpCard v-if="report.helper" :helper="report.helper" class="prices" />
+    <RewardList v-if="report.rewards" :prices="report.rewards" class="prices" />
 
     <template v-if="keys.length" #foot>
       <ul class="keys">

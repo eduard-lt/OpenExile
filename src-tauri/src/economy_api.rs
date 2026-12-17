@@ -587,6 +587,22 @@ pub fn rates(handle: &AppHandle, currencies: &[&str], list_in: &str) -> Option<R
     })
 }
 
+/// The current league and poe2scout's list of every priced item, from the cache when it
+/// is fresh: at most two requests. For the Runeshape reward prices (runeshape.rs).
+pub fn price_list(handle: &AppHandle) -> Result<(League, Fetched<Vec<ScoutAnyItem>>), String> {
+    let league = league(handle)?.data;
+    let items = all_items(handle, &league.name)?;
+    Ok((league, items))
+}
+
+/// One item picture as a data URL, from the disk or GGG's image server.
+pub fn picture(handle: &AppHandle, url: &str) -> Option<String> {
+    if !economy::icon_allowed(url) {
+        return None;
+    }
+    icon(&cache(handle).ok()?.dir().join("icons"), url)
+}
+
 /// The most pictures fetched for one call; the page asks again for the rest.
 const ICONS_PER_CALL: usize = 40;
 
