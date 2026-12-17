@@ -41,6 +41,28 @@ impl Shot {
     }
 }
 
+/// One reading of the game: where it is, its picture and the text on it.
+pub struct Reading {
+    pub area: Area,
+    pub shot: Shot,
+    pub lines: Vec<TextLine>,
+}
+
+/// Takes one picture of the game and reads its text. Hide our own windows first. The
+/// error is a plain message for the overlay.
+pub fn read_game() -> Result<Reading, String> {
+    let area = crate::game::area()
+        .ok_or_else(|| "Path of Exile 2 is minimised; nothing was read.".to_string())?;
+    let shot = capture(&area)?;
+    if shot.is_black() {
+        return Err("The picture of the game came out black. Set the game to Windowed or \
+                    Windowed Fullscreen in its graphics options, then press again."
+            .into());
+    }
+    let lines = read_text(&shot)?;
+    Ok(Reading { area, shot, lines })
+}
+
 /// The largest side Windows' text recognition takes; larger pictures are made smaller.
 fn largest_side() -> u32 {
     OcrEngine::MaxImageDimension().unwrap_or(2600).max(1000)

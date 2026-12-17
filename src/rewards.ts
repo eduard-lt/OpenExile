@@ -28,6 +28,8 @@ export interface RewardPrices {
   /** Unix seconds. */
   fetchedAt: number | null;
   note: string | null;
+  /** For each reward, physical pixels from the panel's top to its line's middle in the menu. */
+  rows: number[];
 }
 
 /** The total, in divines once worth one: "1.9 ex", "1.2 div", or "no price". */

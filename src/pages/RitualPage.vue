@@ -60,7 +60,8 @@ onMounted(load);
 <template>
   <PageHeader title="Ritual">
     What the Ritual Favours are worth today. With the Favours window open in the game, press
-    <Keys :keys="settings.hotkeys.favoursHighlight" size="sm" /> and OpenExile frames the Omens and
+    <Keys :keys="settings.hotkeys.favoursHighlight || settings.hotkeys.tradeSearch" size="sm" /> with the
+    mouse off the items, and OpenExile frames the Omens and
     uniques on the grid that are worth your highlight price. It never buys, defers or rerolls for
     you.
   </PageHeader>

@@ -201,7 +201,6 @@ onMounted(async () => {
             hotkeys: {
               ...settings.hotkeys,
               tradeSearch: defaultHotkeys.tradeSearch,
-              priceCheckPinned: defaultHotkeys.priceCheckPinned,
             },
           })
         "

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import AppMark from "./ui/AppMark.vue";
 import Icon from "./ui/Icon.vue";
 import ItemCard from "./ui/ItemCard.vue";
 import Keys from "./ui/Keys.vue";
@@ -33,6 +34,12 @@ interface Report {
 const report = ref<Report>({ keys: "", message: "Starting...", item: null, prices: null, helper: null, rewards: null, favours: null });
 const tone = computed(() => reportTone(report.value.message));
 const keys = computed(() => keyHelp(report.value.keys));
+// Runeshape prices beside the menu, each at the height of its line: a slim panel of price
+// tags with no message, since the menu already names the rewards.
+const aligned = computed(() => {
+  const rewards = report.value.rewards;
+  return !!rewards && rewards.rows.length > 0 && rewards.rows.length === rewards.rewards.length;
+});
 const icons = { ok: "check", warn: "warn", error: "warn", info: "info" } as const;
 
 onMounted(async () => {
@@ -44,20 +51,20 @@ onMounted(async () => {
 </script>
 
 <template>
-  <OverlayPanel size-command="panel_size" :width="440">
-    <template #head>
-      <span class="mark" aria-hidden="true"></span>
+  <OverlayPanel size-command="panel_size" :width="aligned ? 240 : 440">
+    <template v-if="!aligned" #head>
+      <AppMark :size="16" />
       <span class="brand">OpenExile</span>
     </template>
 
-    <p class="message" :class="tone" role="status">
+    <p v-if="!aligned" class="message" :class="tone" role="status">
       <span class="icon-wrap"><Icon :name="icons[tone]" /></span>
       <span>{{ report.message }}</span>
     </p>
     <ItemCard v-if="report.item" :text="report.item" :compact="!!report.prices" class="item" />
     <PriceList v-if="report.prices" :check="report.prices" class="prices" />
     <TradeHelpCard v-if="report.helper" :helper="report.helper" class="prices" />
-    <RewardList v-if="report.rewards" :prices="report.rewards" class="prices" />
+    <RewardList v-if="report.rewards" :prices="report.rewards" :aligned="aligned" :class="{ prices: !aligned }" />
     <RitualList v-if="report.favours" :scan="report.favours" class="prices" />
 
     <template v-if="keys.length" #foot>
@@ -69,25 +76,6 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.mark {
-  position: relative;
-  width: 10px;
-  height: 13px;
-  border-radius: 2px 2px 4px 4px;
-  background: var(--label);
-}
-
-.mark::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 3.5px;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--wood-0);
-}
-
 .brand {
   color: var(--text-3);
   font-size: var(--text-xs);
