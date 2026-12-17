@@ -138,6 +138,10 @@
       "nsis": {
         "installMode": "currentUser"
       }
+    },
+    "resources": {
+      "pob/bridge.lua": "pob/bridge.lua",
+      "pob/bin/*": "pob/bin/"
     }
   }
 }

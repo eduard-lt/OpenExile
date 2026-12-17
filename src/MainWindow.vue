@@ -23,6 +23,7 @@ import ExchangePage from "./pages/ExchangePage.vue";
 import MyListingsPage from "./pages/MyListingsPage.vue";
 import TemplePage from "./pages/TemplePage.vue";
 import RitualPage from "./pages/RitualPage.vue";
+import SkillTreePage from "./pages/SkillTreePage.vue";
 import AppShell, { type NavGroup } from "./ui/AppShell.vue";
 import type { IconName } from "./ui/Icon.vue";
 import Notice from "./ui/Notice.vue";
@@ -61,6 +62,10 @@ const groups: NavGroup[] = [
       { id: "notes", name: "Notes", icon: "note" },
       { id: "scroll", name: "Scroll features", icon: "scroll" },
     ],
+  },
+  {
+    title: "Builds",
+    pages: [{ id: "skilltree", name: "Skill tree", icon: "chart" }],
   },
   {
     title: "App",
@@ -172,6 +177,7 @@ onMounted(async () => {
       />
       <TemplePage v-else-if="page === 'temple'" />
       <RitualPage v-else-if="page === 'ritual'" :settings="settings" @save="patch({ ritual: $event })" />
+      <SkillTreePage v-else-if="page === 'skilltree'" :settings="settings" @save="patch({ planner: $event })" />
       <FavoritesPage
         v-else-if="page === 'favorites'"
         :favorites="settings.favorites"
