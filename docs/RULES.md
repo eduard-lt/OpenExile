@@ -67,6 +67,13 @@ Source: [GGG developer docs](https://www.pathofexile.com/developer/docs), read o
   (at least 15 minutes for lists, an hour for history); our own cap of 30 poe2scout
   requests a minute; stop asking a source while its 429 or rate-limit headers say to
   wait; an identifiable User-Agent; credit both sources next to the prices.
+- **Build files (proposed 2026-12-17, build tracker; owner to confirm):** guide pages on
+  Mobalytics and Maxroll are never fetched by the app (Mobalytics' terms forbid robots and
+  data mining). The player downloads the guide's Build Planner file and gives it to the app.
+  The app reads `*.build` files from `Documents\My Games\Path of Exile 2\BuildPlanner` only
+  when the player clicks "Look in the game's folder", and writes there only when the player
+  clicks "Show in the game", never replacing another file. That folder is where GGG's
+  developer docs tell third-party tools to put builds; it holds no game files.
 - From poe.ninja, use only the [documented economy endpoints](https://poe.ninja/docs/api).
   Cache results and send an identifiable app User-Agent.
 
