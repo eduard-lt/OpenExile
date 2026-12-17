@@ -184,7 +184,7 @@ fn download_all(
                     return;
                 }
                 let n = done.fetch_add(1, Ordering::Relaxed) + 1;
-                if n % 25 == 0 || n == total {
+                if n.is_multiple_of(25) || n == total {
                     progress(Progress { stage: "download", done: n, total, bytes: bytes.load(Ordering::Relaxed) });
                 }
             });
@@ -236,7 +236,7 @@ pub fn install(
         let from = current_dir(root);
         let mut fetch = Vec::new();
         let total = wanted.len();
-        let mut copied = 0;
+        let mut copied: usize = 0;
         for item in wanted {
             let reuse = match (&from, have.get(&item.path)) {
                 (Some(dir), Some(sha1)) if !sha1.is_empty() && *sha1 == item.sha1 => Some(local_path(dir, &item.path)),
@@ -248,7 +248,7 @@ pub fn install(
             });
             if copied_ok {
                 copied += 1;
-                if copied % 200 == 0 {
+                if copied.is_multiple_of(200) {
                     progress(Progress { stage: "copy", done: copied, total, bytes: 0 });
                 }
             } else {

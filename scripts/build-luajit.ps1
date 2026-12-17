@@ -5,21 +5,42 @@
 # (PathOfBuilding-SimpleGraphic, vcpkg-ports/ports/luajit). That commit supports the `+=`
 # operators PoB's code uses; older LuaJIT builds do not.
 #
-# Needs git and the Visual Studio C++ build tools. Run it from a "Developer PowerShell for
-# VS" (or after vcvars64.bat), from the repository root:
+# Needs git and the Visual Studio C++ build tools (the same ones Rust uses on Windows). It
+# finds them by itself; a Developer PowerShell is not needed. From the repository root:
 #
 #   powershell -ExecutionPolicy Bypass -File scripts/build-luajit.ps1
 #
-# CI runs the same script (see .github/workflows).
+# `npm run tauri build` and `npm run tauri dev` run it by themselves when the files are
+# missing (scripts/ensure-luajit.mjs). CI runs it too (see .github/workflows).
 
 $ErrorActionPreference = "Stop"
 
 $LuaJitCommit = "2460b3ff93a1c955de3d62cfc825de7d68dc272e"   # LuaJIT v2.1, 2026-07-20
 $LuaUtf8Commit = "a845c5b7f89995b7e1f10e34608fd2fa37ea9d87"  # starwing/luautf8, 2026-11-13
 
-if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) {
-    throw "cl.exe was not found. Open a Developer PowerShell for Visual Studio and run this again."
+# Loads the 64-bit Visual Studio C++ environment into this PowerShell when cl.exe is not
+# already on the PATH.
+function Import-VsDevEnv {
+    if (Get-Command cl.exe -ErrorAction SilentlyContinue) { return }
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+    if (-not (Test-Path $vswhere)) {
+        throw "The Visual Studio C++ build tools were not found (no vswhere.exe). Install 'Desktop development with C++' from the Visual Studio Installer."
+    }
+    $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+    if (-not $vs) {
+        throw "Visual Studio is installed without the C++ build tools. Add 'Desktop development with C++' in the Visual Studio Installer."
+    }
+    $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvars64.bat"
+    $lines = cmd /c "`"$vcvars`" >nul && set"
+    foreach ($line in $lines) {
+        if ($line -match "^([^=]+)=(.*)$") { Set-Item -Path "env:$($Matches[1])" -Value $Matches[2] }
+    }
+    if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) {
+        throw "Could not load the Visual Studio C++ tools from $vcvars."
+    }
 }
+
+Import-VsDevEnv
 
 $root = Split-Path -Parent $PSScriptRoot
 $out = Join-Path $root "src-tauri\pob\bin"

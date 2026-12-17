@@ -202,7 +202,7 @@ pub fn self_test(paths: &Paths) -> Result<(), String> {
     if life <= 0.0 {
         return Err(format!("Path of Building calculated no life for a blank {class}."));
     }
-    if build["nodes"].as_array().map_or(true, Vec::is_empty) {
+    if build["nodes"].as_array().is_none_or(Vec::is_empty) {
         return Err("Path of Building allocated no starting passive.".into());
     }
     engine.call("save_xml", Value::Null)?;
