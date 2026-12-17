@@ -97,12 +97,20 @@ export interface Context {
   /** Mod indices that a bone can reveal on this base. */
   desecrated: number[];
   weights: Weights;
+  /** Weight for mods the source has no number for. */
+  fallback: number;
   jewel: boolean;
   /** Mod index -> tier on this base (1 is best) and how many tiers the family has. */
   tiers: Map<number, { tier: number; of: number }>;
 }
 
-export function makeContext(data: CraftData, className: string, base: string, weights: Weights = {}): Context {
+export function makeContext(
+  data: CraftData,
+  className: string,
+  base: string,
+  weights: Weights = {},
+  fallback = DEFAULT_WEIGHT,
+): Context {
   const cls = data.classes.find((c) => c.name === className);
   const entry = cls?.bases.find((b) => b.name === base);
   if (!cls || !entry) throw new Error(`Unknown base ${base} (${className})`);
@@ -119,7 +127,7 @@ export function makeContext(data: CraftData, className: string, base: string, we
     list.sort((a, b) => data.mods[b].level - data.mods[a].level);
     list.forEach((m, n) => tiers.set(m, { tier: n + 1, of: list.length }));
   }
-  return { data, pool, desecrated, weights, jewel: className === "Jewels", tiers };
+  return { data, pool, desecrated, weights, fallback, jewel: className === "Jewels", tiers };
 }
 
 export function newItem(className: string, base: string, ilvl: number): CraftItem {
@@ -145,7 +153,7 @@ function room(ctx: Context, item: CraftItem, kind: Kind) {
 }
 
 export function weightOf(ctx: Context, mod: number): number {
-  return ctx.weights[ctx.data.mods[mod].id] ?? DEFAULT_WEIGHT;
+  return ctx.weights[ctx.data.mods[mod].id] ?? ctx.fallback;
 }
 
 // ---- Random steps -------------------------------------------------------------------
@@ -156,7 +164,7 @@ interface Option {
 }
 type Step = (ctx: Context, item: CraftItem) => Option[];
 
-interface AddRules {
+export interface AddRules {
   minLevel: number;
   only?: Kind;
   homogenise?: boolean;
@@ -428,6 +436,64 @@ function steps(action: Action): Step[] {
     case "reset":
       return [setRarity("normal", true)];
   }
+}
+
+/** The add rules an action uses, for recording real crafts. Null for actions that add nothing. */
+export function addRulesOf(action: Action): AddRules | null {
+  const rules: AddRules = { minLevel: minLevel(action) };
+  switch (action.currency) {
+    case "transmute":
+    case "augment":
+    case "chaos":
+      return rules;
+    case "regal":
+      return {
+        ...rules,
+        only: onlyKind(action, "sinistralCoronation", "dextralCoronation"),
+        homogenise: has(action, "homogenisingCoronation"),
+      };
+    case "exalt":
+      return has(action, "greaterExaltation")
+        ? null
+        : {
+            ...rules,
+            only: onlyKind(action, "sinistralExaltation", "dextralExaltation"),
+            homogenise: has(action, "homogenisingExaltation"),
+          };
+    default:
+      return null;
+  }
+}
+
+/**
+ * The item before the random add of a recordable action: rarity changed, and for Chaos the
+ * removed mod gone. The candidates at that point are what the game picked from.
+ */
+export function beforeAdd(item: CraftItem, action: Action, removed?: number): CraftItem {
+  switch (action.currency) {
+    case "transmute":
+      return { ...item, rarity: "magic" };
+    case "regal":
+      return { ...item, rarity: "rare" };
+    case "chaos": {
+      const gone = item.mods.findIndex((m) => m.mod === removed && !m.fractured);
+      return { ...item, mods: item.mods.filter((_, n) => n !== gone) };
+    }
+    default:
+      return item;
+  }
+}
+
+/** Use an action with a known result (what the game really gave): records stay honest. */
+export function applyKnown(ctx: Context, item: CraftItem, action: Action, added: number, removed?: number): CraftItem {
+  const why = cannotUse(ctx, item, action);
+  if (why) throw new Error(why);
+  const rules = addRulesOf(action);
+  if (!rules) throw new Error("Only single-modifier orbs can be recorded.");
+  const before = beforeAdd(item, action, removed);
+  if (action.currency === "chaos" && before.mods.length === item.mods.length) throw new Error("Pick the modifier Chaos removed.");
+  if (!candidates(ctx, before, rules).some((c) => c.mod === added)) throw new Error("That modifier cannot roll here.");
+  return { ...before, mods: [...before.mods, { mod: added }] };
 }
 
 /** One random use. Throws when the action cannot be used. */
