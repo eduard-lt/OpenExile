@@ -11,8 +11,10 @@ export interface Favour {
   row: number;
   columns: number;
   rows: number;
-  /** Worth the highlight price or more. */
+  /** Worth the highlight price or more, or on the player's watch list. */
   valuable: boolean;
+  /** On the player's own watch list. */
+  watched: boolean;
   /** The most valuable item on the grid. */
   best: boolean;
   /** Another item looked almost as alike. */
@@ -45,9 +47,11 @@ export interface FavourScan {
 
 export interface WatchItem {
   name: string;
-  kind: "omen" | "audience" | "unique";
+  kind: "omen" | "audience" | "unique" | "other";
   price: number;
   icon: string | null;
+  /** On the player's own watch list. */
+  watched: boolean;
 }
 
 export interface RitualWatch {
@@ -99,7 +103,7 @@ export function area(favour: Favour): string {
 /** What the frames show: valuable ones and the best always, and cheaper named ones only
  * as a small tag. */
 export function framed(scan: FavourScan): Favour[] {
-  return scan.favours.filter((favour) => favour.price != null);
+  return scan.favours.filter((favour) => favour.price != null || favour.watched);
 }
 
 /** A short summary under the list: "2 more items not recognised (cheap uniques, or a picture
@@ -108,4 +112,18 @@ export function unnamedText(count: number): string {
   if (count <= 0) return "";
   const items = count === 1 ? "1 more item" : `${count} more items`;
   return `${items} not recognised: a cheap unique, or a picture OpenExile does not have.`;
+}
+
+/** The watch list with `name` added or taken off (names compared without case). */
+export function toggleWatched(watched: string[], name: string): string[] {
+  const key = name.trim().toLowerCase();
+  if (!key) return watched;
+  return watched.some((w) => w.trim().toLowerCase() === key)
+    ? watched.filter((w) => w.trim().toLowerCase() !== key)
+    : [...watched, name.trim()];
+}
+
+export function isWatched(watched: string[], name: string): boolean {
+  const key = name.trim().toLowerCase();
+  return watched.some((w) => w.trim().toLowerCase() === key);
 }

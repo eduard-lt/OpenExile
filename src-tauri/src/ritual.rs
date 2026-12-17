@@ -676,10 +676,21 @@ pub fn is_unique(item: &ScoutAnyItem) -> bool {
 /// left unnamed, which costs nothing, since they are not worth framing.
 pub const MOST_UNIQUES: usize = 120;
 
+/// Whether the player put this item on their own watch list (by name, any case).
+pub fn is_watched(item: &ScoutAnyItem, watched: &[String]) -> bool {
+    let name = display_name(item);
+    watched.iter().any(|w| w.trim().eq_ignore_ascii_case(name))
+}
+
 /// The items whose pictures are compared with the grid: every Omen, An Audience with the
-/// King, and the most valuable uniques worth at least a tenth of the highlight price
-/// (`floor`, in the base currency).
-pub fn candidates(items: &[ScoutAnyItem], floor: f64) -> Vec<&ScoutAnyItem> {
+/// King, the most valuable uniques worth at least a tenth of the highlight price
+/// (`floor`, in the base currency), and every item on the player's own watch list,
+/// whatever its price.
+pub fn candidates<'a>(
+    items: &'a [ScoutAnyItem],
+    floor: f64,
+    watched: &[String],
+) -> Vec<&'a ScoutAnyItem> {
     let mut uniques: Vec<&ScoutAnyItem> = items
         .iter()
         .filter(|item| {
@@ -693,6 +704,12 @@ pub fn candidates(items: &[ScoutAnyItem], floor: f64) -> Vec<&ScoutAnyItem> {
         .filter(|item| is_omen(item) || is_audience(item))
         .collect();
     found.extend(uniques);
+    // Watched items the lists above left out (a cheap unique, any other item).
+    for item in items.iter().filter(|item| is_watched(item, watched)) {
+        if !found.iter().any(|f| std::ptr::eq(*f, item)) {
+            found.push(item);
+        }
+    }
     found.retain(|item| item.icon_url.is_some());
     found
 }
@@ -745,20 +762,23 @@ pub struct WatchItem {
     pub icon_url: Option<String>,
     /// The picture as a data URL, once fetched.
     pub icon: Option<String>,
+    /// On the player's own watch list.
+    pub watched: bool,
 }
 
 /// The most uniques the Ritual page lists.
 pub const PAGE_UNIQUES: usize = 25;
 
-/// Every Omen and An Audience with the King with a price, and the most valuable uniques,
-/// each list most valuable first.
-pub fn watch_list(items: &[ScoutAnyItem]) -> Vec<WatchItem> {
+/// Every Omen and An Audience with the King with a price, the most valuable uniques, and
+/// the player's watched items that are neither, each list most valuable first.
+pub fn watch_list(items: &[ScoutAnyItem], watched: &[String]) -> Vec<WatchItem> {
     let line = |item: &ScoutAnyItem, kind| WatchItem {
         name: display_name(item).to_string(),
         kind,
         price: item.current_price,
         icon_url: item.icon_url.clone(),
         icon: None,
+        watched: is_watched(item, watched),
     };
     let priced = |item: &&ScoutAnyItem| item.current_price > 0.0;
     let mut omens: Vec<WatchItem> = items
@@ -786,6 +806,14 @@ pub fn watch_list(items: &[ScoutAnyItem]) -> Vec<WatchItem> {
     uniques.sort_by(|a, b| b.price.total_cmp(&a.price));
     uniques.truncate(PAGE_UNIQUES);
     omens.extend(uniques);
+    let mut extra: Vec<WatchItem> = items
+        .iter()
+        .filter(|item| is_watched(item, watched))
+        .filter(|item| !omens.iter().any(|o| o.name == display_name(item)))
+        .map(|item| line(item, if is_unique(item) { "unique" } else { "other" }))
+        .collect();
+    extra.sort_by(|a, b| b.price.total_cmp(&a.price));
+    omens.extend(extra);
     omens
 }
 
@@ -1069,7 +1097,7 @@ mod tests {
     fn looks_for_omens_the_audience_and_valuable_uniques() {
         let items = market();
         // Highlight at 200 ex: uniques from 20 ex are looked for.
-        let names: Vec<&str> = candidates(&items, 200.0)
+        let names: Vec<&str> = candidates(&items, 200.0, &[])
             .iter()
             .map(|i| display_name(i))
             .collect();
@@ -1087,7 +1115,7 @@ mod tests {
 
     #[test]
     fn the_page_lists_omens_then_uniques_most_valuable_first() {
-        let list = watch_list(&market());
+        let list = watch_list(&market(), &[]);
         let names: Vec<&str> = list.iter().map(|i| i.name.as_str()).collect();
         assert_eq!(
             names,
@@ -1106,7 +1134,7 @@ mod tests {
     #[test]
     fn names_the_hovered_item_from_its_description() {
         let items = market();
-        let wanted = candidates(&items, 0.0);
+        let wanted = candidates(&items, 0.0, &[]);
         let lines = vec![
             line("1.067 TRIBUTE", 0.0, 0.0, 1.0, 1.0),
             line("Omen of Whittling", 0.0, 50.0, 1.0, 1.0),
@@ -1126,5 +1154,22 @@ mod tests {
         assert_eq!(unit(&[78, 78, 80], &[156, 78]), Some(78.0));
         assert_eq!(unit(&[], &[156, 47, 94]), Some(47.0));
         assert_eq!(unit(&[], &[]), None);
+    }
+
+    #[test]
+    fn watched_items_are_looked_for_whatever_their_price() {
+        let mut items = market();
+        items.push(scout("Rusted Spike Wand", Some("Cheap Wand"), 0.1));
+        let watched = vec!["bramblejack".to_string(), "Cheap Wand".to_string()];
+        let names: Vec<&str> = candidates(&items, 200.0, &watched)
+            .iter()
+            .map(|i| display_name(i))
+            .collect();
+        assert!(names.contains(&"Bramblejack"));
+        assert!(names.contains(&"Cheap Wand"));
+        let list = watch_list(&items, &watched);
+        let wand = list.iter().find(|i| i.name == "Cheap Wand").unwrap();
+        assert!(wand.watched);
+        assert_eq!(list.iter().filter(|i| i.watched).count(), 2);
     }
 }

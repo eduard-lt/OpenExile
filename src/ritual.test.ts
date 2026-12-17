@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { area, framed, highlightIn, perThousand, place, tribute, unnamedText, worth, type Favour, type FavourScan } from "./ritual.ts";
+import { isWatched, toggleWatched, area, framed, highlightIn, perThousand, place, tribute, unnamedText, worth, type Favour, type FavourScan } from "./ritual.ts";
 
 const money = { unit: "ex", divine: 350 };
 
 function favour(name: string, price: number | null, column = 0, row = 0, columns = 1, rows = 1): Favour {
-  return { name, price, column, row, columns, rows, valuable: false, best: false, unsure: false, icon: null };
+  return { name, price, column, row, columns, rows, valuable: false, watched: false, best: false, unsure: false, icon: null };
 }
 
 test("prices show in divines once worth one", () => {
@@ -37,4 +37,13 @@ test("frames only priced items; unnamed items are explained", () => {
   assert.deepEqual(framed(scan).map((f) => f.name), ["A"]);
   assert.equal(unnamedText(0), "");
   assert.match(unnamedText(2), /^2 more items not recognised/);
+});
+
+test("the watch list adds and removes by name, any case", () => {
+  let list = toggleWatched([], "Omen of Whittling");
+  assert.deepEqual(list, ["Omen of Whittling"]);
+  assert.ok(isWatched(list, "omen of whittling"));
+  list = toggleWatched(list, "OMEN OF WHITTLING");
+  assert.deepEqual(list, []);
+  assert.deepEqual(toggleWatched(list, "  "), []);
 });

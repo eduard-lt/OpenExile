@@ -47,8 +47,10 @@ pub struct Favour {
     pub row: usize,
     pub columns: usize,
     pub rows: usize,
-    /// Worth the highlight price or more.
+    /// Worth the highlight price or more, or on the player's watch list.
     pub valuable: bool,
+    /// On the player's own watch list.
+    pub watched: bool,
     /// The most valuable item on the grid.
     pub best: bool,
     /// Another item looked almost as alike (the mirrored Dextral and Sinistral Omens).
@@ -175,17 +177,20 @@ fn run(handle: &AppHandle) -> (String, Option<FavourScan>) {
         Err(reason) => return (format!("No prices, so nothing to compare: {reason}"), None),
     };
     let base_divine = league.divine.filter(|_| league.base != "Divine Orb");
-    let highlight_above = {
-        let divines = handle
+    let (highlight_above, watched) = {
+        let ritual = handle
             .state::<App>()
             .settings
             .lock()
             .unwrap()
             .ritual
-            .highlight_above;
-        divines * base_divine.unwrap_or(1.0)
+            .clone();
+        (
+            ritual.highlight_above * base_divine.unwrap_or(1.0),
+            ritual.watched,
+        )
     };
-    let wanted = ritual::candidates(&items.data, highlight_above);
+    let wanted = ritual::candidates(&items.data, highlight_above, &watched);
     let decoded = pictures(handle, &wanted);
     let omen_widths: Vec<usize> = wanted
         .iter()
@@ -220,6 +225,7 @@ fn run(handle: &AppHandle) -> (String, Option<FavourScan>) {
         .map(|spot| {
             let item = wanted[spot.item];
             let price = Some(item.current_price).filter(|p| *p > 0.0);
+            let is_watched = ritual::is_watched(item, &watched);
             Favour {
                 name: ritual::display_name(item).to_string(),
                 price,
@@ -227,7 +233,8 @@ fn run(handle: &AppHandle) -> (String, Option<FavourScan>) {
                 row: spot.row,
                 columns: spot.columns,
                 rows: spot.rows,
-                valuable: price.is_some_and(|p| p >= highlight_above),
+                valuable: is_watched || price.is_some_and(|p| p >= highlight_above),
+                watched: is_watched,
                 best: false,
                 unsure: spot.unsure,
                 icon: item
@@ -242,7 +249,18 @@ fn run(handle: &AppHandle) -> (String, Option<FavourScan>) {
         first.best = true;
     }
     let message = match favours.first() {
-        Some(best) if best.valuable => format!("Most valuable favour: {}.", best.name),
+        Some(best) if best.valuable => {
+            let mut text = format!("Most valuable favour: {}.", best.name);
+            let mine: Vec<&str> = favours
+                .iter()
+                .filter(|f| f.watched)
+                .map(|f| f.name.as_str())
+                .collect();
+            if !mine.is_empty() {
+                text.push_str(&format!(" On your watch list: {}.", mine.join(", ")));
+            }
+            text
+        }
         Some(_) => "Nothing on the grid reaches your highlight price.".to_string(),
         None if unnamed > 0 => "No Omen or valuable unique recognised on the grid.".to_string(),
         None => "The Favours grid is empty.".to_string(),
@@ -376,7 +394,15 @@ pub struct RitualWatch {
 
 fn watch(handle: &AppHandle) -> Result<RitualWatch, String> {
     let (league, items) = economy_api::price_list(handle)?;
-    let mut list = ritual::watch_list(&items.data);
+    let watched = handle
+        .state::<App>()
+        .settings
+        .lock()
+        .unwrap()
+        .ritual
+        .watched
+        .clone();
+    let mut list = ritual::watch_list(&items.data, &watched);
     for item in &mut list {
         item.icon = item
             .icon_url

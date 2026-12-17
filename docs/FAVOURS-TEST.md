@@ -14,6 +14,10 @@ saved. Write down anything that looks wrong, with a screenshot of the game
 - [ ] Change the highlight price (for example 0.5). The ivory marks follow it, and it is
       still there after restarting the app.
 
+- [ ] Star an Omen worth less than the highlight price, and add a cheap unique with the
+      search. Both show in "Your watch list" and stay after restarting the app.
+- [ ] With one of them on the Favours grid, press the key: it is framed and marked ★.
+
 ## 2. The grid
 
 - [ ] At a Ritual altar, open **Favours**. Press **Ctrl+Alt+F**. The overlay and old
