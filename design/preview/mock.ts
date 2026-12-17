@@ -95,8 +95,23 @@ const icon = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/20
 
 const ago = (hours: number) => new Date(Date.now() - hours * 3600e3).toISOString();
 
-const reports: Record<string, { keys: string; message: string; item: string | null; prices?: unknown; helper?: unknown }> = {
+const reports: Record<string, { keys: string; message: string; item: string | null; prices?: unknown; helper?: unknown; rewards?: unknown }> = {
   ready: { keys: "", message: "Ready.", item: null },
+  runeshape: {
+    keys: "",
+    message: "3 rewards read. Most valuable: Fenumus' Rune of Agony.",
+    item: null,
+    rewards: {
+      league: "Standard", unit: "ex", divine: null, fetchedAt: Math.floor(Date.now() / 1000) - 30, note: null,
+      // Physical pixels at a device pixel ratio of 1: three menu lines 95 px apart.
+      rows: [20, 115, 210],
+      rewards: [
+        { read: "1x Fenumus' Rune of Agony", quantity: 1, item: "Fenumus' Rune of Agony", itemId: 1, icon: null, each: 14.9, total: 14.9, best: true },
+        { read: "1x Fenumus' Rune of Draining", quantity: 1, item: "Fenumus' Rune of Draining", itemId: 2, icon: null, each: 11.7, total: 11.7, best: false },
+        { read: "2x Chaos Orb", quantity: 2, item: "Chaos Orb", itemId: 3, icon: null, each: 4.0, total: 8.01, best: false },
+      ],
+    },
+  },
   item: { keys: "", message: "Item copied. Previous clipboard restored.", item },
   trade: { keys: "", message: "Trade search opened: 248 found in Standard.", item: null },
   error: { keys: "", message: "The game copied nothing. Hover an item and try again.", item: null },
@@ -162,7 +177,7 @@ const reports: Record<string, { keys: string; message: string; item: string | nu
   },
 };
 const report = reports[params.get("report") ?? (empty ? "ready" : "item")] ?? reports.ready;
-const keyHelp = "F6 show/hide · F7 copy hovered item · F8 saved searches · F9 notes · F2 check item or menu · Ctrl+Shift+F6 quit";
+const keyHelp = params.get("keys") === "all" ? "F6 show/hide · F7 copy hovered item · F8 saved searches · F9 notes · F2 check item or menu · ` fewer keys · Ctrl+Shift+F6 quit" : "F2 check / close · ` all keys";
 
 const notes = settings.notes;
 const shown = (index: number) =>
@@ -343,7 +358,7 @@ mockIPC(
       case "trade_leagues":
         return ["Standard", "Hardcore", "Rise of the Abyssal", "HC Rise of the Abyssal"];
       case "current_report":
-        return { prices: null, helper: null, ...report, keys: keyHelp };
+        return { prices: null, helper: null, rewards: null, favours: null, ...report, keys: keyHelp };
       case "trade_helper_status":
         return { path: "D:\\Apps\\Steam\\steamapps\\common\\Path of Exile 2\\logs\\Client.txt", note: null };
       case "current_note":

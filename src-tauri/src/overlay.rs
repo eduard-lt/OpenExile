@@ -48,6 +48,9 @@ pub struct RewardPrices {
     pub fetched_at: Option<u64>,
     /// Why prices are missing or old, in plain words.
     pub note: Option<String>,
+    /// For each reward, how far below the panel's top its line's middle is on screen,
+    /// in physical pixels; empty when the panel is not next to the menu.
+    pub rows: Vec<f64>,
 }
 
 /// A trade whisper and what the market says about it. Mirrors `TradeHelp` in
@@ -88,19 +91,35 @@ impl Default for Report {
     }
 }
 
-/// One line listing the hotkeys that are set.
+/// One line listing the hotkeys: by default only the check key, the menu keys the
+/// player set and the key for the full list; the full list on that key (owner,
+/// 2026-12-17).
 fn key_help(app: &App) -> String {
     let hotkeys = app.settings.lock().unwrap().hotkeys.clone();
+    if !app.all_keys.load(Ordering::SeqCst) {
+        return [
+            (hotkeys.trade_search, "check / close"),
+            (hotkeys.runeshape_prices, "Runeshape"),
+            (hotkeys.favours_highlight, "Ritual Favours"),
+            (hotkeys.show_keys, "all keys"),
+        ]
+        .into_iter()
+        .filter(|(keys, _)| !keys.is_empty())
+        .map(|(keys, does)| format!("{} {does}", hotkeys::label(&keys)))
+        .collect::<Vec<_>>()
+        .join(" · ");
+    }
     [
         (hotkeys.toggle_overlay, "show/hide"),
         (hotkeys.copy_item, "copy hovered item"),
         (hotkeys.open_presets, "saved searches"),
         (hotkeys.toggle_notes, "notes"),
         (hotkeys.next_note, "next note"),
-        (hotkeys.trade_search, "price check"),
+        (hotkeys.trade_search, "check item or menu"),
         (hotkeys.price_check_pinned, "price check you can click"),
         (hotkeys.runeshape_prices, "Runeshape prices"),
         (hotkeys.favours_highlight, "Ritual Favours"),
+        (hotkeys.show_keys, "fewer keys"),
         (hotkeys.quit, "quit"),
     ]
     .into_iter()
@@ -164,6 +183,18 @@ fn place(
     // Move first: the scale to use is the one of the monitor the game is on.
     window.set_position(PhysicalPosition::new(area.x, area.y))?;
     let scale = window.scale_factor()?;
+    // The panel grows and shrinks with the game, so it covers the same share of the
+    // screen at 1080p and at 4K (owner, 2026-12-17).
+    let zoom = placement::zoom(area.height, scale);
+    {
+        let app = window.state::<App>();
+        let mut last = app.overlay_zoom.lock().unwrap();
+        if (*last - zoom).abs() > 0.01 {
+            window.set_zoom(zoom)?;
+            *last = zoom;
+        }
+    }
+    let scale = scale * zoom;
     let pixels = |length: f64, limit: u32| ((length * scale).ceil() as u32).min(limit);
     let size = PhysicalSize::new(pixels(panel.0, area.width), pixels(panel.1, area.height));
     let (x, y) = placement::spot(rect(&area), (size.width, size.height), near);
@@ -419,9 +450,28 @@ fn close(handle: &AppHandle) {
 /// Replaces the report and turns the overlay on. Call on the main thread.
 fn put(handle: &AppHandle, report: Report) {
     let app = handle.state::<App>();
-    // Anything new on the panel stops the price check's closing rule.
+    // Anything new on the panel stops the price check's closing rule, and shows the short
+    // key list.
     *app.price_watch.lock().unwrap() = None;
+    app.all_keys.store(false, Ordering::SeqCst);
     *app.report.lock().unwrap() = report;
+    app.wanted.store(true, Ordering::SeqCst);
+    refresh(handle);
+    update(handle);
+}
+
+/// The show-all-keys key: lists every hotkey in the overlay, or only the check key again.
+/// Shows the overlay if it was hidden. Call on the main thread.
+pub fn toggle_keys(handle: &AppHandle) {
+    if !game::is_foreground() {
+        return;
+    }
+    let app = handle.state::<App>();
+    let visible = window(handle).is_visible().unwrap_or(false);
+    let all = !(visible && app.all_keys.load(Ordering::SeqCst));
+    app.all_keys.store(all, Ordering::SeqCst);
+    // The list is a thing to read: no closing when the mouse moves.
+    *app.price_watch.lock().unwrap() = None;
     app.wanted.store(true, Ordering::SeqCst);
     refresh(handle);
     update(handle);

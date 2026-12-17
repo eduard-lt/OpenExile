@@ -86,6 +86,17 @@ pub fn spot(game: Rect, size: (u32, u32), near: Near) -> (i32, i32) {
     }
 }
 
+/// The game height (in unscaled pixels) at which panels are drawn at their designed size.
+const DESIGN_HEIGHT: f64 = 1350.0;
+
+/// How much to zoom a panel over a game this tall (physical pixels) on a screen with this
+/// Windows scaling: smaller on a 1080p game, larger on 4K, within limits so text stays
+/// readable and panels never cover the game.
+pub fn zoom(game_height: u32, scale: f64) -> f64 {
+    let unscaled = f64::from(game_height) / scale.max(0.5);
+    (unscaled / DESIGN_HEIGHT).clamp(0.75, 1.6)
+}
+
 /// The box around several boxes, such as the reward lines read from a menu.
 pub fn around(boxes: impl IntoIterator<Item = Rect>) -> Option<Rect> {
     let mut found: Option<(i32, i32, i32, i32)> = None;
@@ -192,6 +203,16 @@ mod tests {
             height: 200,
         };
         assert_eq!(spot(GAME, (440, 400), Near::Beside(menu)), (0, 0));
+    }
+
+    #[test]
+    fn panels_zoom_with_the_game() {
+        assert!((zoom(1080, 1.0) - 0.8).abs() < 0.001);
+        assert!((zoom(1350, 1.0) - 1.0).abs() < 0.001);
+        // 4K at 150 % Windows scaling: 1440 unscaled pixels.
+        assert!((zoom(2160, 1.5) - 1440.0 / 1350.0).abs() < 0.001);
+        assert_eq!(zoom(600, 1.0), 0.75);
+        assert_eq!(zoom(4320, 1.0), 1.6);
     }
 
     #[test]

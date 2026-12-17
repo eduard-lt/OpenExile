@@ -24,6 +24,6 @@ export function capture(event: KeyboardEvent): Capture {
 export function label(keys: string): string {
   return keys
     .split("+")
-    .map((part) => part.replace(/^(Key|Digit)/, ""))
+    .map((part) => (part === "Backquote" ? "`" : part.replace(/^(Key|Digit)/, "")))
     .join("+");
 }

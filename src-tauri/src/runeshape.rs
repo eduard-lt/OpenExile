@@ -53,9 +53,31 @@ pub fn price(
     lines: &[TextLine],
 ) -> (String, Option<RewardPrices>, Near) {
     let near = menu(area, lines);
-    let (message, prices) = price_lines(handle, lines);
-    let near = if prices.is_some() { near } else { Near::Corner };
+    let (message, mut prices) = price_lines(handle, lines);
+    let near = match (&mut prices, near) {
+        (Some(prices), Near::Beside(menu)) => {
+            prices.rows = rows(area, lines, &menu);
+            near
+        }
+        _ => Near::Corner,
+    };
     (message, prices, near)
+}
+
+/// How far below the top of the reward lines' box each reward line's middle is, in
+/// physical pixels, in the order `rewards::rewards` lists them (top to bottom). The
+/// overlay puts each price at the height of its line (owner, 2026-12-17).
+fn rows(area: &game::Area, lines: &[TextLine], menu: &Rect) -> Vec<f64> {
+    let mut middles: Vec<f64> = lines
+        .iter()
+        .filter(|line| rewards::parse_line(&line.text).is_some())
+        .map(|line| {
+            f64::from(area.y) + f64::from(line.y) + f64::from(line.height) / 2.0
+                - f64::from(menu.y)
+        })
+        .collect();
+    middles.sort_by(f64::total_cmp);
+    middles
 }
 
 fn price_lines(handle: &AppHandle, lines: &[TextLine]) -> (String, Option<RewardPrices>) {
@@ -74,6 +96,7 @@ fn price_lines(handle: &AppHandle, lines: &[TextLine]) -> (String, Option<Reward
                 rewards: found,
                 fetched_at: None,
                 note: Some(reason.clone()),
+                rows: Vec::new(),
             };
             return (format!("Rewards read, but no prices: {reason}"), Some(prices));
         }
@@ -106,6 +129,7 @@ fn price_lines(handle: &AppHandle, lines: &[TextLine]) -> (String, Option<Reward
         rewards: found,
         fetched_at: Some(items.fetched_at),
         note: items.note,
+        rows: Vec::new(),
     };
     (message, Some(prices))
 }
