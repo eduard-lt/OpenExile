@@ -15,6 +15,7 @@ export interface Settings {
     nextNote: string;
     tradeSearch: string;
     priceCheckPinned: string;
+    runeshapePrices: string;
     quit: string;
   };
   closeToTray: boolean;
@@ -86,6 +87,11 @@ export const actions: { id: ActionId; name: string; help: string; page?: string 
     help: "Opens a price check window over the game: turn modifiers on and off, change their min and max and the item filters, and search again. Esc, this key again or a click in the game closes it.",
     page: "trade",
   },
+  {
+    id: "runeshapePrices",
+    name: "Runeshape reward prices",
+    help: "With the Runeshape Combinations menu open: takes one picture of the game, reads the reward lines with Windows' text recognition and shows what each is worth, the most valuable marked. Nothing is sent to the game, and the screen is read only when you press the key. The picture is never saved.",
+  },
   { id: "quit", name: "Quit OpenExile", help: "Same as Quit in the tray menu." },
 ];
 
@@ -98,5 +104,6 @@ export const defaultHotkeys: Settings["hotkeys"] = {
   nextNote: "",
   tradeSearch: "Ctrl+KeyD",
   priceCheckPinned: "Ctrl+Alt+KeyD",
+  runeshapePrices: "Ctrl+Alt+KeyR",
   quit: "Ctrl+Shift+F6",
 };

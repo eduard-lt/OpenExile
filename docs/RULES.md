@@ -46,6 +46,13 @@ Source: [GGG developer docs](https://www.pathofexile.com/developer/docs), read o
   is one fetch, each "Check price" is one price check; never retried, never on a timer,
   nothing sent while the rate-limit headers say to wait. The account name is typed by
   the player and sent only in that search. No login, no cookies, no stash access.
+- **Decided (owner, 2026-12-16): screen reading by key press.** A helper may take one
+  picture of the game when the player presses its key, read the text on it with Windows'
+  built-in text recognition, and show information in the overlay. Limits: one picture per
+  manual key press, never on a timer and never by watching the screen; the picture stays
+  in memory for that one reading and is never saved or sent; nothing is sent to the game;
+  our own overlay is hidden for the picture. First use: Runeshape reward prices (roadmap
+  Part 4e); the Ritual Favours highlight (4f) is meant to use the same rule.
 - GGG does not allow its intellectual property to generate commercial revenue. Donations
   stay optional and unlock nothing.
 - Show this notice in a visible place: "This product isn't affiliated with or endorsed by
