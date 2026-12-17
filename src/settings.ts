@@ -111,7 +111,7 @@ export const defaultHotkeys: Settings["hotkeys"] = {
   openPresets: "F8",
   toggleNotes: "F9",
   nextNote: "",
-  tradeSearch: "Ctrl+KeyD",
+  tradeSearch: "F2",
   priceCheckPinned: "",
   runeshapePrices: "",
   favoursHighlight: "",

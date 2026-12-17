@@ -45,8 +45,9 @@ impl Default for Hotkeys {
             open_presets: "F8".into(),
             toggle_notes: "F9".into(),
             next_note: String::new(),
-            // Ctrl+D, as in Exiled Exchange 2 and Awakened PoE Trade (2026-12-16).
-            trade_search: "Ctrl+KeyD".into(),
+            // F2: away from WASD, so it never moves the character or closes a menu, and
+            // in reach of the left hand (owner, 2026-12-17; was Ctrl+D).
+            trade_search: "F2".into(),
             // One check key does these too (2026-12-17); each can still get its own key.
             price_check_pinned: String::new(),
             runeshape_prices: String::new(),
@@ -295,9 +296,37 @@ pub fn migrate(settings: &mut Settings) {
         }
     }
     // The check key now does these (5). Keys still at their old defaults are freed; a
-    // key the player chose stays and keeps working on its own.
+    // key the player chose stays and keeps working on its own. The check key moves from
+    // Ctrl+D to F2 (Ctrl+D is "move right" with WASD); a Runeshape, Favours or keep-open
+    // key on F2 gives it up, since the check key does that too. If F2 is used by another
+    // action, the check key stays on Ctrl+D.
     if settings.keys_version < 5 {
         let keys = &mut settings.hotkeys;
+        if keys.trade_search == "Ctrl+KeyD" {
+            let f2 = |key: &String| key.eq_ignore_ascii_case("F2");
+            let other = [
+                &keys.toggle_overlay,
+                &keys.copy_item,
+                &keys.open_presets,
+                &keys.toggle_notes,
+                &keys.next_note,
+                &keys.quit,
+            ]
+            .into_iter()
+            .any(f2);
+            if !other {
+                for merged in [
+                    &mut keys.price_check_pinned,
+                    &mut keys.runeshape_prices,
+                    &mut keys.favours_highlight,
+                ] {
+                    if f2(merged) {
+                        merged.clear();
+                    }
+                }
+                keys.trade_search = "F2".into();
+            }
+        }
         for (key, old) in [
             (&mut keys.price_check_pinned, "Ctrl+Alt+KeyD"),
             (&mut keys.runeshape_prices, "Ctrl+Alt+KeyR"),
@@ -453,7 +482,7 @@ Then the Grelwood"
         let mut settings: Settings = serde_json::from_str(old).unwrap();
         assert_eq!(settings.keys_version, 0);
         migrate(&mut settings);
-        assert_eq!(settings.hotkeys.trade_search, "Ctrl+KeyD");
+        assert_eq!(settings.hotkeys.trade_search, "F2");
         assert_eq!(settings.hotkeys.price_check_pinned, "");
         assert_eq!(settings.keys_version, KEYS_VERSION);
         // Chosen again after the move: it stays.
@@ -473,16 +502,29 @@ Then the Grelwood"
         let old = r#"{"keysVersion":4,"hotkeys":{"tradeSearch":"Ctrl+KeyD","priceCheckPinned":"Ctrl+Alt+KeyD","runeshapePrices":"Ctrl+Alt+KeyR","favoursHighlight":"Ctrl+Alt+KeyF"}}"#;
         let mut settings: Settings = serde_json::from_str(old).unwrap();
         migrate(&mut settings);
-        assert_eq!(settings.hotkeys.trade_search, "Ctrl+KeyD");
+        assert_eq!(settings.hotkeys.trade_search, "F2");
         assert_eq!(settings.hotkeys.price_check_pinned, "");
         assert_eq!(settings.hotkeys.runeshape_prices, "");
         assert_eq!(settings.hotkeys.favours_highlight, "");
         assert_eq!(settings.keys_version, KEYS_VERSION);
-        // A key the player chose stays.
-        let picked = r#"{"keysVersion":4,"hotkeys":{"runeshapePrices":"F2"}}"#;
+        // Runeshape on F2 (Eduard's own pick): the check key takes F2 and does Runeshape.
+        let picked = r#"{"keysVersion":4,"hotkeys":{"tradeSearch":"Ctrl+KeyD","runeshapePrices":"F2"}}"#;
         let mut settings: Settings = serde_json::from_str(picked).unwrap();
         migrate(&mut settings);
-        assert_eq!(settings.hotkeys.runeshape_prices, "F2");
+        assert_eq!(settings.hotkeys.trade_search, "F2");
+        assert_eq!(settings.hotkeys.runeshape_prices, "");
+        // F2 on another action: the check key stays on Ctrl+D.
+        let taken = r#"{"keysVersion":4,"hotkeys":{"tradeSearch":"Ctrl+KeyD","copyItem":"F2"}}"#;
+        let mut kept: Settings = serde_json::from_str(taken).unwrap();
+        migrate(&mut kept);
+        assert_eq!(kept.hotkeys.trade_search, "Ctrl+KeyD");
+        assert_eq!(kept.hotkeys.copy_item, "F2");
+        // A key the player chose stays.
+        let own = r#"{"keysVersion":4,"hotkeys":{"tradeSearch":"Alt+KeyQ","runeshapePrices":"F3"}}"#;
+        let mut own: Settings = serde_json::from_str(own).unwrap();
+        migrate(&mut own);
+        assert_eq!(own.hotkeys.trade_search, "Alt+KeyQ");
+        assert_eq!(own.hotkeys.runeshape_prices, "F3");
         // Set again after the move: not touched.
         settings.hotkeys.favours_highlight = "Ctrl+Alt+KeyF".into();
         migrate(&mut settings);
@@ -534,7 +576,7 @@ Then the Grelwood"
         assert_eq!(settings.trade.log_path, "");
         assert!(settings.economy.starred.is_empty());
         assert_eq!(settings.economy.unit, "");
-        assert_eq!(settings.hotkeys.trade_search, "Ctrl+KeyD");
+        assert_eq!(settings.hotkeys.trade_search, "F2");
         assert_eq!(settings.hotkeys.price_check_pinned, "");
     }
 

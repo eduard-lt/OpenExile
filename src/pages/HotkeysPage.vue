@@ -13,7 +13,7 @@ const emit = defineEmits<{ change: [id: ActionId, keys: string]; reset: [] }>();
 const ingame = actions.filter((action) => action.id !== "quit");
 const app = actions.filter((action) => action.id === "quit");
 
-/** Whether the check key differs from its default (Ctrl+D). */
+/** Whether the check key differs from its default (F2). */
 const oldPriceKeys = computed(() => props.settings.hotkeys.tradeSearch !== defaultHotkeys.tradeSearch);
 </script>
 
@@ -36,8 +36,8 @@ const oldPriceKeys = computed(() => props.settings.hotkeys.tradeSearch !== defau
 
   <Group v-if="oldPriceKeys" id="hotkeys-price" title="New check key">
     <template #help>
-      The check key now defaults to <Keys :keys="defaultHotkeys.tradeSearch" size="sm" />, as in
-      Exiled Exchange 2. It prices the hovered item, opens the price check you can click on a
+      The check key now defaults to <Keys :keys="defaultHotkeys.tradeSearch" size="sm" />, away from the WASD
+      keys so it never moves your character. It prices the hovered item, opens the price check you can click on a
       second press, and reads the Runeshape or Ritual Favours menu when no item is under the
       mouse. Your other keys stay as they are.
     </template>

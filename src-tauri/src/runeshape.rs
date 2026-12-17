@@ -18,22 +18,6 @@ use crate::{economy, economy_api, game, overlay, screen, App};
 /// Time for Windows to take our overlay off the screen before the picture.
 pub const HIDE_WAIT: Duration = Duration::from_millis(150);
 
-/// Some of the text that was read, to show why no reward line was found.
-fn seen(lines: &[TextLine]) -> String {
-    let mut text = String::new();
-    for line in lines.iter().filter(|line| line.text.trim().len() > 2) {
-        if text.chars().count() > 140 {
-            text.push_str(" ...");
-            break;
-        }
-        if !text.is_empty() {
-            text.push_str(" | ");
-        }
-        text.push_str(line.text.trim());
-    }
-    text
-}
-
 /// One reading: picture, text, prices. The message, what the overlay lists and where.
 fn run(handle: &AppHandle) -> (String, Option<RewardPrices>, Near) {
     match screen::read_game() {
@@ -96,17 +80,9 @@ fn price_lines(handle: &AppHandle, lines: &[TextLine]) -> (String, Option<Reward
     };
     let mut found = rewards::rewards(lines, &items.data);
     if found.is_empty() {
-        let text = seen(lines);
-        let message = if text.is_empty() {
-            "No text found on the screen. Open the Runeshape Combinations menu, then press \
-             again."
-                .to_string()
-        } else {
-            format!(
-                "No reward lines (like \"3x Regal Orb\") found. Is the Runeshape \
-                 Combinations menu open? Text seen: {text}"
-            )
-        };
+        // Usually the menu closed before the picture; say so plainly, nothing failed.
+        let message = "No Runeshape Combinations menu on screen. Open it, then press again."
+            .to_string();
         return (message, None);
     }
     for reward in &mut found {

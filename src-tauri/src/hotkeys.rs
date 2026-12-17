@@ -232,7 +232,7 @@ mod tests {
     }
 
     #[test]
-    fn the_check_key_is_ctrl_d_and_keep_open_can_have_its_own() {
+    fn the_check_key_is_f2_and_keep_open_can_have_its_own() {
         let keys = Hotkeys {
             price_check_pinned: "Ctrl+Alt+KeyD".into(),
             ..Default::default()
@@ -245,7 +245,7 @@ mod tests {
                 .find(|(_, shortcut)| shortcut.id() == wanted.id())
                 .map(|(action, _)| *action)
         };
-        assert_eq!(action("Ctrl+KeyD"), Some(Action::TradeSearch));
+        assert_eq!(action("F2"), Some(Action::TradeSearch));
         assert_eq!(action("Ctrl+Alt+KeyD"), Some(Action::PriceCheckPinned));
     }
 

@@ -1,42 +1,44 @@
 # Check key and overlay place test
 
-For the merged **check key** (default **Ctrl+D**) and the overlay that now sits next to
+For the merged **check key** (default **F2**) and the overlay that now sits next to
 the game panel it is about. Back up
 `%APPDATA%\io.github.eduard-lt.openexile\settings.json` first and put it back after.
 
 ## Keys
 
-- [ ] Start the app with your old settings. On the Hotkeys page, Ctrl+Alt+D, Ctrl+Alt+R
+- [ ] Start the app with your old settings. The check key is now **F2** (it was Ctrl+D).
+      Your F2 Runeshape key was folded into it, since F2 now does Runeshape too.
+- [ ] Still in the old settings: On the Hotkeys page, Ctrl+Alt+D, Ctrl+Alt+R
       and Ctrl+Alt+F are now empty if they were still at their old defaults. A key you
       chose yourself (such as F2 for Runeshape) is still there.
 - [ ] The overlay's key list is shorter and shows "Check (item or menu)" style help.
 
 ## Items
 
-- [ ] Open the inventory. Hover an item and press **Ctrl+D**. The price check shows just
+- [ ] Open the inventory. Hover an item and press **F2**. The price check shows just
       left of the inventory panel, near its top, not in the far corner.
-- [ ] Open the stash. Hover an item in it and press **Ctrl+D**. The price check shows just
+- [ ] Open the stash. Hover an item in it and press **F2**. The price check shows just
       right of the stash panel.
-- [ ] Press **Ctrl+D** again without moving the mouse. The price check you can click
+- [ ] Press **F2** again without moving the mouse. The price check you can click
       opens on the same side, next to the panel; modifiers can be turned on and off.
-- [ ] Press **Ctrl+D** a third time: the clickable check closes and the game gets the
+- [ ] Press **F2** a third time: the clickable check closes and the game gets the
       focus back. Esc does the same.
 
 ## Menus (mouse on empty space, not on an item)
 
 - [ ] Open **Runeshape Combinations**, put the mouse on an empty part of the menu, press
-      **Ctrl+D**. The reward prices show to the right of the menu (or to its left when
+      **F2**. The reward prices show to the right of the menu (or to its left when
       there is no room). Note how long it takes: about one second is expected, since the
       key first waits to see that no item was copied.
-- [ ] Open the **Ritual Favours** window, mouse off the items, press **Ctrl+D**. The frames
+- [ ] Open the **Ritual Favours** window, mouse off the items, press **F2**. The frames
       show over the grid and the list sits next to the grid.
-- [ ] In Ritual Favours, hover an item and press **Ctrl+D**: that one item is price checked
+- [ ] In Ritual Favours, hover an item and press **F2**: that one item is price checked
       instead (hovering an item always wins).
-- [ ] Press **Ctrl+D** again while the Runeshape prices or the Favours list are shown:
+- [ ] Press **F2** again while the Runeshape prices or the Favours list are shown:
       they close (and the frames go). Press again: they come back with a fresh reading.
 - [ ] If you kept your own Runeshape key (F2) or Favours key: the same key again closes
       what it showed.
-- [ ] With nothing open and no item hovered, **Ctrl+D** says "Nothing to check".
+- [ ] With nothing open and no item hovered, **F2** says "Nothing to check".
 
 ## Icon
 
