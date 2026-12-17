@@ -54,7 +54,10 @@ onMounted(async () => {
 
     <template v-if="keys.length" #foot>
       <ul class="keys">
-        <li v-for="key in keys" :key="key.keys"><Keys :keys="key.keys" size="sm" /> {{ key.does }}</li>
+        <li v-for="key in keys" :key="key.keys">
+          <span class="combo"><Keys :keys="key.keys" size="sm" /></span>
+          <span class="does">{{ key.does }}</span>
+        </li>
       </ul>
     </template>
   </OverlayPanel>
@@ -134,19 +137,28 @@ onMounted(async () => {
   margin-top: var(--s3);
 }
 
+/* One key per line: the keys in a column of their own, what they do beside them. */
 .keys {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: max-content 1fr;
   gap: var(--s1) var(--s3);
+  align-items: center;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .keys li {
+  display: contents;
+}
+
+.combo {
   display: inline-flex;
-  align-items: center;
-  gap: var(--s1);
+  justify-content: flex-end;
+}
+
+.does {
+  color: var(--text-2);
   white-space: nowrap;
 }
 </style>

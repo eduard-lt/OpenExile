@@ -140,8 +140,19 @@ fn check(handle: &AppHandle, search: &Search, extra: &str) -> (String, Option<Pr
     match trade_api::fetch(&found) {
         Ok(listings) => {
             let market = market(handle, search, &listings);
+            let currencies: Vec<&str> = listings.iter().map(|l| l.currency.as_str()).collect();
+            let rates = economy_api::rates(handle, &currencies, &trade.list_in);
+            let currency = is_currency(search);
+            let warning = if currency {
+                currency_warning(
+                    market.as_ref().and_then(|help| help.market),
+                    market.as_ref().and_then(|help| help.asked),
+                )
+            } else {
+                ""
+            };
             let message = format!(
-                "Price check: {} found in {}.{skipped}{opened}{extra}",
+                "Price check: {} found in {}.{warning}{skipped}{opened}{extra}",
                 found.total, trade.league
             );
             let prices = PriceCheck {
@@ -149,6 +160,8 @@ fn check(handle: &AppHandle, search: &Search, extra: &str) -> (String, Option<Pr
                 total: found.total,
                 listings,
                 market,
+                rates,
+                currency,
             };
             (message, Some(prices))
         }
@@ -193,8 +206,8 @@ fn title(item: &str) -> String {
 /// The price check you can click (Ctrl+Alt+D): copies and checks like the quick one, then
 /// opens the window with the item's modifiers. An item that cannot be read goes to the
 /// overlay as a message instead.
-fn run_window(handle: &AppHandle) -> Result<Opened, Done> {
-    let (item, search, clipboard) = copy_and_parse(handle).map_err(Done::text)?;
+fn run_window(handle: &AppHandle) -> Result<Opened, String> {
+    let (item, search, clipboard) = copy_and_parse(handle)?;
     let api = trade_settings(handle).use_api;
     // In link mode the first search waits for the player's click, so the browser does
     // not open before the modifiers are chosen.
@@ -215,22 +228,49 @@ fn run_window(handle: &AppHandle) -> Result<Opened, Done> {
     })
 }
 
-/// poe2scout's market price for a unique or a currency, next to the listings. Uniques are
-/// compared with the cheapest listing; stacks of currency are not, since a stack's price
-/// can be for the whole stack. Rares and other gear have no market price.
+/// Currency and other stackables bought in the in-game Currency Exchange (not gems, which
+/// are searched like gear).
+fn is_currency(search: &Search) -> bool {
+    search.unique.is_none()
+        && !search
+            .info
+            .item_class
+            .as_deref()
+            .is_some_and(|class| class.ends_with("Gems"))
+}
+
+/// poe2scout's market price for a unique or a currency, next to the listings, compared
+/// with the cheapest listing (a stack's listed price is per item, as the stash sets it).
+/// Rares and other gear have no market price.
 fn market(handle: &AppHandle, search: &Search, listings: &[Listing]) -> Option<Help> {
+    let cheapest = listings
+        .first()
+        .map(|listing| (listing.amount, listing.currency.as_str()));
     match (&search.unique, &search.name) {
-        (Some(true), Some(name)) => {
-            let cheapest = listings
-                .first()
-                .map(|listing| (listing.amount, listing.currency.as_str()));
-            Some(economy_api::help(handle, name, cheapest, 1.0))
-        }
-        (None, _) => Some(economy_api::help(handle, &search.base, None, 1.0)),
+        (Some(true), Some(name)) => Some(economy_api::help(handle, name, cheapest, 1.0)),
+        (None, _) => Some(economy_api::help(handle, &search.base, cheapest, 1.0)),
         _ => None,
     }
     // An item poe2scout does not know is not worth a line.
     .filter(|help| help.market.is_some())
+}
+
+/// For currency the in-game Currency Exchange is the real market, and the trade site's
+/// cheapest single listings are often stale or bait (owner's report, 2026-12-17: an
+/// Incurable Hide showed 1 ex while the exchange paid 15.6 chaos). Both prices are in the
+/// base currency, when known.
+fn currency_warning(market: Option<f64>, cheapest: Option<f64>) -> &'static str {
+    match (market, cheapest) {
+        (Some(market), Some(cheapest)) if cheapest < market / 2.0 => {
+            " The cheapest listings are far under the exchange price: for currency, go by \
+             the exchange price below."
+        }
+        (Some(_), _) => "",
+        (None, _) => {
+            " Exchange price unknown: trade site listings for currency can be far under \
+             the in-game Currency Exchange. Check the exchange before selling."
+        }
+    }
 }
 
 /// `pinned`: the keep-open key, which opens the price check you can click. Call on the
@@ -259,7 +299,7 @@ pub fn on_hotkey(handle: AppHandle, pinned: bool) {
         let shown: Box<dyn FnOnce() + Send> = if pinned {
             match run_window(&handle) {
                 Ok(opened) => Box::new(move || price_window::open(&main, opened)),
-                Err(done) => Box::new(move || overlay::show(&main, done.message, done.item)),
+                Err(message) => Box::new(move || overlay::show(&main, message, None)),
             }
         } else {
             let done = run(&handle);
@@ -332,6 +372,15 @@ pub async fn trade_leagues() -> Result<Vec<String>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn currency_far_under_the_exchange_price_is_called_out() {
+        // 1 ex listed against an exchange price of about 120 ex.
+        assert!(currency_warning(Some(120.0), Some(1.0)).contains("far under"));
+        assert_eq!(currency_warning(Some(120.0), Some(100.0)), "");
+        assert_eq!(currency_warning(Some(120.0), None), "");
+        assert!(currency_warning(None, Some(1.0)).contains("Exchange price unknown"));
+    }
 
     #[test]
     fn item_pages_use_underscores_and_only_known_sites() {

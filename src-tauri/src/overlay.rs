@@ -7,7 +7,7 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow};
 
-use crate::economy_api::Help;
+use crate::economy_api::{Help, Rates};
 use crate::price_close::{self, Watch};
 use crate::trade::Listing;
 use crate::whisper::Whisper;
@@ -42,6 +42,11 @@ pub struct PriceCheck {
     pub listings: Vec<Listing>,
     /// poe2scout's market price for uniques and currency, when it has one.
     pub market: Option<Help>,
+    /// What the listing currencies are worth, for the "List at" line.
+    pub rates: Option<Rates>,
+    /// Currency and other things sold on the in-game Currency Exchange: the "List at" line
+    /// goes by the exchange price, not the listings.
+    pub currency: bool,
 }
 
 impl Default for Report {

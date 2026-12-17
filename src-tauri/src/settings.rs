@@ -141,6 +141,9 @@ pub struct Trade {
     /// "available" (instant buyout or seller online), "online" or "any". The clickable
     /// price check can change it for one item.
     pub listing: String,
+    /// The currency the "List at" line suggests: "auto" (Divine Orbs once worth one),
+    /// "exalted" or "divine".
+    pub list_in: String,
 }
 
 impl Default for Trade {
@@ -152,6 +155,7 @@ impl Default for Trade {
             whisper_helper: true,
             log_path: String::new(),
             listing: "online".into(),
+            list_in: "auto".into(),
         }
     }
 }
@@ -331,6 +335,7 @@ Then the Grelwood"
             whisper_helper: false,
             log_path: r"D:\Games\Path of Exile 2\logs\Client.txt".into(),
             listing: "securable".into(),
+            list_in: "divine".into(),
         };
         settings.economy = Economy {
             starred: vec![Starred {

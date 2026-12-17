@@ -715,6 +715,16 @@ pub fn short_currency(name: &str) -> String {
     }
 }
 
+/// The trade site's id for a base currency, such as "exalted" for "Exalted Orb".
+pub fn trade_currency_id(name: &str) -> Option<String> {
+    match name {
+        "Exalted Orb" => Some("exalted".into()),
+        "Divine Orb" => Some("divine".into()),
+        "Chaos Orb" => Some("chaos".into()),
+        _ => None,
+    }
+}
+
 /// Percent change from the price about `seconds` before the last point to the last one.
 pub fn change_since(points: &[Point], seconds: i64) -> Option<f64> {
     let last = points.last()?;
@@ -969,6 +979,13 @@ pub fn exchange_url(hour: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn base_currencies_have_trade_ids() {
+        assert_eq!(trade_currency_id("Exalted Orb").as_deref(), Some("exalted"));
+        assert_eq!(trade_currency_id("Divine Orb").as_deref(), Some("divine"));
+        assert_eq!(trade_currency_id("Mirror of Kalandra"), None);
+    }
 
     fn scout_item(json: &str) -> ScoutItem {
         serde_json::from_str(json).unwrap()

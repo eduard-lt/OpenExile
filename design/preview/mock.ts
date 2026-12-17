@@ -114,6 +114,7 @@ const reports: Record<string, { keys: string; message: string; item: string | nu
         { amount: 1, currency: "divine", listed: new Date(Date.now() - 4 * 86400e3).toISOString(), online: true, stack: null },
         { amount: 18, currency: "exalted", listed: new Date(Date.now() - 50 * 60e3).toISOString(), online: true, stack: null, seller: "a_very_long_account_name_here" },
       ],
+      rates: { unit: "ex", base: "exalted", prices: { exalted: 1, divine: 201, chaos: 1 / 7 }, listIn: "auto" },
     },
   },
   unique: {
@@ -128,6 +129,7 @@ const reports: Record<string, { keys: string; message: string; item: string | nu
         { amount: 42, currency: "divine", listed: ago(9), online: true, stack: null },
         { amount: 45, currency: "divine", listed: ago(30), online: false, stack: null },
       ],
+      rates: { unit: "ex", base: "exalted", prices: { exalted: 1, divine: 201, chaos: 1 / 7 }, listIn: "auto" },
       market: {
         item: "Headhunter", icon, unit: "ex", market: 9120, divine: 201, asked: 7638, changeDay: -3.4, changeWeek: 12.8, listed: 41,
         verdict: { tone: "under", text: "16% under today's market price." }, note: null, fetchedAt: null,

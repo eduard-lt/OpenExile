@@ -8,7 +8,7 @@ export type Tone = "ok" | "warn" | "error" | "info";
 // the clipboard; one that still got the player there is a warning even if a reason inside
 // it says "failed".
 const NOTHING_DONE = [/^No trade search/i, /copied nothing/i, /not text/i, /^Price check failed/i];
-const WARN = [/could NOT/, /instead/i, /left out/i, /Loose match/, /could not be read/i, /nothing listed/i];
+const WARN = [/could NOT/, /far under the exchange/, /Exchange price unknown/, /instead/i, /left out/i, /Loose match/, /could not be read/i, /nothing listed/i];
 const FAILED = [/^Could not/i, /failed/i];
 const OK = [/^Item copied/i, /^Trade search opened/i, /^Price check: /i];
 
