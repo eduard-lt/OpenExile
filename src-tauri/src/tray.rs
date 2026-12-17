@@ -15,6 +15,7 @@ pub fn open_main_window(handle: &AppHandle) {
     if let Err(error) = result {
         eprintln!("could not open the main window: {error}");
     }
+    crate::window_memory::after_show(&window);
 }
 
 pub fn create(app: &App) -> tauri::Result<()> {
