@@ -372,7 +372,7 @@ fn exchange_pairs(handle: &AppHandle) -> Result<Fetched<Pairs>, String> {
     })
 }
 
-async fn blocking<T: Send + 'static>(
+pub async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(work)
@@ -603,14 +603,28 @@ pub fn picture(handle: &AppHandle, url: &str) -> Option<String> {
     icon(&cache(handle).ok()?.dir().join("icons"), url)
 }
 
+/// One item picture's file (PNG), from the disk or GGG's image server. For comparing
+/// with the Favours grid (favours.rs).
+pub fn picture_file(handle: &AppHandle, url: &str) -> Option<Vec<u8>> {
+    if !economy::icon_allowed(url) {
+        return None;
+    }
+    icon_bytes(&cache(handle).ok()?.dir().join("icons"), url)
+}
+
 /// The most pictures fetched for one call; the page asks again for the rest.
 const ICONS_PER_CALL: usize = 40;
 
 fn icon(dir: &std::path::Path, url: &str) -> Option<String> {
+    economy::data_url(&icon_bytes(dir, url)?)
+}
+
+/// An item picture's file, from the disk or else from GGG's image server (then kept).
+fn icon_bytes(dir: &std::path::Path, url: &str) -> Option<Vec<u8>> {
     let path = dir.join(economy::icon_file(url));
     if let Ok(bytes) = fs::read(&path) {
-        if let Some(data) = economy::data_url(&bytes) {
-            return Some(data);
+        if economy::image_type(&bytes).is_some() {
+            return Some(bytes);
         }
     }
     let mut response = agent().get(url).call().ok()?;
@@ -627,12 +641,12 @@ fn icon(dir: &std::path::Path, url: &str) -> Option<String> {
     if bytes.len() as u64 > economy::ICON_LIMIT {
         return None;
     }
-    let data = economy::data_url(&bytes)?;
+    economy::image_type(&bytes)?;
     // Pictures do not change: kept for good.
     if fs::create_dir_all(dir).is_ok() {
         let _ = fs::write(path, &bytes);
     }
-    Some(data)
+    Some(bytes)
 }
 
 /// Item pictures as data URLs, from the disk or else from GGG's image server, one at a

@@ -18,6 +18,7 @@ pub enum Action {
     TradeSearch,
     PriceCheckPinned,
     RuneshapePrices,
+    FavoursHighlight,
     Quit,
 }
 
@@ -63,6 +64,7 @@ pub fn parse(hotkeys: &Hotkeys) -> Result<Vec<Binding>, String> {
         (Action::TradeSearch, &hotkeys.trade_search),
         (Action::PriceCheckPinned, &hotkeys.price_check_pinned),
         (Action::RuneshapePrices, &hotkeys.runeshape_prices),
+        (Action::FavoursHighlight, &hotkeys.favours_highlight),
         (Action::Quit, &hotkeys.quit),
     ] {
         if keys.is_empty() {
@@ -170,6 +172,7 @@ mod tests {
             trade_search: String::new(),
             price_check_pinned: String::new(),
             runeshape_prices: String::new(),
+            favours_highlight: String::new(),
             quit: quit.into(),
         }
     }
@@ -177,7 +180,7 @@ mod tests {
     #[test]
     fn defaults_are_valid() {
         // Next note has no key by default.
-        assert_eq!(parse(&Hotkeys::default()).unwrap().len(), 8);
+        assert_eq!(parse(&Hotkeys::default()).unwrap().len(), 9);
     }
 
     #[test]
@@ -201,7 +204,9 @@ mod tests {
     fn preset_list_has_its_own_action() {
         let bindings = parse(&Hotkeys::default()).unwrap();
         let f8: Shortcut = "F8".parse().unwrap();
-        let found = bindings.iter().find(|(_, shortcut)| shortcut.id() == f8.id());
+        let found = bindings
+            .iter()
+            .find(|(_, shortcut)| shortcut.id() == f8.id());
         assert_eq!(found.map(|(action, _)| *action), Some(Action::OpenPresets));
     }
 

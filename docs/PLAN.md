@@ -760,6 +760,32 @@ Rune rewards, ritual loot, Well of Souls. One screen capture per manual key pres
   owner's screenshot and poe2scout's real item names (2026-12-16), and the screen module
   type-checks for Windows. Not yet tested in the game. Checklist:
   [RUNESHAPE-TEST.md](RUNESHAPE-TEST.md).
+- **Ritual Favours highlight (owner's to-do, 2026-12-16; roadmap Part 4f).** With the
+  Favours window open, the Favours key (default Ctrl+Alt+F) takes one picture of the game,
+  finds the 12 by 10 grid (its lines, starting from the "Tribute" line that Windows' text
+  recognition reads), sees which cells hold an item (their dark blue background) and names
+  each item by comparing its picture with poe2scout's pictures of every Omen, An Audience
+  with the King and the 120 most valuable uniques. Items worth the highlight price or more
+  get an ivory frame over the game with their price; the most valuable one a thicker,
+  glowing frame; cheaper named items only a small price tag. The overlay lists them most
+  valuable first, with the Tribute the player has. If the mouse is over a favour, its
+  description is read too, which gives its Tribute price and the value per 1,000 Tribute.
+  Frames stay two minutes, or until the show/hide key or the next reading.
+- **Ritual page:** every Omen, An Audience with the King and the 25 most valuable uniques
+  with today's price, marked when worth the highlight price (setting, in Divine Orbs,
+  default 1), and short advice on deferring and rerolling. Ranked by live price, not a
+  fixed list.
+- Not done: a "Ritual line" in the Ctrl+D price check. The copied item text has no Tribute
+  price, so value per Tribute comes from the Favours key instead (hover, then press).
+- Limits: unique pictures are matched only for uniques worth at least a tenth of the
+  highlight price, so cheap uniques stay unnamed. Mirrored Omens (Dextral and Sinistral)
+  that look almost the same are marked "?". The first press downloads the item pictures
+  (about 170, kept on disk). Same black-picture and English text recognition limits as
+  the Runeshape key.
+- Checked in the cloud: the grid, the full cells and picture matching on the owner's
+  screenshot (at its own size and at half size, as at 1080 pixels high), with pictures cut
+  from that screenshot. poe2scout's own item pictures could not be fetched from the cloud,
+  so matching real pictures is untested. Checklist: [FAVOURS-TEST.md](FAVOURS-TEST.md).
 
 ### 1.0 Builds and polish
 

@@ -8,6 +8,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow};
 
 use crate::economy_api::{Help, Rates};
+use crate::favours::FavourScan;
 use crate::price_close::{self, Watch};
 use crate::rewards::Reward;
 use crate::trade::Listing;
@@ -23,6 +24,8 @@ pub struct Report {
     prices: Option<PriceCheck>,
     helper: Option<TradeHelp>,
     rewards: Option<RewardPrices>,
+    /// The Ritual Favours reading; its frames show over the grid while it is here.
+    pub favours: Option<FavourScan>,
 }
 
 /// The reward lines read from the Runeshape Combinations menu, priced. Mirrors
@@ -74,6 +77,7 @@ impl Default for Report {
             prices: None,
             helper: None,
             rewards: None,
+            favours: None,
         }
     }
 }
@@ -90,6 +94,7 @@ fn key_help(app: &App) -> String {
         (hotkeys.trade_search, "price check"),
         (hotkeys.price_check_pinned, "price check you can click"),
         (hotkeys.runeshape_prices, "Runeshape prices"),
+        (hotkeys.favours_highlight, "Ritual Favours"),
         (hotkeys.quit, "quit"),
     ]
     .into_iter()
@@ -174,6 +179,8 @@ fn update(handle: &AppHandle) {
     if let Err(error) = result {
         eprintln!("could not update the overlay: {error}");
     }
+    // The favour frames go with the overlay.
+    crate::favours::update(handle);
 }
 
 /// Follows the active window: hides or shows the overlay and the notes, releases or
@@ -193,6 +200,7 @@ pub fn follow_game(handle: AppHandle) {
             || close_window
             || close_price
             || notes_changed
+            || crate::favours::out_of_date(&handle)
             || visible != should_be_visible(&handle)
             || hotkeys::out_of_date(&handle)
         {
@@ -262,6 +270,19 @@ pub fn show_rewards(handle: &AppHandle, message: String, rewards: Option<RewardP
         Report {
             message,
             rewards,
+            ..Report::default()
+        },
+    );
+}
+
+/// Shows the Ritual Favours reading, and its frames over the grid. Call on the main
+/// thread.
+pub fn show_favours(handle: &AppHandle, message: String, favours: Option<FavourScan>) {
+    put(
+        handle,
+        Report {
+            message,
+            favours,
             ..Report::default()
         },
     );

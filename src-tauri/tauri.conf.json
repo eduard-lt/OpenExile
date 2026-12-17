@@ -45,6 +45,23 @@
         "visible": false
       },
       {
+        "label": "favours",
+        "create": false,
+        "url": "favours.html",
+        "title": "OpenExile Ritual favours",
+        "width": 600,
+        "height": 500,
+        "transparent": true,
+        "decorations": false,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "focus": false,
+        "focusable": false,
+        "visible": false
+      },
+      {
         "label": "presets",
         "create": false,
         "url": "presets.html",
