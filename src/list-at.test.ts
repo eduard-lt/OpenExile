@@ -14,7 +14,7 @@ const listing = (amount: number, currency = "exalted", online = true): Listing =
 const rates = (listIn = "auto"): Rates => ({
   unit: "ex",
   base: "exalted",
-  prices: { exalted: 1, divine: 400, chaos: 20 },
+  prices: { exalted: 1, divine: 400, chaos: 1 / 7 },
   listIn,
 });
 
@@ -92,4 +92,19 @@ test("without rates only the main currency counts", () => {
 
 test("nothing listed: no suggestion", () => {
   assert.equal(listAt([], 0, rates()), null);
+});
+
+test("currency goes by the exchange price, not the listings", () => {
+  // Incurable Hide (2026-12-17): 1 ex listed, the exchange pays 15.6 chaos.
+  const hide = listAt([listing(1), listing(1), listing(2), listing(2)], 808, rates(), { price: 15.6 / 7 })!;
+  assert.equal(priceText(hide.list), "2 ex");
+  assert.match(hide.notes[0], /exchange/);
+  const cheap = listAt([listing(1)], 50, rates(), { price: 0.5 })!;
+  assert.equal(priceText(cheap.list), "3 c");
+});
+
+test("currency without an exchange price: low confidence and a warning", () => {
+  const found = listAt([60, 62, 65, 70].map((n) => listing(n)), 40, rates(), { price: null })!;
+  assert.equal(found.confidence, "low");
+  assert.match(found.notes[0], /Exchange price unknown/);
 });

@@ -26,6 +26,8 @@ export interface PriceCheck {
   market?: Help | null;
   /** What the listing currencies are worth, for the "List at" line. */
   rates?: Rates | null;
+  /** Sold on the in-game Currency Exchange: "List at" goes by the exchange price. */
+  currency?: boolean;
 }
 
 const SHORT: Record<string, string> = {

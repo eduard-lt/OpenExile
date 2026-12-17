@@ -106,6 +106,42 @@ function otherText(price: Price, unit: string, divine: number | null): string {
   return `≈ ${Math.round(divines * 10) / 10} div`;
 }
 
+/** A currency's price from the exchange (in the base currency), per item. */
+function fromExchange(price: number, rates?: Rates | null): ListAt {
+  const unit = rates?.prices[rates.base] ? rates.base : "exalted";
+  const ratio = (currency: string) =>
+    rates?.prices[currency] && rates.prices[unit] ? rates.prices[currency] / rates.prices[unit] : null;
+  const divine = ratio("divine");
+  const chaos = unit === "chaos" ? null : ratio("chaos");
+  const listIn = rates?.listIn ?? "auto";
+  const list = exchangePrice(price, unit, divine, chaos, listIn);
+  const fastPrice = exchangePrice(price * FAST_SHARE, unit, divine, chaos, listIn);
+  const same = fastPrice.amount === list.amount && fastPrice.currency === list.currency;
+  return {
+    list,
+    other: otherText(list, unit, divine),
+    fast: same ? null : fastPrice,
+    confidence: "good",
+    notes: ["Currency: priced from the exchange, not from the listings. The price is for one."],
+  };
+}
+
+/**
+ * Exchange prices can be under one exalted (15.6 chaos): then whole Chaos Orbs, or a
+ * decimal when even chaos is too big, instead of rounding up to a whole exalted.
+ */
+function exchangePrice(
+  value: number,
+  unit: string,
+  divine: number | null,
+  chaos: number | null,
+  listIn: string,
+): Price {
+  if (value >= 1) return asPrice(value, unit, divine, listIn);
+  if (chaos && value / chaos >= 1) return { amount: roundDown(value / chaos), currency: "chaos" };
+  return { amount: Math.round(value * 100) / 100, currency: unit };
+}
+
 /** One step under `list`: a divine less, or the base currency; null if there is none. */
 function lower(list: Price, unit: string, cheapest: number): Price | null {
   if (list.currency === "divine" && list.amount >= 2) return { amount: list.amount - 1, currency: "divine" };
@@ -119,7 +155,25 @@ function lower(list: Price, unit: string, cheapest: number): Price | null {
  * to go on. With `rates`, listings in every currency count; without, only the ones in
  * the currency most of them use.
  */
-export function listAt(listings: Listing[], total: number, rates?: Rates | null): ListAt | null {
+export function listAt(
+  listings: Listing[],
+  total: number,
+  rates?: Rates | null,
+  exchange?: { price: number | null } | null,
+): ListAt | null {
+  // Currency: the in-game Currency Exchange is the real market; the trade site's cheapest
+  // single listings are often stale or bait (owner's report, 2026-12-17: an Incurable Hide
+  // showed 1 ex while the exchange paid 15.6 chaos).
+  if (exchange) {
+    if (exchange.price && exchange.price > 0) return fromExchange(exchange.price, rates);
+    const found = listAt(listings, total, rates);
+    if (!found) return null;
+    return {
+      ...found,
+      confidence: "low",
+      notes: ["Exchange price unknown: for currency, check the in-game Currency Exchange first.", ...found.notes],
+    };
+  }
   const notes: string[] = [];
   const main = mainCurrency(listings);
   if (!main) return null;
