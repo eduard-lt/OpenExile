@@ -140,6 +140,11 @@ pub fn on_hotkey(handle: AppHandle) {
     if !game::is_foreground() {
         return;
     }
+    // The key again closes the prices it showed.
+    if overlay::menu_shown(&handle) == Some(overlay::Shown::Rewards) {
+        overlay::close_shown(&handle);
+        return;
+    }
     // One reading at a time; shares the price check's guard.
     if handle.state::<App>().copying.swap(true, Ordering::SeqCst) {
         return;

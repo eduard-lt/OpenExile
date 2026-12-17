@@ -81,7 +81,7 @@ export const actions: { id: ActionId; name: string; help: string; page?: string 
   {
     id: "tradeSearch",
     name: "Check (item or menu)",
-    help: "Over an item: sends one Ctrl+C to the game, searches the trade site for the item once and shows the cheapest listings next to your inventory or stash. The result closes when you move the mouse away. Press again on the same item to open the price check you can click. With no item under the mouse: takes one picture of the game and prices the open Runeshape Combinations menu or Ritual Favours grid.",
+    help: "Over an item: sends one Ctrl+C to the game, searches the trade site for the item once and shows the cheapest listings next to your inventory or stash. The result closes when you move the mouse away. Press again on the same item to open the price check you can click. With no item under the mouse: takes one picture of the game and prices the open Runeshape Combinations menu or Ritual Favours grid. Press it again to close what it opened.",
     page: "trade",
   },
   {

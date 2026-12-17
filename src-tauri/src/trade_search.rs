@@ -277,14 +277,20 @@ fn market(handle: &AppHandle, search: &Search, listings: &[Listing]) -> Option<H
 /// Ritual Favours menu. Each press sends at most one Ctrl+C and takes at most one picture
 /// (docs/RULES.md). Call on the main thread (the hotkey handler).
 pub fn on_hotkey(handle: AppHandle, pinned: bool) {
-    // The keep-open key again, while its window is open, closes it.
-    if pinned && price_window::is_open(&handle) {
+    // Either key again, while the price check you can click is open, closes it: one key
+    // opens and closes (owner, 2026-12-17).
+    if price_window::is_open(&handle) && (pinned || price_window::has_focus(&handle)) {
         price_window::close(&handle, true);
         return;
     }
     // Outside the game, do nothing at all.
     // Shares the item copy's guard, so F7 and this key never copy at the same time.
     if !game::is_foreground() {
+        return;
+    }
+    // The check key again while Runeshape or Favours prices are shown closes them.
+    if !pinned && overlay::menu_shown(&handle).is_some() {
+        overlay::close_shown(&handle);
         return;
     }
     // The check key again on the item just checked: the price check you can click, for

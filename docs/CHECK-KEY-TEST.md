@@ -19,7 +19,8 @@ the game panel it is about. Back up
       right of the stash panel.
 - [ ] Press **Ctrl+D** again without moving the mouse. The price check you can click
       opens on the same side, next to the panel; modifiers can be turned on and off.
-- [ ] Esc closes it and the game gets the focus back.
+- [ ] Press **Ctrl+D** a third time: the clickable check closes and the game gets the
+      focus back. Esc does the same.
 
 ## Menus (mouse on empty space, not on an item)
 
@@ -31,6 +32,10 @@ the game panel it is about. Back up
       show over the grid and the list sits next to the grid.
 - [ ] In Ritual Favours, hover an item and press **Ctrl+D**: that one item is price checked
       instead (hovering an item always wins).
+- [ ] Press **Ctrl+D** again while the Runeshape prices or the Favours list are shown:
+      they close (and the frames go). Press again: they come back with a fresh reading.
+- [ ] If you kept your own Runeshape key (F2) or Favours key: the same key again closes
+      what it showed.
 - [ ] With nothing open and no item hovered, **Ctrl+D** says "Nothing to check".
 
 ## Icon

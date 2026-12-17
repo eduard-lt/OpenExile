@@ -380,6 +380,34 @@ pub fn price_check_pressed_again(handle: &AppHandle, pinned_key: bool) -> bool {
     closes
 }
 
+/// Which menu reading the overlay shows now, if it is on screen.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Shown {
+    Rewards,
+    Favours,
+}
+
+pub fn menu_shown(handle: &AppHandle) -> Option<Shown> {
+    let app = handle.state::<App>();
+    if !app.wanted.load(Ordering::SeqCst) || !window(handle).is_visible().unwrap_or(false) {
+        return None;
+    }
+    let report = app.report.lock().unwrap();
+    if report.favours.is_some() {
+        Some(Shown::Favours)
+    } else if report.rewards.is_some() {
+        Some(Shown::Rewards)
+    } else {
+        None
+    }
+}
+
+/// The same key again closes what it opened, so one key opens and closes it (owner,
+/// 2026-12-17). Call on the main thread.
+pub fn close_shown(handle: &AppHandle) {
+    close(handle);
+}
+
 /// Hides the overlay after a price check. Call on the main thread.
 fn close(handle: &AppHandle) {
     let app = handle.state::<App>();
