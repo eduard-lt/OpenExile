@@ -58,9 +58,12 @@ function Get-Source($url, $commit, $dir) {
 
 $lj = Join-Path $work "LuaJIT"
 Get-Source "https://github.com/LuaJIT/LuaJIT" $LuaJitCommit $lj
+# msvcbuild.bat runs its helper tools (minilua, buildvm) from its own folder by bare name,
+# which Windows refuses when NoDefaultCurrentDirectoryInExePath is set.
+$env:NoDefaultCurrentDirectoryInExePath = $null
 Push-Location (Join-Path $lj "src")
 try {
-    cmd /c msvcbuild.bat
+    cmd /c (Join-Path $lj "src\msvcbuild.bat")
     if ($LASTEXITCODE -ne 0) { throw "msvcbuild.bat failed" }
 } finally {
     Pop-Location
