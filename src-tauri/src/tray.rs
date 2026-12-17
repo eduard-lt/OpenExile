@@ -2,6 +2,7 @@
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::image::Image;
 use tauri::{App, AppHandle, Manager};
 
 pub fn open_main_window(handle: &AppHandle) {
@@ -16,6 +17,23 @@ pub fn open_main_window(handle: &AppHandle) {
         eprintln!("could not open the main window: {error}");
     }
     crate::window_memory::after_show(&window);
+}
+
+/// Windows draws tray icons at 16 px times the screen scale. Pick the hand-made size
+/// closest to that, so the icon isn't a blurry shrink of the big one.
+fn tray_icon(app: &App) -> Image<'static> {
+    let scale = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map_or(1.0, |monitor| monitor.scale_factor());
+    if scale >= 1.75 {
+        tauri::include_image!("icons/tray-32.png")
+    } else if scale >= 1.25 {
+        tauri::include_image!("icons/tray-24.png")
+    } else {
+        tauri::include_image!("icons/tray-16.png")
+    }
 }
 
 pub fn create(app: &App) -> tauri::Result<()> {
@@ -41,9 +59,7 @@ pub fn create(app: &App) -> tauri::Result<()> {
                 open_main_window(tray.app_handle());
             }
         });
-    if let Some(icon) = app.default_window_icon() {
-        tray = tray.icon(icon.clone());
-    }
+    tray = tray.icon(tray_icon(app));
     tray.build(app)?;
     Ok(())
 }
