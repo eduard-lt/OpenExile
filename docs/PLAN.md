@@ -26,6 +26,8 @@ built in the open.
 | Main window size and place | Remembered: it reopens where it was left, maximized or not (`.window-state.json` next to the settings, 2026-12-17) |
 | Main window title bar | Drawn by the app in the walnut look, so Windows' accent colour never shows (owner, 2026-12-16) |
 | Overlay at start | Hidden until its hotkey is pressed, so it costs no frame rate |
+| Check key | One key (default Ctrl+D) prices the hovered item, opens the price check you can click when pressed again on the same item, and reads the open Runeshape or Ritual Favours menu when no item is under the mouse. At most one Ctrl+C and one picture per press. The separate keep-open, Runeshape and Favours keys stay in Settings, unset by default (owner asked for fewer keys, 2026-12-17; proposal, waiting for his pick) |
+| Overlay place | Next to what it is about: a price check beside the inventory (item on the right half) or the stash (left half), using the game's side panel width of 986 px per 1600 px of height; Runeshape and Favours beside the menu read from the screen; other messages in the top-left corner (owner, 2026-12-17) |
 | Installer | NSIS setup.exe, installed per user (no administrator rights), not code-signed in 0.1 (2026-12-15, see [First release result](#first-release-result)) |
 | Releases | A `v*` tag builds a draft GitHub release; the owner publishes it by hand |
 | Look of the app | "Specimen labels": dark walnut ground, chosen things become ivory labels (owner, 2026-12-16). Rules in [DESIGN.md](../DESIGN.md), product brief in [PRODUCT.md](../PRODUCT.md) |

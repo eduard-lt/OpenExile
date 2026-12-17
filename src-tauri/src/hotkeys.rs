@@ -179,8 +179,9 @@ mod tests {
 
     #[test]
     fn defaults_are_valid() {
-        // Next note has no key by default.
-        assert_eq!(parse(&Hotkeys::default()).unwrap().len(), 9);
+        // Next note, keep-open, Runeshape and Favours have no key by default: the check
+        // key does those three.
+        assert_eq!(parse(&Hotkeys::default()).unwrap().len(), 6);
     }
 
     #[test]
@@ -231,8 +232,12 @@ mod tests {
     }
 
     #[test]
-    fn price_check_keys_are_ctrl_d_and_ctrl_alt_d() {
-        let bindings = parse(&Hotkeys::default()).unwrap();
+    fn the_check_key_is_ctrl_d_and_keep_open_can_have_its_own() {
+        let keys = Hotkeys {
+            price_check_pinned: "Ctrl+Alt+KeyD".into(),
+            ..Default::default()
+        };
+        let bindings = parse(&keys).unwrap();
         let action = |text: &str| {
             let wanted: Shortcut = text.parse().unwrap();
             bindings

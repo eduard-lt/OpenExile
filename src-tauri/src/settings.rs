@@ -19,17 +19,20 @@ pub struct Hotkeys {
     pub toggle_notes: String,
     /// Switches the shown note to the next one. Not set by default.
     pub next_note: String,
-    /// Copies the hovered item and opens a trade search for it. The result closes when the
-    /// mouse moves away.
+    /// The check key: prices the hovered item (the result closes when the mouse moves
+    /// away); pressed again on the same item, opens the price check you can click; with
+    /// no item hovered, reads the open Runeshape or Ritual Favours menu (2026-12-17).
     pub trade_search: String,
-    /// The same price check, but the result stays until this key, or the show/hide key,
-    /// is pressed again.
+    /// Opens the price check you can click straight away. Not set by default since the
+    /// check key does it on a second press (2026-12-17).
     pub price_check_pinned: String,
     /// With the Runeshape Combinations menu open: one screenshot, the reward lines read
-    /// and priced in the overlay (owner, 2026-12-16).
+    /// and priced in the overlay (owner, 2026-12-16). Not set by default: the check key
+    /// does it with no item hovered.
     pub runeshape_prices: String,
     /// With the Ritual Favours window open: one screenshot, the items on its grid named
-    /// by their picture and the valuable ones framed (owner, 2026-12-16).
+    /// by their picture and the valuable ones framed (owner, 2026-12-16). Not set by
+    /// default: the check key does it with no item hovered.
     pub favours_highlight: String,
     pub quit: String,
 }
@@ -44,9 +47,10 @@ impl Default for Hotkeys {
             next_note: String::new(),
             // Ctrl+D, as in Exiled Exchange 2 and Awakened PoE Trade (2026-12-16).
             trade_search: "Ctrl+KeyD".into(),
-            price_check_pinned: "Ctrl+Alt+KeyD".into(),
-            runeshape_prices: "Ctrl+Alt+KeyR".into(),
-            favours_highlight: "Ctrl+Alt+KeyF".into(),
+            // One check key does these too (2026-12-17); each can still get its own key.
+            price_check_pinned: String::new(),
+            runeshape_prices: String::new(),
+            favours_highlight: String::new(),
             quit: "Ctrl+Shift+F6".into(),
         }
     }
@@ -236,8 +240,9 @@ pub struct Settings {
 }
 
 /// The current `keys_version`: 2 moved the price check from F10 to Ctrl+D; 3 added the
-/// Runeshape prices key; 4 the Favours highlight key.
-pub const KEYS_VERSION: u32 = 4;
+/// Runeshape prices key; 4 the Favours highlight key; 5 merged the keep-open, Runeshape
+/// and Favours keys into the check key, so their old defaults are cleared.
+pub const KEYS_VERSION: u32 = 5;
 
 /// Moves keys left at an old default to the new one (owner, 2026-12-16: "Ctrl+D, like
 /// Exiled Exchange", saved keys switch too). A key the player chose stays.
@@ -287,6 +292,20 @@ pub fn migrate(settings: &mut Settings) {
         .any(|other| !other.is_empty() && other.to_lowercase() == new);
         if taken {
             keys.favours_highlight.clear();
+        }
+    }
+    // The check key now does these (5). Keys still at their old defaults are freed; a
+    // key the player chose stays and keeps working on its own.
+    if settings.keys_version < 5 {
+        let keys = &mut settings.hotkeys;
+        for (key, old) in [
+            (&mut keys.price_check_pinned, "Ctrl+Alt+KeyD"),
+            (&mut keys.runeshape_prices, "Ctrl+Alt+KeyR"),
+            (&mut keys.favours_highlight, "Ctrl+Alt+KeyF"),
+        ] {
+            if key.eq_ignore_ascii_case(old) {
+                key.clear();
+            }
         }
     }
     settings.keys_version = settings.keys_version.max(KEYS_VERSION);
@@ -435,7 +454,7 @@ Then the Grelwood"
         assert_eq!(settings.keys_version, 0);
         migrate(&mut settings);
         assert_eq!(settings.hotkeys.trade_search, "Ctrl+KeyD");
-        assert_eq!(settings.hotkeys.price_check_pinned, "Ctrl+Alt+KeyD");
+        assert_eq!(settings.hotkeys.price_check_pinned, "");
         assert_eq!(settings.keys_version, KEYS_VERSION);
         // Chosen again after the move: it stays.
         settings.hotkeys.trade_search = "F10".into();
@@ -449,31 +468,25 @@ Then the Grelwood"
     }
 
     #[test]
-    fn the_runeshape_key_never_takes_a_key_already_in_use() {
-        let free: Settings = serde_json::from_str(r#"{"keysVersion":2}"#).unwrap();
-        let mut settings = free;
+    fn the_merged_keys_lose_their_old_defaults_once() {
+        // A file saved with the version 4 defaults.
+        let old = r#"{"keysVersion":4,"hotkeys":{"tradeSearch":"Ctrl+KeyD","priceCheckPinned":"Ctrl+Alt+KeyD","runeshapePrices":"Ctrl+Alt+KeyR","favoursHighlight":"Ctrl+Alt+KeyF"}}"#;
+        let mut settings: Settings = serde_json::from_str(old).unwrap();
         migrate(&mut settings);
-        assert_eq!(settings.hotkeys.runeshape_prices, "Ctrl+Alt+KeyR");
-        let used = r#"{"keysVersion":2,"hotkeys":{"quit":"Ctrl+Alt+KeyR"}}"#;
-        let mut settings: Settings = serde_json::from_str(used).unwrap();
-        migrate(&mut settings);
+        assert_eq!(settings.hotkeys.trade_search, "Ctrl+KeyD");
+        assert_eq!(settings.hotkeys.price_check_pinned, "");
         assert_eq!(settings.hotkeys.runeshape_prices, "");
-        assert_eq!(settings.hotkeys.quit, "Ctrl+Alt+KeyR");
-        // Once migrated, the player's own choice is not touched again.
-        settings.hotkeys.runeshape_prices = "F11".into();
+        assert_eq!(settings.hotkeys.favours_highlight, "");
+        assert_eq!(settings.keys_version, KEYS_VERSION);
+        // A key the player chose stays.
+        let picked = r#"{"keysVersion":4,"hotkeys":{"runeshapePrices":"F2"}}"#;
+        let mut settings: Settings = serde_json::from_str(picked).unwrap();
         migrate(&mut settings);
-        assert_eq!(settings.hotkeys.runeshape_prices, "F11");
-    }
-
-    #[test]
-    fn the_favours_key_never_takes_a_key_already_in_use() {
-        let mut settings: Settings = serde_json::from_str(r#"{"keysVersion":3}"#).unwrap();
+        assert_eq!(settings.hotkeys.runeshape_prices, "F2");
+        // Set again after the move: not touched.
+        settings.hotkeys.favours_highlight = "Ctrl+Alt+KeyF".into();
         migrate(&mut settings);
         assert_eq!(settings.hotkeys.favours_highlight, "Ctrl+Alt+KeyF");
-        let used = r#"{"keysVersion":3,"hotkeys":{"copyItem":"Ctrl+Alt+KeyF"}}"#;
-        let mut settings: Settings = serde_json::from_str(used).unwrap();
-        migrate(&mut settings);
-        assert_eq!(settings.hotkeys.favours_highlight, "");
         assert_eq!(settings.ritual.highlight_above, 1.0);
     }
 
@@ -522,7 +535,7 @@ Then the Grelwood"
         assert!(settings.economy.starred.is_empty());
         assert_eq!(settings.economy.unit, "");
         assert_eq!(settings.hotkeys.trade_search, "Ctrl+KeyD");
-        assert_eq!(settings.hotkeys.price_check_pinned, "Ctrl+Alt+KeyD");
+        assert_eq!(settings.hotkeys.price_check_pinned, "");
     }
 
     #[test]

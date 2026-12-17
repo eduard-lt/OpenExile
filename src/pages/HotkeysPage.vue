@@ -13,12 +13,8 @@ const emit = defineEmits<{ change: [id: ActionId, keys: string]; reset: [] }>();
 const ingame = actions.filter((action) => action.id !== "quit");
 const app = actions.filter((action) => action.id === "quit");
 
-/** Whether the price check keys differ from the new defaults (Ctrl+D, Ctrl+Alt+D). */
-const oldPriceKeys = computed(
-  () =>
-    props.settings.hotkeys.tradeSearch !== defaultHotkeys.tradeSearch ||
-    props.settings.hotkeys.priceCheckPinned !== defaultHotkeys.priceCheckPinned,
-);
+/** Whether the check key differs from its default (Ctrl+D). */
+const oldPriceKeys = computed(() => props.settings.hotkeys.tradeSearch !== defaultHotkeys.tradeSearch);
 </script>
 
 <template>
@@ -38,11 +34,12 @@ const oldPriceKeys = computed(
     </Row>
   </Group>
 
-  <Group v-if="oldPriceKeys" id="hotkeys-price" title="New price check keys">
+  <Group v-if="oldPriceKeys" id="hotkeys-price" title="New check key">
     <template #help>
-      The price check now defaults to <Keys :keys="defaultHotkeys.tradeSearch" size="sm" />, and
-      <Keys :keys="defaultHotkeys.priceCheckPinned" size="sm" /> opens the price check you can click, as in
-      Exiled Exchange 2. Your other keys stay as they are.
+      The check key now defaults to <Keys :keys="defaultHotkeys.tradeSearch" size="sm" />, as in
+      Exiled Exchange 2. It prices the hovered item, opens the price check you can click on a
+      second press, and reads the Runeshape or Ritual Favours menu when no item is under the
+      mouse. Your other keys stay as they are.
     </template>
     <template #actions>
       <button type="button" class="btn" @click="emit('reset')">Use these keys</button>

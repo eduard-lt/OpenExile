@@ -9,6 +9,10 @@ use tauri::{AppHandle, Manager};
 
 use crate::{clipboard, game, overlay, App};
 
+/// What `copy` says when no item was under the mouse. The check key then reads the open
+/// menu instead.
+pub const NOTHING_COPIED: &str = "The game copied nothing. Hover an item and try again.";
+
 /// Sends one copy command to the game and reads the item. Gives the item text and
 /// whether the old clipboard came back.
 pub fn copy() -> Result<(String, bool), &'static str> {
@@ -28,7 +32,7 @@ pub fn copy() -> Result<(String, bool), &'static str> {
     // Generous, because a copy that arrives after we give up would replace the old
     // clipboard content without it being restored.
     if !clipboard::wait_for_change(before, Duration::from_secs(1)) {
-        return Err("The game copied nothing. Hover an item and try again.");
+        return Err(NOTHING_COPIED);
     }
     let item = clipboard::text();
     let restored = clipboard::restore(&saved);

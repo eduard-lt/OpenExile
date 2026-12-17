@@ -15,7 +15,7 @@ const settings = {
     toggleNotes: "F9",
     nextNote: empty ? "" : "Shift+F9",
     tradeSearch: "F10",
-    priceCheckPinned: "Ctrl+Alt+KeyD",
+    priceCheckPinned: "",
     quit: "Ctrl+Shift+F6",
   },
   closeToTray: true,
@@ -162,7 +162,7 @@ const reports: Record<string, { keys: string; message: string; item: string | nu
   },
 };
 const report = reports[params.get("report") ?? (empty ? "ready" : "item")] ?? reports.ready;
-const keyHelp = "F6 show/hide · F7 copy hovered item · F8 saved searches · F9 notes · Ctrl+D price check · Ctrl+Alt+D price check, keep open · Ctrl+Shift+F6 quit";
+const keyHelp = "F6 show/hide · F7 copy hovered item · F8 saved searches · F9 notes · Ctrl+D check item or menu · Ctrl+Shift+F6 quit";
 
 const notes = settings.notes;
 const shown = (index: number) =>

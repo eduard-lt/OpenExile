@@ -15,6 +15,7 @@ mod log_tail;
 mod my_listings;
 mod notes;
 mod overlay;
+mod placement;
 mod owned;
 mod preset_list;
 mod price_close;

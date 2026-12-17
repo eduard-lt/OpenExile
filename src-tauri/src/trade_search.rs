@@ -18,7 +18,9 @@ use crate::overlay::PriceCheck;
 use crate::price_window::{self, Opened};
 use crate::settings::Trade;
 use crate::trade::{Listing, Search};
-use crate::{game, item_copy, links, overlay, trade, trade_api, App};
+use crate::{
+    favours, game, item_copy, links, overlay, ritual, runeshape, screen, trade, trade_api, App,
+};
 
 /// What one key press ends with, for the overlay.
 struct Done {
@@ -165,17 +167,50 @@ fn check(handle: &AppHandle, search: &Search, extra: &str) -> (String, Option<Pr
     }
 }
 
-/// The quick price check (Ctrl+D) for the overlay.
-fn run(handle: &AppHandle) -> Done {
+/// The quick price check (Ctrl+D) for the overlay. `None` when no item was under the
+/// mouse, so the check key reads the open menu instead.
+fn run(handle: &AppHandle) -> Option<Done> {
     let (item, search, clipboard) = match copy_and_parse(handle) {
         Ok(parsed) => parsed,
-        Err(reason) => return Done::text(reason),
+        Err(reason) if reason == item_copy::NOTHING_COPIED => return None,
+        Err(reason) => return Some(Done::text(reason)),
     };
     let (message, prices) = check(handle, &search, clipboard);
-    Done {
+    Some(Done {
         message,
         item: Some(item),
         prices,
+    })
+}
+
+/// The check key with no item under the mouse: one picture of the game, then the Ritual
+/// Favours grid or the Runeshape rewards, whichever is open (2026-12-17). Off the main
+/// thread; the overlay must already be hidden. Gives what to run on the main thread.
+fn read_menu(handle: &AppHandle) -> Box<dyn FnOnce() + Send> {
+    let main = handle.clone();
+    let reading = match screen::read_game() {
+        Ok(reading) => reading,
+        Err(reason) => return Box::new(move || overlay::show(&main, reason, None)),
+    };
+    let area = reading.area;
+    if runeshape::has_rewards(&reading.lines) && ritual::tribute(&reading.lines).is_none() {
+        let (message, prices, near) = runeshape::price(handle, &area, &reading.lines);
+        return Box::new(move || overlay::show_rewards(&main, message, prices, near));
+    }
+    match favours::scan(handle, reading.shot, &reading.lines) {
+        Some((message, scan)) => {
+            let near = favours::grid_box(&area, scan.as_ref());
+            Box::new(move || favours::show(&main, message, scan, near))
+        }
+        None => Box::new(move || {
+            overlay::show(
+                &main,
+                "Nothing to check. Hover an item, or open the Runeshape Combinations menu or \
+                 the Ritual Favours window, then press again."
+                    .into(),
+                None,
+            )
+        }),
     }
 }
 
@@ -193,7 +228,7 @@ fn title(item: &str) -> String {
         .join(", ")
 }
 
-/// The price check you can click (Ctrl+Alt+D): copies and checks like the quick one, then
+/// The price check you can click (the check key again, or its own key): copies and checks like the quick one, then
 /// opens the window with the item's modifiers. An item that cannot be read goes to the
 /// overlay as a message instead.
 fn run_window(handle: &AppHandle) -> Result<Opened, Done> {
@@ -236,8 +271,11 @@ fn market(handle: &AppHandle, search: &Search, listings: &[Listing]) -> Option<H
     .filter(|help| help.market.is_some())
 }
 
-/// `pinned`: the keep-open key, which opens the price check you can click. Call on the
-/// main thread (the hotkey handler).
+/// `pinned`: the keep-open key, which opens the price check you can click. The check key
+/// (`pinned` false) prices the hovered item; pressed again on the same item it opens the
+/// price check you can click; with no item under the mouse it reads the open Runeshape or
+/// Ritual Favours menu. Each press sends at most one Ctrl+C and takes at most one picture
+/// (docs/RULES.md). Call on the main thread (the hotkey handler).
 pub fn on_hotkey(handle: AppHandle, pinned: bool) {
     // The keep-open key again, while its window is open, closes it.
     if pinned && price_window::is_open(&handle) {
@@ -249,9 +287,14 @@ pub fn on_hotkey(handle: AppHandle, pinned: bool) {
     if !game::is_foreground() {
         return;
     }
-    // Pressing again where the result showed closes it; nothing is sent to the game.
-    if !pinned && overlay::close_price_check_on_press(&handle, false) {
-        return;
+    // The check key again on the item just checked: the price check you can click, for
+    // the same item. The keep-open key again on its pinned result closes it.
+    let mut pinned = pinned;
+    if overlay::price_check_pressed_again(&handle, pinned) {
+        if pinned {
+            return;
+        }
+        pinned = true;
     }
     if handle.state::<App>().copying.swap(true, Ordering::SeqCst) {
         return;
@@ -265,10 +308,18 @@ pub fn on_hotkey(handle: AppHandle, pinned: bool) {
                 Err(done) => Box::new(move || overlay::show(&main, done.message, done.item)),
             }
         } else {
-            let done = run(&handle);
-            Box::new(move || {
-                overlay::show_price_check(&main, done.message, done.item, done.prices, false)
-            })
+            match run(&handle) {
+                Some(done) => Box::new(move || {
+                    overlay::show_price_check(&main, done.message, done.item, done.prices, false)
+                }),
+                None => {
+                    // Our overlay and old frames must not be in the picture.
+                    let hide = main.clone();
+                    let _ = handle.run_on_main_thread(move || overlay::hide_for_screenshot(&hide));
+                    thread::sleep(runeshape::HIDE_WAIT);
+                    read_menu(&handle)
+                }
+            }
         };
         handle.state::<App>().copying.store(false, Ordering::SeqCst);
         if let Err(error) = handle.run_on_main_thread(shown) {

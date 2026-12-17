@@ -1,0 +1,39 @@
+# Check key and overlay place test
+
+For the merged **check key** (default **Ctrl+D**) and the overlay that now sits next to
+the game panel it is about. Back up
+`%APPDATA%\io.github.eduard-lt.openexile\settings.json` first and put it back after.
+
+## Keys
+
+- [ ] Start the app with your old settings. On the Hotkeys page, Ctrl+Alt+D, Ctrl+Alt+R
+      and Ctrl+Alt+F are now empty if they were still at their old defaults. A key you
+      chose yourself (such as F2 for Runeshape) is still there.
+- [ ] The overlay's key list is shorter and shows "Check (item or menu)" style help.
+
+## Items
+
+- [ ] Open the inventory. Hover an item and press **Ctrl+D**. The price check shows just
+      left of the inventory panel, near its top, not in the far corner.
+- [ ] Open the stash. Hover an item in it and press **Ctrl+D**. The price check shows just
+      right of the stash panel.
+- [ ] Press **Ctrl+D** again without moving the mouse. The price check you can click
+      opens on the same side, next to the panel; modifiers can be turned on and off.
+- [ ] Esc closes it and the game gets the focus back.
+
+## Menus (mouse on empty space, not on an item)
+
+- [ ] Open **Runeshape Combinations**, put the mouse on an empty part of the menu, press
+      **Ctrl+D**. The reward prices show to the right of the menu (or to its left when
+      there is no room). Note how long it takes: about one second is expected, since the
+      key first waits to see that no item was copied.
+- [ ] Open the **Ritual Favours** window, mouse off the items, press **Ctrl+D**. The frames
+      show over the grid and the list sits next to the grid.
+- [ ] In Ritual Favours, hover an item and press **Ctrl+D**: that one item is price checked
+      instead (hovering an item always wins).
+- [ ] With nothing open and no item hovered, **Ctrl+D** says "Nothing to check".
+
+## Icon
+
+- [ ] The overlay header shows the app icon (your mask icon), not the old white shape.
+- [ ] The title bar, tray and taskbar show it too (this branch now includes PRs 14 and 17).

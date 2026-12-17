@@ -18,10 +18,13 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Webview
 
 use crate::economy::{self, ScoutAnyItem};
 use crate::ritual::{self, Picture, WatchItem};
+use crate::placement::{Near, Rect};
+use crate::rewards::TextLine;
+use crate::screen::Shot;
 use crate::{economy_api, game, game_active, overlay, screen, App};
 
 /// Time for Windows to take our overlay and frames off the screen before the picture.
-const HIDE_WAIT: Duration = Duration::from_millis(150);
+pub const HIDE_WAIT: Duration = Duration::from_millis(150);
 
 /// How long the frames stay over the game: the window may be closed by then.
 const FRAMES_FOR: Duration = Duration::from_secs(120);
@@ -109,30 +112,49 @@ fn pictures(handle: &AppHandle, items: &[&ScoutAnyItem]) -> Vec<Option<ritual::D
     found
 }
 
-/// One reading: picture, text, grid, names, prices. The message and what to show.
-fn run(handle: &AppHandle) -> (String, Option<FavourScan>) {
-    let Some(area) = game::area() else {
-        return (
-            "Path of Exile 2 is minimised; nothing was read.".into(),
-            None,
-        );
+/// One reading: picture, text, grid, names, prices. The message, what to show and where.
+fn run(handle: &AppHandle) -> (String, Option<FavourScan>, Near) {
+    let reading = match screen::read_game() {
+        Ok(reading) => reading,
+        Err(reason) => return (reason, None, Near::Corner),
     };
-    let shot = match screen::capture(&area) {
-        Ok(shot) => shot,
-        Err(reason) => return (reason, None),
-    };
-    if shot.is_black() {
-        return (
-            "The picture of the game came out black. Set the game to Windowed or Windowed \
-             Fullscreen in its graphics options, then press again."
+    let area = reading.area;
+    match scan(handle, reading.shot, &reading.lines) {
+        Some((message, scan)) => {
+            let near = grid_box(&area, scan.as_ref());
+            (message, scan, near)
+        }
+        None => (
+            "No Tribute line found. Open the Ritual Favours window (at a Ritual altar), then \
+             press again."
                 .into(),
             None,
-        );
+            Near::Corner,
+        ),
     }
-    let lines = match screen::read_text(&shot) {
-        Ok(lines) => lines,
-        Err(reason) => return (reason, None),
+}
+
+/// The Favours grid on screen, for the overlay to sit next to it.
+pub fn grid_box(area: &game::Area, scan: Option<&FavourScan>) -> Near {
+    let Some(scan) = scan else {
+        return Near::Corner;
     };
+    let (x, y, cell) = scan.grid;
+    Near::Beside(Rect {
+        x: area.x + x as i32,
+        y: area.y + y as i32,
+        width: (cell * ritual::COLUMNS as f64) as u32,
+        height: (cell * ritual::ROWS as f64) as u32,
+    })
+}
+
+/// Reads the Favours window from a picture and its text. `None` when the text has no
+/// Tribute line, so the Favours window is not open.
+pub fn scan(
+    handle: &AppHandle,
+    shot: Shot,
+    lines: &[TextLine],
+) -> Option<(String, Option<FavourScan>)> {
     // Text boxes come in game pixels; the grid is found on the picture's pixels.
     let scale = shot.scale;
     let on_picture: Vec<_> = lines
@@ -146,14 +168,7 @@ fn run(handle: &AppHandle) -> (String, Option<FavourScan>) {
             line
         })
         .collect();
-    let Some((header, tribute)) = ritual::tribute(&on_picture) else {
-        return (
-            "No Tribute line found. Open the Ritual Favours window (at a Ritual altar), then \
-             press again."
-                .into(),
-            None,
-        );
-    };
+    let (header, tribute) = ritual::tribute(&on_picture)?;
     let picture = Picture {
         width: shot.width as usize,
         height: shot.height as usize,
@@ -161,18 +176,18 @@ fn run(handle: &AppHandle) -> (String, Option<FavourScan>) {
     };
     let guess = ritual::CELL_PER_HEIGHT * f64::from(shot.height);
     let Some(grid) = ritual::find_grid(&picture, &on_picture, guess) else {
-        return (
+        return Some((
             format!(
                 "Found the Tribute ({tribute}) but not the Favours grid. Is something over \
                  the window?"
             ),
             None,
-        );
+        ));
     };
     let full = ritual::occupied(&picture, &grid);
     let (league, items) = match economy_api::price_list(handle) {
         Ok(found) => found,
-        Err(reason) => return (format!("No prices, so nothing to compare: {reason}"), None),
+        Err(reason) => return Some((format!("No prices, so nothing to compare: {reason}"), None)),
     };
     let base_divine = league.divine.filter(|_| league.base != "Divine Orb");
     let highlight_above = {
@@ -195,10 +210,10 @@ fn run(handle: &AppHandle) -> (String, Option<FavourScan>) {
         .collect();
     let all_widths: Vec<usize> = decoded.iter().flatten().map(|p| p.width).collect();
     let Some(unit) = ritual::unit(&omen_widths, &all_widths) else {
-        return (
+        return Some((
             "Could not get any item pictures to compare with.".into(),
             None,
-        );
+        ));
     };
     let icons: Vec<_> = decoded
         .iter()
@@ -261,7 +276,14 @@ fn run(handle: &AppHandle) -> (String, Option<FavourScan>) {
         fetched_at: Some(items.fetched_at),
         note: items.note,
     };
-    (message, Some(scan))
+    Some((message, Some(scan)))
+}
+
+/// Shows a reading in the overlay and its frames over the grid for two minutes. Call on
+/// the main thread.
+pub fn show(handle: &AppHandle, message: String, scan: Option<FavourScan>, near: Near) {
+    *handle.state::<App>().favours.since.lock().unwrap() = scan.as_ref().map(|_| Instant::now());
+    overlay::show_favours(handle, message, scan, near);
 }
 
 /// Call on the main thread (the hotkey handler).
@@ -278,14 +300,10 @@ pub fn on_hotkey(handle: AppHandle) {
     overlay::hide_for_screenshot(&handle);
     thread::spawn(move || {
         thread::sleep(HIDE_WAIT);
-        let (message, scan) = run(&handle);
+        let (message, scan, near) = run(&handle);
         handle.state::<App>().copying.store(false, Ordering::SeqCst);
         let main = handle.clone();
-        let shown = handle.run_on_main_thread(move || {
-            *main.state::<App>().favours.since.lock().unwrap() =
-                scan.as_ref().map(|_| Instant::now());
-            overlay::show_favours(&main, message, scan);
-        });
+        let shown = handle.run_on_main_thread(move || show(&main, message, scan, near));
         if let Err(error) = shown {
             eprintln!("could not update the overlay: {error}");
         }
