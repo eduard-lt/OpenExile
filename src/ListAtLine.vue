@@ -6,7 +6,14 @@ import type { PriceCheck } from "./price-check.ts";
 // The "List at" line: a price to type into the game's Set Item Price box, from the
 // listings this price check already fetched. Read-only; nothing is typed into the game.
 const props = defineProps<{ check: PriceCheck }>();
-const found = computed(() => listAt(props.check.listings, props.check.total, props.check.rates));
+const found = computed(() =>
+  listAt(
+    props.check.listings,
+    props.check.total,
+    props.check.rates,
+    props.check.currency ? { price: props.check.market?.market ?? null } : null,
+  ),
+);
 </script>
 
 <template>

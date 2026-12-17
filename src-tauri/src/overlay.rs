@@ -66,6 +66,9 @@ pub struct PriceCheck {
     pub market: Option<Help>,
     /// What the listing currencies are worth, for the "List at" line.
     pub rates: Option<Rates>,
+    /// Currency and other things sold on the in-game Currency Exchange: the "List at" line
+    /// goes by the exchange price, not the listings.
+    pub currency: bool,
 }
 
 impl Default for Report {
