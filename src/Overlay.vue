@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import AppMark from "./ui/AppMark.vue";
 import Icon from "./ui/Icon.vue";
 import ItemCard from "./ui/ItemCard.vue";
 import Keys from "./ui/Keys.vue";
@@ -46,7 +47,7 @@ onMounted(async () => {
 <template>
   <OverlayPanel size-command="panel_size" :width="440">
     <template #head>
-      <span class="mark" aria-hidden="true"></span>
+      <AppMark :size="16" />
       <span class="brand">OpenExile</span>
     </template>
 
@@ -69,25 +70,6 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.mark {
-  position: relative;
-  width: 10px;
-  height: 13px;
-  border-radius: 2px 2px 4px 4px;
-  background: var(--label);
-}
-
-.mark::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 3.5px;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--wood-0);
-}
-
 .brand {
   color: var(--text-3);
   font-size: var(--text-xs);
