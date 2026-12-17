@@ -105,3 +105,41 @@ test("exact odds add up to one and match simulation", () => {
   assert.equal(est.exact, false);
   assert.ok(est.better > 0 && est.better < 1);
 });
+
+test("essence: magic to rare with the chosen modifier; Perfect swaps one on a rare", () => {
+  const life = modIndex("IncreasedLife1");
+  const magic: CraftItem = { ...newItem(cls, base, 82), rarity: "magic", mods: [] };
+  const rare = apply(ctx, magic, { currency: "essence", grade: "greater", mod: life });
+  assert.equal(rare.rarity, "rare");
+  assert.ok(rare.mods.some((m) => m.mod === life));
+  assert.match(cannotUse(ctx, rare, { currency: "essence", grade: "greater", mod: life }) ?? "", /magic/);
+  const rng = seeded(7);
+  let full = rare;
+  for (let n = 0; n < 5; n++) full = apply(ctx, full, { currency: "exalt" }, rng);
+  const fire = ctx.pool.find((m) => data.mods[m].family === "FireResistance" && !full.mods.some((x) => data.mods[x.mod].groups.includes("FireResistance")));
+  if (fire !== undefined && !cannotUse(ctx, full, { currency: "essence", grade: "perfect", mod: fire, omens: ["dextralCrystallisation"] })) {
+    const after = outcomes(ctx, full, { currency: "essence", grade: "perfect", mod: fire, omens: ["dextralCrystallisation"] })!;
+    assert.ok(after.every((o) => o.item.mods.some((m) => m.mod === fire)));
+    assert.ok(after.every((o) => o.item.mods.filter((m) => data.mods[m.mod].kind === "prefix").length === full.mods.filter((m) => data.mods[m.mod].kind === "prefix").length));
+  }
+});
+
+test("bone: adds one hidden desecrated modifier, revealed from three options", async () => {
+  const { revealOptions, reveal } = await import("./engine.ts");
+  const rng = seeded(9);
+  const ringCtx = makeContext(data, "Rings", data.classes.find((c) => c.name === "Rings")!.bases.at(-1)!.name);
+  let item = apply(ringCtx, newItem("Rings", ringCtx.data.classes.find((c) => c.name === "Rings")!.bases.at(-1)!.name, 82), { currency: "alchemy" }, rng);
+  item = apply(ringCtx, item, { currency: "desecrate", grade: "preserved" }, rng);
+  const hidden = item.mods.filter((m) => m.hidden);
+  assert.equal(hidden.length, 1);
+  assert.match(cannotUse(ringCtx, item, { currency: "exalt" }) ?? "", /Reveal/);
+  const options = revealOptions(ringCtx, item, rng);
+  assert.ok(options.length >= 1 && options.length <= 3);
+  assert.equal(new Set(options).size, options.length);
+  item = reveal(item, options[0]);
+  assert.ok(item.mods.some((m) => m.desecrated && m.mod === options[0]));
+  assert.match(cannotUse(ringCtx, item, { currency: "desecrate", grade: "preserved" }) ?? "", /already/);
+  const light = outcomes(ringCtx, item, { currency: "annul", omens: ["light"] })!;
+  assert.ok(light.every((o) => !o.item.mods.some((m) => m.desecrated)));
+  assert.match(cannotUse(ringCtx, { ...item, ilvl: 70 }, { currency: "desecrate", grade: "gnawed" }) ?? "", /already|64/);
+});

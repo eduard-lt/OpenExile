@@ -20,6 +20,8 @@ export const FRACTURE_MIN_MODS = 4;
 export const ALCHEMY_MODS = 4;
 
 export type CurrencyId =
+  | "essence"
+  | "desecrate"
   | "transmute"
   | "augment"
   | "regal"
@@ -30,19 +32,52 @@ export type CurrencyId =
   | "fracture"
   | "reset";
 
-export type Grade = "normal" | "greater" | "perfect";
+export type Grade = "lesser" | "normal" | "greater" | "perfect" | "gnawed" | "preserved" | "ancient";
+
+export const GRADE_NAMES: Record<Grade, string> = {
+  lesser: "Lesser",
+  normal: "Normal",
+  greater: "Greater",
+  perfect: "Perfect",
+  gnawed: "Gnawed",
+  preserved: "Preserved",
+  ancient: "Ancient",
+};
+
+/** Item level above which a Gnawed bone no longer works. */
+export const GNAWED_MAX_ILVL = 64;
+/** An item holds at most this many desecrated modifiers (revealed or not). */
+export const MAX_DESECRATED = 1;
+/** Options shown when a desecrated modifier is revealed. */
+export const REVEAL_OPTIONS = 3;
 
 export interface Currency {
   id: CurrencyId;
   name: string;
   /** What it does, in a few words. */
   effect: string;
-  /** Minimum modifier level for Greater and Perfect versions, when they exist. */
+  /** Versions of this currency, with the minimum modifier level each one rolls. */
   grades?: Partial<Record<Grade, number>>;
   checked: boolean;
 }
 
 export const CURRENCIES: Currency[] = [
+  {
+    id: "essence",
+    name: "Essence",
+    effect:
+      "Lesser, normal and Greater: magic to rare, adds the essence's modifier. Perfect: on a rare, removes a random modifier and adds the essence's modifier. Pick the modifier the essence names.",
+    grades: { lesser: 0, normal: 0, greater: 0, perfect: 0 },
+    checked: false,
+  },
+  {
+    id: "desecrate",
+    name: "Abyssal bone",
+    effect:
+      "On a rare: adds a hidden desecrated modifier (one per item); on a full item it first removes a random modifier. Reveal it at the Well of Souls: pick one of three. Gnawed bones only up to item level 64; Ancient bones roll level 40 and up.",
+    grades: { gnawed: 0, preserved: 0, ancient: 40 },
+    checked: false,
+  },
   {
     id: "transmute",
     name: "Orb of Transmutation",
@@ -105,6 +140,15 @@ export const CURRENCIES: Currency[] = [
 ];
 
 export type OmenId =
+  | "sinistralCrystallisation"
+  | "dextralCrystallisation"
+  | "sinistralNecromancy"
+  | "dextralNecromancy"
+  | "abyssalEchoes"
+  | "blackblooded"
+  | "liege"
+  | "sovereign"
+  | "light"
   | "sinistralExaltation"
   | "dextralExaltation"
   | "greaterExaltation"
@@ -128,6 +172,45 @@ export interface Omen {
 }
 
 export const OMENS: Omen[] = [
+  {
+    id: "sinistralCrystallisation",
+    name: "Omen of Sinistral Crystallisation",
+    on: "essence",
+    effect: "A Perfect Essence removes a prefix only.",
+    checked: false,
+  },
+  {
+    id: "dextralCrystallisation",
+    name: "Omen of Dextral Crystallisation",
+    on: "essence",
+    effect: "A Perfect Essence removes a suffix only.",
+    checked: false,
+  },
+  { id: "sinistralNecromancy", name: "Omen of Sinistral Necromancy", on: "desecrate", effect: "The bone adds a prefix.", checked: false },
+  { id: "dextralNecromancy", name: "Omen of Dextral Necromancy", on: "desecrate", effect: "The bone adds a suffix.", checked: false },
+  {
+    id: "abyssalEchoes",
+    name: "Omen of Abyssal Echoes",
+    on: "desecrate",
+    effect: "Lets you reroll the three reveal options once.",
+    checked: false,
+  },
+  {
+    id: "blackblooded",
+    name: "Omen of the Blackblooded",
+    on: "desecrate",
+    effect: "One reveal option is a Kurgal modifier.",
+    checked: false,
+  },
+  { id: "liege", name: "Omen of the Liege", on: "desecrate", effect: "One reveal option is an Amanamu modifier.", checked: false },
+  {
+    id: "sovereign",
+    name: "Omen of the Sovereign",
+    on: "desecrate",
+    effect: "One reveal option is an Ulaman modifier.",
+    checked: false,
+  },
+  { id: "light", name: "Omen of Light", on: "annul", effect: "Removes only the desecrated modifier.", checked: false },
   { id: "sinistralExaltation", name: "Omen of Sinistral Exaltation", on: "exalt", effect: "Adds a prefix only.", checked: false },
   { id: "dextralExaltation", name: "Omen of Dextral Exaltation", on: "exalt", effect: "Adds a suffix only.", checked: false },
   { id: "greaterExaltation", name: "Omen of Greater Exaltation", on: "exalt", effect: "Adds two modifiers.", checked: false },
@@ -165,8 +248,8 @@ export const OMEN = new Map(OMENS.map((o) => [o.id, o]));
 
 /** Not simulated yet; shown on the page so nobody thinks they were forgotten. */
 export const NOT_YET = [
-  "Essences (guaranteed modifiers)",
-  "Desecration with Abyssal bones and its omens",
+  "Essence-only modifiers (the essence list is not in the game data we use: pick the matching pool modifier)",
+  "Omen of Putrefaction and Corrupted Essences",
   "Divine Orb values and Vaal Orb corruption",
   "Catalysts and Omen of Catalysing Exaltation",
 ];

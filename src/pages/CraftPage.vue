@@ -8,10 +8,15 @@ import weightsFile from "../data/craft-weights.json" with { type: "json" };
 import {
   apply,
   cannotUse,
+  info,
   makeContext,
   met,
   newItem,
   odds,
+  reveal,
+  revealable,
+  revealOdds,
+  revealOptions,
   shareOf,
   type Action,
   type Context,
@@ -20,8 +25,10 @@ import {
   type Odds,
   type Want,
 } from "../craft/engine.ts";
+import { pasteItem } from "../craft/paste.ts";
 import {
   CURRENCIES,
+  GRADE_NAMES,
   NOT_YET,
   OMENS,
   type CurrencyId,
@@ -58,6 +65,13 @@ const history = ref<{ item: CraftItem; what: string }[]>([]);
 const grades = ref<Partial<Record<CurrencyId, Grade>>>({});
 const omens = ref<OmenId[]>([]);
 const filter = ref("");
+/** The modifier the essence adds (mod index), picked by the player. */
+const essenceMod = ref<number | null>(null);
+/** Reveal options on screen, and whether Abyssal Echoes still allows one reroll. */
+const options = ref<number[]>([]);
+const echoes = ref(false);
+const pasteText = ref("");
+const pasteNote = ref("");
 const last = ref("");
 const error = ref("");
 
@@ -120,6 +134,8 @@ function restart() {
   history.value = [];
   last.value = "";
   error.value = "";
+  options.value = [];
+  echoes.value = false;
 }
 
 const ctx = computed<Context | null>(() => {
@@ -137,6 +153,8 @@ interface Family {
   key: string;
   family: string;
   kind: Kind;
+  /** Comes only from Abyssal bones. */
+  desecrated: boolean;
   /** Mod indices, tier 1 first. */
   tiers: number[];
   /** Chance that a plain Exalted Orb on an empty rare rolls this family, now. */
@@ -149,12 +167,17 @@ const families = computed<Family[]>(() => {
   if (!c || !it) return [];
   const share = new Map([...shareOf(c, it, "prefix"), ...shareOf(c, it, "suffix")]);
   const map = new Map<string, Family>();
-  for (const m of c.pool) {
+  const bone = new Map<Kind, number[]>(
+    (["prefix", "suffix"] as Kind[]).map((k) => [k, revealable(c, { ...it, mods: [] }, k, 0)]),
+  );
+  for (const m of [...c.pool, ...c.desecrated]) {
     const d = c.data.mods[m];
-    const key = `${d.kind}:${d.family}`;
-    const f = map.get(key) ?? { key, family: d.family, kind: d.kind, tiers: [], share: 0 };
+    const desecrated = c.desecrated.includes(m);
+    const key = `${desecrated ? "d" : ""}${d.kind}:${d.family}`;
+    const f = map.get(key) ?? { key, family: d.family, kind: d.kind, desecrated, tiers: [], share: 0 };
     f.tiers.push(m);
-    f.share += share.get(m) ?? 0;
+    const list = bone.get(d.kind)!;
+    f.share += desecrated ? (list.includes(m) ? 1 / list.length : 0) : (share.get(m) ?? 0);
     map.set(key, f);
   }
   for (const f of map.values()) f.tiers.sort((a, b) => (c.tiers.get(a)!.tier - c.tiers.get(b)!.tier));
@@ -168,8 +191,9 @@ const shown = computed(() => {
   );
   const byShare = (a: Family, b: Family) => b.share - a.share;
   return {
-    prefix: list.filter((f) => f.kind === "prefix").sort(byShare),
-    suffix: list.filter((f) => f.kind === "suffix").sort(byShare),
+    prefix: list.filter((f) => f.kind === "prefix" && !f.desecrated).sort(byShare),
+    suffix: list.filter((f) => f.kind === "suffix" && !f.desecrated).sort(byShare),
+    desecrated: list.filter((f) => f.desecrated).sort(byShare),
   };
 });
 
@@ -186,6 +210,24 @@ function bestTier(f: Family): number {
 
 const wantOf = (f: Family) => wants.value.find((w) => w.family === f.family && w.kind === f.kind);
 
+const SECTIONS: { id: "prefix" | "suffix" | "desecrated"; title: string }[] = [
+  { id: "prefix", title: "Prefixes" },
+  { id: "suffix", title: "Suffixes" },
+  { id: "desecrated", title: "Desecrated (Abyssal bones; share = chance among one side's options)" },
+];
+
+/** Every modifier an essence could add on this base, grouped by family, for the picker. */
+const essenceChoices = computed(() =>
+  families.value
+    .filter((f) => !f.desecrated)
+    .sort((a, b) => (a.kind === b.kind ? bestText(a).localeCompare(bestText(b)) : a.kind === "prefix" ? -1 : 1))
+    .map((f) => ({
+      label: `${f.kind === "prefix" ? "P" : "S"}: ${bestText(f).replace(/\n/g, " / ")}`,
+      tiers: f.tiers.filter((m) => ctx.value!.data.mods[m].level <= ilvl.value),
+    }))
+    .filter((f) => f.tiers.length),
+);
+
 function setWant(f: Family, tier: number) {
   const rest = wants.value.filter((w) => !(w.family === f.family && w.kind === f.kind));
   wants.value = tier > 0 ? [...rest, { family: f.family, kind: f.kind, tier }] : rest;
@@ -198,11 +240,12 @@ const rows = computed(() => {
   const it = item.value;
   if (!c || !it) return [];
   return [...it.mods]
-    .map((m) => {
-      const d = c.data.mods[m.mod];
-      const t = c.tiers.get(m.mod);
-      const wanted = wants.value.some((w) => w.family === d.family && w.kind === d.kind && (t?.tier ?? 99) <= w.tier);
-      return { m, d, tier: t?.tier ?? 0, of: t?.of ?? 0, wanted };
+    .map((m, n) => {
+      const d = info(c, m);
+      const t = m.hidden ? undefined : c.tiers.get(m.mod);
+      const wanted =
+        !m.hidden && wants.value.some((w) => w.family === d.family && w.kind === d.kind && (t?.tier ?? 99) <= w.tier);
+      return { key: `${m.mod}-${n}`, m, d, tier: t?.tier ?? 0, of: t?.of ?? 0, wanted };
     })
     .sort((a, b) => (a.d.kind === b.d.kind ? 0 : a.d.kind === "prefix" ? -1 : 1));
 });
@@ -211,8 +254,21 @@ const progress = computed(() => (ctx.value && item.value ? met(ctx.value, item.v
 
 // ---- Currency buttons -----------------------------------------------------------------
 
+const gradeList = (id: CurrencyId) => Object.keys(CURRENCIES.find((c) => c.id === id)?.grades ?? {}) as Grade[];
+const gradeOf = (id: CurrencyId) => grades.value[id] ?? (id === "essence" ? "greater" : id === "desecrate" ? "preserved" : gradeList(id)[0]);
+
+function gradeLabel(id: CurrencyId, g: Grade): string {
+  const min = CURRENCIES.find((c) => c.id === id)?.grades?.[g] ?? 0;
+  return min && id !== "essence" ? `${GRADE_NAMES[g]} (min ${min})` : GRADE_NAMES[g];
+}
+
 function actionFor(id: CurrencyId): Action {
-  return { currency: id, grade: grades.value[id], omens: omens.value.filter((o) => OMENS.find((x) => x.id === o)?.on === id) };
+  return {
+    currency: id,
+    grade: gradeOf(id),
+    omens: omens.value.filter((o) => OMENS.find((x) => x.id === o)?.on === id),
+    ...(id === "essence" && essenceMod.value !== null ? { mod: essenceMod.value } : {}),
+  };
 }
 
 const buttons = computed(() => {
@@ -249,12 +305,15 @@ function use(id: CurrencyId) {
   try {
     const next = apply(c, it, action);
     const cur = CURRENCIES.find((x) => x.id === id)!;
-    const grade = action.grade && action.grade !== "normal" ? `${action.grade[0].toUpperCase()}${action.grade.slice(1)} ` : "";
+    const grade = action.grade && action.grade !== "normal" ? `${GRADE_NAMES[action.grade]} ` : "";
+    const essence = id === "essence" && action.mod !== undefined ? ` (${c.data.mods[action.mod].text.replace(/\n/g, " / ")})` : "";
     const used = action.omens?.map((o) => OMENS.find((x) => x.id === o)!.name) ?? [];
-    const what = `${grade}${cur.name}${used.length ? ` with ${used.join(", ")}` : ""}`;
+    const what = `${grade}${cur.name}${essence}${used.length ? ` with ${used.join(", ")}` : ""}`;
     history.value = [...history.value, { item: it, what }];
     item.value = next;
     last.value = what;
+    options.value = [];
+    if (id === "desecrate") echoes.value = action.omens?.includes("abyssalEchoes") ?? false;
     // Omens are used up by the currency they change.
     omens.value = omens.value.filter((o) => OMENS.find((x) => x.id === o)?.on !== id);
   } catch (e) {
@@ -268,6 +327,58 @@ function undo() {
   item.value = prev.item;
   history.value = history.value.slice(0, -1);
   last.value = "";
+  options.value = [];
+}
+
+// ---- Revealing a desecrated modifier ---------------------------------------------------
+
+const hidden = computed(() => item.value?.mods.find((m) => m.hidden)?.hidden ?? null);
+const revealChance = computed(() =>
+  ctx.value && item.value && hidden.value && wants.value.length
+    ? revealOdds(ctx.value, item.value, wants.value, echoes.value && !options.value.length)
+    : null,
+);
+
+function showOptions() {
+  if (!ctx.value || !item.value) return;
+  options.value = revealOptions(ctx.value, item.value);
+}
+function rerollOptions() {
+  echoes.value = false;
+  showOptions();
+}
+function choose(mod: number) {
+  if (!item.value || !ctx.value) return;
+  history.value = [...history.value, { item: item.value, what: `Revealed: ${ctx.value.data.mods[mod].text.replace(/\n/g, " / ")}` }];
+  item.value = reveal(item.value, mod);
+  options.value = [];
+  echoes.value = false;
+}
+
+const optionWanted = (mod: number) => {
+  const d = ctx.value!.data.mods[mod];
+  const t = ctx.value!.tiers.get(mod)?.tier ?? 99;
+  return wants.value.some((w) => w.family === d.family && w.kind === d.kind && t <= w.tier);
+};
+
+// ---- Start from a copied item ------------------------------------------------------------
+
+function usePasted() {
+  if (!data.value) return;
+  const out = pasteItem(data.value, pasteText.value);
+  if (typeof out === "string") {
+    pasteNote.value = out;
+    return;
+  }
+  className.value = out.item.className;
+  base.value = out.item.base;
+  ilvl.value = out.item.ilvl;
+  restart();
+  item.value = out.item;
+  pasteText.value = "";
+  pasteNote.value = out.unknown.length
+    ? `Loaded. Not matched, so left out: ${out.unknown.join(", ")}.`
+    : `Loaded ${out.item.mods.length} modifiers.`;
 }
 
 const omensFor = (id: CurrencyId) => OMENS.filter((o) => o.on === id);
@@ -337,6 +448,18 @@ const rarityName = computed(() => {
             />
           </label>
         </div>
+        <details class="paste">
+          <summary>Start from an item you have</summary>
+          <p class="faint small">
+            In the game, point at the item and press Ctrl+Alt+C (the advanced copy, which names each
+            modifier and its tier), then paste it here.
+          </p>
+          <textarea v-model="pasteText" class="textarea" rows="5" aria-label="Copied item text"></textarea>
+          <p>
+            <button type="button" class="btn btn-sm" :disabled="!pasteText.trim()" @click="usePasted">Use this item</button>
+            <span class="faint small"> {{ pasteNote }}</span>
+          </p>
+        </details>
       </Group>
 
       <Group title="2. Your item" id="craft-item">
@@ -351,12 +474,36 @@ const rarityName = computed(() => {
           </div>
           <p v-if="!rows.length" class="faint small">No modifiers.</p>
           <ul v-else class="mods">
-            <li v-for="r in rows" :key="r.m.mod" :class="{ wanted: r.wanted }">
-              <span class="tag">{{ r.d.kind === "prefix" ? "P" : "S" }}{{ r.tier }}</span>
-              <span class="text">{{ r.d.text }}</span>
-              <span class="faint small">{{ r.d.name }}, level {{ r.d.level }}<template v-if="r.m.fractured">, fractured</template></span>
+            <li v-for="r in rows" :key="r.key" :class="{ wanted: r.wanted, desecrated: r.m.desecrated }">
+              <span class="tag">{{ r.d.kind === "prefix" ? "P" : "S" }}{{ r.m.hidden ? "?" : r.tier }}</span>
+              <span v-if="r.m.hidden" class="text">Hidden desecrated {{ r.d.kind }}: reveal it below.</span>
+              <span v-else class="text">{{ r.d.text }}</span>
+              <span v-if="!r.m.hidden" class="faint small">
+                {{ r.d.name }}, level {{ r.d.level }}<template v-if="r.m.fractured">, fractured</template
+                ><template v-if="r.m.desecrated">, desecrated<template v-if="r.d.lord"> ({{ r.d.lord }})</template></template>
+              </span>
             </li>
           </ul>
+        </div>
+        <div v-if="hidden" class="reveal">
+          <p class="small">
+            Reveal at the Well of Souls: three options, you keep one.
+            <template v-if="revealChance !== null">Chance one of them is wanted: <span class="good">{{ pct(revealChance) }}</span>.</template>
+          </p>
+          <p v-if="!options.length">
+            <button type="button" class="btn btn-sm btn-primary" @click="showOptions">Show the options</button>
+          </p>
+          <template v-else>
+            <ul class="reveal-options">
+              <li v-for="mod in options" :key="mod">
+                <button type="button" class="btn btn-sm" :class="{ 'btn-primary': optionWanted(mod) }" @click="choose(mod)">
+                  {{ ctx.data.mods[mod].text }}
+                </button>
+                <span class="faint small">{{ ctx.data.mods[mod].lord ?? "" }} level {{ ctx.data.mods[mod].level }}</span>
+              </li>
+            </ul>
+            <button v-if="echoes" type="button" class="btn btn-sm" @click="rerollOptions">Reroll the options (Omen of Abyssal Echoes)</button>
+          </template>
         </div>
         <Notice v-if="error" tone="error">{{ error }}</Notice>
       </Group>
@@ -382,12 +529,24 @@ const rarityName = computed(() => {
               v-if="b.cur.grades"
               class="grade"
               :aria-label="`${b.cur.name} grade`"
-              :value="grades[b.cur.id] ?? 'normal'"
+              :value="gradeOf(b.cur.id)"
               @change="grades = { ...grades, [b.cur.id]: ($event.target as HTMLSelectElement).value as Grade }"
             >
-              <option value="normal">Normal</option>
-              <option value="greater">Greater (min {{ b.cur.grades.greater }})</option>
-              <option value="perfect">Perfect (min {{ b.cur.grades.perfect }})</option>
+              <option v-for="g in gradeList(b.cur.id)" :key="g" :value="g">{{ gradeLabel(b.cur.id, g) }}</option>
+            </Select>
+            <Select
+              v-if="b.cur.id === 'essence'"
+              class="essence-pick"
+              aria-label="Modifier the essence adds"
+              :value="essenceMod ?? ''"
+              @change="essenceMod = ($event.target as HTMLSelectElement).value === '' ? null : Number(($event.target as HTMLSelectElement).value)"
+            >
+              <option value="">Pick the modifier the essence adds</option>
+              <optgroup v-for="f in essenceChoices" :key="f.label" :label="f.label">
+                <option v-for="m in f.tiers" :key="m" :value="m">
+                  T{{ ctx.tiers.get(m)!.tier }}: {{ ctx.data.mods[m].text.replace(/\n/g, " / ") }}
+                </option>
+              </optgroup>
             </Select>
             <span v-if="b.odds" class="odds small">
               <span class="good" :title="b.odds.better > 0 ? `About ${Math.ceil(1 / b.odds.better)} uses on average` : undefined">+{{ pct(b.odds.better) }}</span>
@@ -430,12 +589,12 @@ const rarityName = computed(() => {
           accept.
         </template>
         <input v-model="filter" class="input search" type="search" placeholder="Filter, for example life or fire" />
-        <div v-for="kind in (['prefix', 'suffix'] as Kind[])" :key="kind">
-          <h3 class="kind">{{ kind === "prefix" ? "Prefixes" : "Suffixes" }}</h3>
+        <div v-for="section in SECTIONS" :key="section.id">
+          <h3 v-if="shown[section.id].length" class="kind">{{ section.title }}</h3>
           <ul class="pool">
-            <li v-for="f in shown[kind]" :key="f.key" :class="{ wanted: !!wantOf(f), locked: !bestTier(f) }">
+            <li v-for="f in shown[section.id]" :key="f.key" :class="{ wanted: !!wantOf(f), locked: !bestTier(f) }">
               <span class="share small">{{ bestTier(f) ? pct(f.share) : "—" }}</span>
-              <span class="text">{{ bestText(f) }}</span>
+              <span class="text">{{ f.desecrated ? `${f.kind === "prefix" ? "P" : "S"}: ` : "" }}{{ bestText(f) }}</span>
               <Select
                 class="tier-pick"
                 :aria-label="`Want ${bestText(f)}`"
@@ -462,7 +621,7 @@ const rarityName = computed(() => {
     <ul class="small rules">
       <li v-for="c in CURRENCIES.filter((x) => !x.checked)" :key="c.id">
         <strong>{{ c.name }}:</strong> {{ c.effect }}
-        <template v-if="c.grades">Greater needs modifier level {{ c.grades.greater }}+, Perfect {{ c.grades.perfect }}+.</template>
+        <template v-if="c.grades && c.grades.greater !== undefined">Greater needs modifier level {{ c.grades.greater }}+, Perfect {{ c.grades.perfect }}+.</template>
       </li>
       <li v-for="o in OMENS.filter((x) => !x.checked)" :key="o.id"><strong>{{ o.name }}:</strong> {{ o.effect }}</li>
       <li>Rares hold 3 prefixes and 3 suffixes (jewels 2 and 2); magic items 1 and 1; one modifier per group.</li>
@@ -639,6 +798,43 @@ const rarityName = computed(() => {
 .tier-pick {
   width: auto;
   max-width: 14em;
+}
+.paste {
+  margin-top: var(--s3);
+}
+.paste summary {
+  cursor: pointer;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.paste .textarea {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.reveal {
+  margin-top: var(--s3);
+  padding: var(--s2) var(--s3);
+  border: 1px dashed var(--grain-strong);
+  border-radius: var(--radius-sm);
+}
+.reveal-options {
+  list-style: none;
+  margin: 0 0 var(--s2);
+  padding: 0;
+  display: grid;
+  gap: var(--s1);
+}
+.reveal-options .btn {
+  white-space: pre-line;
+  text-align: left;
+  height: auto;
+}
+.mods li.desecrated .tag {
+  color: var(--avoid);
+}
+.essence-pick {
+  max-width: 22em;
 }
 .history,
 .rules {

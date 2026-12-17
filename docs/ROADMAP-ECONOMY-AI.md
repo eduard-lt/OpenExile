@@ -320,9 +320,13 @@ gear. The owner also asked whether LAYA or the optional AI fits here.
   4000 simulated tries for Alchemy and Greater Exaltation. Undo and a list of steps.
 - Plain maths, no AI. Nothing is read from or sent to the game, so the macro rules do not
   apply.
-- Not yet: essences, desecration (bones and their omens), Divine and Vaal, catalysts,
-  pasting a copied item to start from it, and multi-step plans ("cheapest way to this
-  item").
+- Round 2 (same PR, 2026-12-17): essences (the player picks the modifier the essence
+  names, because the essence list is not in RePoE's PoE2 export), Abyssal bones with a
+  hidden desecrated modifier and a reveal of three options (equal chances, no weights
+  known), the Crystallisation, Necromancy, Abyssal Echoes, lord and Light omens, and
+  starting from a real item pasted from an advanced copy (Ctrl+Alt+C).
+- Not yet: Divine and Vaal, catalysts, Omen of Putrefaction, essence-only modifiers, and
+  multi-step plans ("cheapest way to this item").
 
 ### Data: the pools are fine, the weights are the problem
 
@@ -342,8 +346,8 @@ gear. The owner also asked whether LAYA or the optional AI fits here.
 - Until there is a source we may use, `src/data/craft-weights.json` is empty and every tier
   counts as equally likely. The page says so in a warning. This makes top tiers look far
   more common than they are, so the odds are for comparing orbs, not exact.
-- Owner's choice pending (card posted 2026-12-17): ask Craft of Exile for permission
-  (recommended), build our own open weights file from counted crafts, or show no odds.
+- Owner's choice (2026-12-17): ask Craft of Exile for permission; the owner sends the
+  email. Until they answer, equal weights and the warning stay.
 
 ### LAYA or the AI assistant?
 
@@ -363,7 +367,7 @@ gear. The owner also asked whether LAYA or the optional AI fits here.
 |---|---|---|
 | **C1** Simulator | Pools, wants, orbs, omens, odds, undo (this PR) | The owner checks the rules list on the page in the game |
 | **C2** Weights | The source the owner picks, loaded into `craft-weights.json` | Odds for 3 common crafts match Craft of Exile within a few percent |
-| **C3** More crafting | Essences, desecration and its omens, catalysts, Divine and Vaal, start from a copied item (Ctrl+C) | The owner's own crafts can all be replayed |
+| **C3** More crafting | Essences, desecration and its omens, start from a copied item (done in PR 32); catalysts, Divine and Vaal (to do) | The owner's own crafts can all be replayed |
 | **C4** Plans | Run a step list many times: hit rate, average orbs, cost in exalts from the economy prices | A plan's cost is close to the owner's real attempts |
 | **C5** AI planner | MCP tools above (needs A1) | The owner asks an AI for a plan and the numbers come from the engine |
 

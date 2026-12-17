@@ -63,6 +63,21 @@ const [mods, modsByBase, baseItems, version] = await Promise.all([
   gameVersion(),
 ]);
 
+// Desecrated modifiers (Abyssal bones); most belong to one of three Abyssal lords. They roll
+// on a base when the first of their spawn tags that the base has carries a weight above 0.
+const LORDS = { kurgal_mod: "Kurgal", amanamu_mod: "Amanamu", ulaman_mod: "Ulaman" };
+const desecrated = Object.entries(mods).filter(
+  ([, mod]) =>
+    mod.domain === "desecrated" &&
+    (mod.generation_type === "prefix" || mod.generation_type === "suffix"),
+);
+const lordOf = (mod) => LORDS[(mod.spawn_weights ?? []).find((s) => s.tag in LORDS)?.tag];
+
+function rollsOn(mod, tags) {
+  for (const s of mod.spawn_weights ?? []) if (tags.has(s.tag)) return s.weight > 0;
+  return false;
+}
+
 const usedMods = new Set();
 const pools = [];
 const poolIndex = new Map();
@@ -76,12 +91,12 @@ for (const [group, names] of CLASSES) {
       continue;
     }
     const bases = [];
-    for (const set of Object.values(sets)) {
+    for (const [tagKey, set] of Object.entries(sets)) {
       const released = set.bases
         .map((id) => baseItems[id])
         .filter((base) => base && base.release_state === "released" && base.name);
       if (!released.length) continue;
-      const pool = { prefix: [], suffix: [] };
+      const pool = { prefix: [], suffix: [], desecrated: [] };
       for (const kind of ["prefix", "suffix"]) {
         for (const tiers of Object.values(set.mods[kind] ?? {})) {
           for (const id of Object.keys(tiers)) {
@@ -92,6 +107,14 @@ for (const [group, names] of CLASSES) {
         pool[kind].sort();
       }
       if (!pool.prefix.length && !pool.suffix.length) continue;
+      const tags = new Set(tagKey.split(","));
+      for (const [id, mod] of desecrated) {
+        if (rollsOn(mod, tags)) {
+          pool.desecrated.push(id);
+          usedMods.add(id);
+        }
+      }
+      pool.desecrated.sort();
       const key = JSON.stringify(pool);
       if (!poolIndex.has(key)) {
         poolIndex.set(key, pools.length);
@@ -127,6 +150,7 @@ const outMods = ids.map((id) => {
     level: mod.required_level,
     tags: mod.implicit_tags ?? [],
     text: ordered(plain(mod.text ?? "")),
+    ...(mod.domain === "desecrated" ? { lord: lordOf(mod) } : {}),
   };
 });
 
@@ -138,6 +162,7 @@ const out = {
   pools: pools.map((pool) => ({
     prefix: pool.prefix.map((id) => at.get(id)),
     suffix: pool.suffix.map((id) => at.get(id)),
+    desecrated: pool.desecrated.map((id) => at.get(id)),
   })),
   classes,
 };
