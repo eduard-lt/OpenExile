@@ -104,6 +104,6 @@ export const defaultHotkeys: Settings["hotkeys"] = {
   nextNote: "",
   tradeSearch: "Ctrl+KeyD",
   priceCheckPinned: "Ctrl+Alt+KeyD",
-  runeshapePrices: "Ctrl+Alt+KeyR",
+  runeshapePrices: "F2",
   quit: "Ctrl+Shift+F6",
 };

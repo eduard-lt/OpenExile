@@ -740,7 +740,8 @@ hourly.
 Rune rewards, ritual loot, Well of Souls. One screen capture per manual key press.
 
 - **Runeshape Combinations prices (owner's to-do, 2026-12-16; roadmap Part 4e).** With
-  the menu open, the Runeshape prices key (default Ctrl+Alt+R) takes one picture of the
+  the menu open, the Runeshape prices key (default F2; owner 2026-12-17, Ctrl+Alt+R is a summoning
+  key in the game) takes one picture of the
   game, reads the reward lines ("3x Regal Orb", "1x Uncut Spirit Gem (Level 19)") with
   Windows' built-in text recognition and lists them in the overlay in menu order: count,
   item, total value from poe2scout (price of one times the count), the most valuable as an

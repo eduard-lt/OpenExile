@@ -1,13 +1,13 @@
 # Runeshape reward prices test
 
-For the **Runeshape prices** key (default **Ctrl+Alt+R**). One key press takes one
+For the **Runeshape prices** key (default **F2**). One key press takes one
 picture of the game, reads the reward lines and lists their value in the overlay. Nothing
 is sent to the game and the picture is not saved. Write down anything that looks wrong,
 with a screenshot of the game (Windows' own Win+Shift+S) and of the overlay.
 
 ## 1. It reads the menu
 
-- [ ] Open the **Runeshape Combinations** menu. Press **Ctrl+Alt+R**. The overlay comes
+- [ ] Open the **Runeshape Combinations** menu. Press **F2**. The overlay comes
       back with "5 rewards read. Most valuable: ..." and one line per reward, in the same
       order as the menu.
 - [ ] Each line shows the count, the item, and its total (for "3x Regal Orb": three times
