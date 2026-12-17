@@ -71,7 +71,7 @@ Get-Source "https://github.com/starwing/luautf8" $LuaUtf8Commit $u8
 Push-Location $u8
 try {
     $ljsrc = Join-Path $lj "src"
-    cl /nologo /O2 /MD /DLUA_BUILD_AS_DLL /DLUA_LIB "/I$ljsrc" /LD lutf8lib.c "$ljsrc\lua51.lib" /Fe:lua-utf8.dll
+    cl /nologo /O2 /MD /DLUA_BUILD_AS_DLL "/I$ljsrc" /LD lutf8lib.c "$ljsrc\lua51.lib" /Fe:lua-utf8.dll
     if ($LASTEXITCODE -ne 0) { throw "Building lua-utf8.dll failed" }
 } finally {
     Pop-Location
