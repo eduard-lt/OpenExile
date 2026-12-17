@@ -47,3 +47,11 @@ test("a trade whisper stays neutral whatever the buyer is called", () => {
 test("a loose price check match is a warning", () => {
   assert.equal(reportTone("Price check: 10000 found in Standard. Loose match: searched by base type only, no modifier was matched."), "warn");
 });
+
+test("currency priced far under the exchange is a warning", () => {
+  assert.equal(
+    reportTone("Price check: 808 found in Standard. The cheapest listings are far under the exchange price: for currency, go by the exchange price below."),
+    "warn",
+  );
+  assert.equal(reportTone("Price check: 808 found in Standard. Exchange price unknown: trade site listings for currency can be far under the in-game Currency Exchange."), "warn");
+});

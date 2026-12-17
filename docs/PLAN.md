@@ -530,6 +530,12 @@ has". Plan in three parts, one PR each:
    type). Recent lists the last 10 price checks while the app runs; picking one shows it
    again without asking the trade site. Modifier tiers need tier data the app does not
    have (the trade site's lists have none); left for later.
+- Fix (owner's report, 2026-12-17): an Incurable Hide (stackable currency) showed
+  "cheapest 1 ex" from 808 listings while the in-game Currency Exchange paid 15.6 chaos
+  each. For currency the exchange is the real market and the trade site's cheapest
+  single listings are often stale or bait. Currency price checks now compare the
+  cheapest listing with poe2scout's exchange-based price and say in yellow when it is
+  under half of it ("go by the exchange price"), or that the exchange price is unknown.
 
 #### Economy page, round 2
 
@@ -663,6 +669,11 @@ the app never notices the box by itself and never types into it (GGG rules,
 - New setting **List at in** (Trade page): Automatic, Exalted Orbs or Divine Orbs.
   Automatic uses whole divines when that gives at most 10% away, so 1.6 div stays
   640 ex.
+- Currency (anything sold on the in-game Currency Exchange, not gems) goes by poe2scout's
+  exchange price, not the listings: the owner saw "List at 1 ex" on an Incurable Hide
+  that the exchange bought at 15.6 chaos (2026-12-17). Under one exalted it shows whole
+  Chaos Orbs. Without an exchange price it falls back to the listings with low
+  confidence and a warning.
 - Low confidence when fewer than 4 listings are left to compare, or when the cheapest is
   under 70% of the next one.
 - Checked on 2026-12-16: unit tests (`src/list-at.test.ts`), the overlay in a browser
