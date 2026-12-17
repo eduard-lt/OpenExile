@@ -525,6 +525,12 @@ has". Plan in three parts, one PR each:
    type). Recent lists the last 10 price checks while the app runs; picking one shows it
    again without asking the trade site. Modifier tiers need tier data the app does not
    have (the trade site's lists have none); left for later.
+- Fix (owner's report, 2026-12-17): an Incurable Hide (stackable currency) showed
+  "cheapest 1 ex" from 808 listings while the in-game Currency Exchange paid 15.6 chaos
+  each. For currency the exchange is the real market and the trade site's cheapest
+  single listings are often stale or bait. Currency price checks now compare the
+  cheapest listing with poe2scout's exchange-based price and say in yellow when it is
+  under half of it ("go by the exchange price"), or that the exchange price is unknown.
 
 #### Economy page, round 2
 
