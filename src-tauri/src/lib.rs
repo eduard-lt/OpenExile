@@ -31,6 +31,7 @@ mod trade_helper;
 mod trade_search;
 mod tray;
 mod whisper;
+mod window_memory;
 
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -124,6 +125,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|handle, _, _| {
             tray::open_main_window(handle)
         }))
+        .plugin(window_memory::plugin())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|handle, shortcut, event| {
@@ -221,6 +223,7 @@ pub fn run() {
             overlay::make_click_through(app.handle())?;
             notes::make_click_through(app.handle())?;
             favours::make_click_through(app.handle())?;
+            window_memory::restore_hidden(app.handle());
             tray::create(app)?;
             if !start_minimized {
                 tray::open_main_window(app.handle());
@@ -237,6 +240,7 @@ pub fn run() {
                 api.prevent_close();
                 let handle = window.app_handle();
                 if handle.state::<App>().settings.lock().unwrap().close_to_tray {
+                    window_memory::save(handle);
                     if let Err(error) = window.hide() {
                         eprintln!("could not hide the main window: {error}");
                     }
