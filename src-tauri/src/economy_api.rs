@@ -16,7 +16,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::economy::{
     self, Budget, Cache, Category, Exchange, ExchangeHour, Fetched, Item, League, MarketIndex,
-    Point, ScoutAnyItem, ScoutCategories, ScoutHistory, ScoutLeague, ScoutPage, Verdict,
+    Pairs, Point, ScoutAnyItem, ScoutCategories, ScoutHistory, ScoutLeague, ScoutPage, Verdict,
     HISTORY_FOR, LIST_FOR,
 };
 use crate::trade;
@@ -301,14 +301,9 @@ fn history(handle: &AppHandle, item: u32) -> Result<Fetched<Vec<Point>>, String>
     })
 }
 
-/// The last finished hour of GGG's currency exchange for the current league. If that hour
-/// is not out yet, the hour before it (two requests at most).
-fn exchange(handle: &AppHandle) -> Result<Fetched<Exchange>, String> {
-    let league = league(handle)?.data;
-    let base_id = league
-        .base_id
-        .clone()
-        .ok_or_else(|| "poe2scout does not name the base currency's id.".to_string())?;
+/// The last finished hour of GGG's currency exchange. If that hour is not out yet, the
+/// hour before it (two requests at most).
+fn exchange_hour(handle: &AppHandle) -> Result<(u64, Fetched<ExchangeHour>), String> {
     let mut hour = economy::last_finished_hour(now() as u64);
     for attempt in 0..2 {
         let fetched = get(
@@ -322,16 +317,59 @@ fn exchange(handle: &AppHandle) -> Result<Fetched<Exchange>, String> {
             hour -= 3_600;
             continue;
         }
-        return Ok(Fetched {
-            data: Exchange {
-                hour,
-                traded: economy::traded(&found, &league.name, &base_id),
+        return Ok((
+            hour,
+            Fetched {
+                data: found,
+                fetched_at: fetched.fetched_at,
+                note: fetched.note,
             },
-            fetched_at: fetched.fetched_at,
-            note: fetched.note,
-        });
+        ));
     }
     Err("The currency exchange has no finished hour yet.".into())
+}
+
+/// Each currency's price against the base currency in the last finished hour.
+fn exchange(handle: &AppHandle) -> Result<Fetched<Exchange>, String> {
+    let league = league(handle)?.data;
+    let base_id = league
+        .base_id
+        .clone()
+        .ok_or_else(|| "poe2scout does not name the base currency's id.".to_string())?;
+    let (hour, fetched) = exchange_hour(handle)?;
+    Ok(Fetched {
+        data: Exchange {
+            hour,
+            traded: economy::traded(&fetched.data, &league.name, &base_id),
+        },
+        fetched_at: fetched.fetched_at,
+        note: fetched.note,
+    })
+}
+
+/// poe2scout's group of general currency, which names the coins of the route check.
+const ROUTE_CATEGORY: &str = "currency";
+
+/// Every pair of general currency traded in the last finished hour, for the exchange
+/// route check. Names and pictures come from poe2scout's Currency list (cached like the
+/// economy page's lists), the trades from GGG.
+fn exchange_pairs(handle: &AppHandle) -> Result<Fetched<Pairs>, String> {
+    let league = league(handle)?.data;
+    let items = list(handle, "currency", ROUTE_CATEGORY)?;
+    let coins = economy::coins(&items.data);
+    let (hour, fetched) = exchange_hour(handle)?;
+    let named = |id: &str| coins.iter().any(|coin| coin.id == id);
+    let pairs = economy::pairs(&fetched.data, &league.name, &named);
+    // Only coins that trade at all.
+    let coins = coins
+        .into_iter()
+        .filter(|coin| pairs.iter().any(|p| p.a == coin.id || p.b == coin.id))
+        .collect();
+    Ok(Fetched {
+        data: Pairs { hour, coins, pairs },
+        fetched_at: fetched.fetched_at.min(items.fetched_at),
+        note: fetched.note.or(items.note),
+    })
 }
 
 async fn blocking<T: Send + 'static>(
@@ -369,6 +407,11 @@ pub async fn economy_history(handle: AppHandle, item: u32) -> Result<Fetched<Vec
 #[tauri::command]
 pub async fn economy_exchange(handle: AppHandle) -> Result<Fetched<Exchange>, String> {
     blocking(move || exchange(&handle)).await
+}
+
+#[tauri::command]
+pub async fn economy_pairs(handle: AppHandle) -> Result<Fetched<Pairs>, String> {
+    blocking(move || exchange_pairs(&handle)).await
 }
 
 /// poe2scout's list of every priced item, kept like the category lists.

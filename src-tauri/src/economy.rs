@@ -163,6 +163,11 @@ pub struct Market {
     pub market_pair: Vec<String>,
     #[serde(default)]
     pub volume_traded: HashMap<String, u64>,
+    /// The lowest and highest ratio traded in the hour, as an amount of each side.
+    #[serde(default)]
+    pub lowest_ratio: HashMap<String, u64>,
+    #[serde(default)]
+    pub highest_ratio: HashMap<String, u64>,
 }
 
 // ---------------------------------------------------------------------------------------
@@ -242,6 +247,43 @@ pub struct Exchange {
     /// Start of the hour, unix seconds.
     pub hour: u64,
     pub traded: Vec<Traded>,
+}
+
+/// One pair of currencies traded on the exchange in one finished hour, from GGG. Mirrors
+/// `Pair` in src/economy/types.ts.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Pair {
+    pub a: String,
+    pub b: String,
+    /// How much of each side changed hands.
+    pub volume_a: u64,
+    pub volume_b: u64,
+    /// The cheapest and dearest trades of the hour, as `b` per one `a`.
+    pub low: Option<f64>,
+    pub high: Option<f64>,
+}
+
+/// A currency the exchange check can name. Mirrors `Coin` in src/economy/types.ts.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Coin {
+    /// The game's base item id, as the exchange names it.
+    pub id: String,
+    pub name: String,
+    pub icon: Option<String>,
+    /// One of it in the league's base currency, from poe2scout, to sort the list.
+    pub price: Option<f64>,
+}
+
+/// Every named pair of one hour, for the exchange route check.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Pairs {
+    /// Start of the hour, unix seconds.
+    pub hour: u64,
+    pub coins: Vec<Coin>,
+    pub pairs: Vec<Pair>,
 }
 
 /// An answer and how old it is. `note` says when it is older than wanted and why.
@@ -443,6 +485,71 @@ pub fn traded(hour: &ExchangeHour, league: &str, base_id: &str) -> Vec<Traded> {
         .collect();
     traded.sort_by_key(|entry| std::cmp::Reverse(entry.volume));
     traded
+}
+
+/// `b` per one `a` from one of GGG's ratio entries, which give an amount of each side.
+fn ratio(entry: &HashMap<String, u64>, a: &str, b: &str) -> Option<f64> {
+    let a = *entry.get(a)?;
+    let b = *entry.get(b)?;
+    (a > 0 && b > 0).then(|| b as f64 / a as f64)
+}
+
+/// Every pair traded in one hour of the exchange for one league, between two currencies
+/// in `named`. GGG does not say which way round "lowest" is, so the two ratios are
+/// sorted into low and high here.
+pub fn pairs(hour: &ExchangeHour, league: &str, named: &dyn Fn(&str) -> bool) -> Vec<Pair> {
+    hour.markets
+        .iter()
+        .filter(|market| market.league == league && market.market_pair.len() == 2)
+        .filter_map(|market| {
+            let (a, b) = (&market.market_pair[0], &market.market_pair[1]);
+            if a == b || !named(a) || !named(b) {
+                return None;
+            }
+            let volume_a = *market.volume_traded.get(a)?;
+            let volume_b = *market.volume_traded.get(b)?;
+            if volume_a == 0 || volume_b == 0 {
+                return None;
+            }
+            let one = ratio(&market.lowest_ratio, a, b);
+            let two = ratio(&market.highest_ratio, a, b);
+            let (low, high) = match (one, two) {
+                (Some(x), Some(y)) => (Some(x.min(y)), Some(x.max(y))),
+                (x, y) => (x.or(y), x.or(y)),
+            };
+            Some(Pair {
+                a: a.clone(),
+                b: b.clone(),
+                volume_a,
+                volume_b,
+                low,
+                high,
+            })
+        })
+        .collect()
+}
+
+/// The currencies of poe2scout's lists that the exchange can name, dearest first.
+pub fn coins(items: &[Item]) -> Vec<Coin> {
+    let mut coins: Vec<Coin> = items
+        .iter()
+        .filter_map(|item| {
+            Some(Coin {
+                id: item.base_id.clone().filter(|id| !id.is_empty())?,
+                name: item.name.clone(),
+                icon: item.icon.clone(),
+                price: item.price,
+            })
+        })
+        .collect();
+    coins.sort_by(|x, y| {
+        y.price
+            .unwrap_or(0.0)
+            .total_cmp(&x.price.unwrap_or(0.0))
+            .then_with(|| x.name.cmp(&y.name))
+    });
+    coins.dedup_by(|x, y| x.id == y.id);
+    coins
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1174,6 +1281,63 @@ mod tests {
         assert_eq!(traded[0].volume, 40);
         assert_eq!(traded[1].base_id, divine);
         assert_eq!(traded[1].price, 420.0);
+    }
+
+    #[test]
+    fn exchange_pairs_keep_both_sides_and_the_hours_range() {
+        let hour: ExchangeHour = serde_json::from_str(
+            r#"{"next_change_id":1797415200,"markets":[
+              {"league":"L","market_id":"d|e","market_pair":["d","e"],
+                "volume_traded":{"d":10,"e":250},
+                "lowest_ratio":{"d":1,"e":27},"highest_ratio":{"d":1,"e":22}},
+              {"league":"L","market_id":"c|e","market_pair":["c","e"],
+                "volume_traded":{"c":40,"e":280}},
+              {"league":"L","market_id":"d|c","market_pair":["d","c"],
+                "volume_traded":{"d":5,"c":0}},
+              {"league":"L","market_id":"d|x","market_pair":["d","x"],
+                "volume_traded":{"d":5,"x":9}},
+              {"league":"Standard","market_id":"d|e","market_pair":["d","e"],
+                "volume_traded":{"d":1,"e":1}}
+            ]}"#,
+        )
+        .unwrap();
+        let named = |id: &str| id != "x";
+        let pairs = pairs(&hour, "L", &named);
+        assert_eq!(pairs.len(), 2);
+        assert_eq!(pairs[0].a, "d");
+        assert_eq!(pairs[0].b, "e");
+        assert_eq!(pairs[0].volume_a, 10);
+        assert_eq!(pairs[0].volume_b, 250);
+        assert_eq!(pairs[0].low, Some(22.0));
+        assert_eq!(pairs[0].high, Some(27.0));
+        assert_eq!(pairs[1].low, None);
+        assert_eq!(pairs[1].high, None);
+    }
+
+    #[test]
+    fn coins_need_an_exchange_id_and_go_dearest_first() {
+        let item = |id: Option<&str>, name: &str, price: Option<f64>| Item {
+            id: 0,
+            name: name.into(),
+            base: None,
+            category: "currency".into(),
+            base_id: id.map(str::to_string),
+            icon: None,
+            price,
+            listed: None,
+            trend: vec![],
+            change_day: None,
+            change_week: None,
+        };
+        let coins = coins(&[
+            item(Some("c"), "Chaos Orb", Some(7.0)),
+            item(None, "Nameless", Some(9.0)),
+            item(Some("d"), "Divine Orb", Some(250.0)),
+            item(Some("t"), "Transmutation", None),
+            item(Some(""), "Empty", Some(1.0)),
+        ]);
+        let names: Vec<&str> = coins.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["Divine Orb", "Chaos Orb", "Transmutation"]);
     }
 
     #[test]
