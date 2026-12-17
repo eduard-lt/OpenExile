@@ -1,0 +1,288 @@
+<script setup lang="ts">
+// The Temple Console drawn as the game shows it: a 9 by 9 diamond in a stone wall, the
+// Entrance in the lower-left wall and Atziri's door in the upper-right wall. Rooms take
+// their wing's colour; the planned cards are ivory labels with their step number (the
+// Label Rule: what to take into the game).
+import { computed } from "vue";
+import { colOf, rowOf, tileName, type Board, type Card, type RoomState } from "../../temple/board.ts";
+import { ROOM, SHORT, SIZE, type RoomId } from "../../temple/rules.ts";
+
+const props = defineProps<{
+  board: Board;
+  states: Map<number, RoomState>;
+  plan: Map<number, { n: number; card: Card }>;
+  open: Set<number>;
+  road: Set<number>;
+  showRoad: boolean;
+  picked: number | null;
+}>();
+const emit = defineEmits<{ draw: [i: number]; clear: [i: number]; point: [i: number | null] }>();
+
+/** Width of one diamond tile, point to point. */
+const D = 58;
+const W = SIZE * D;
+
+function at(r: number, c: number) {
+  return { left: `${((c - r + SIZE - 1) * D) / 2 + D / 2}px`, top: `${((c + r) * D) / 2 + D / 2}px` };
+}
+
+/** Atziri's door sits in the wall, one step outside the edge tile in front of it. */
+const door = computed(() => {
+  const i = props.board.atziri;
+  const [r, c] = [rowOf(i), colOf(i)];
+  if (r === 0) return at(-1, c);
+  if (c === SIZE - 1) return at(r, SIZE);
+  if (r === SIZE - 1) return at(SIZE, c);
+  return at(r, -1);
+});
+
+function wing(i: number): string | undefined {
+  const tile = props.board.tiles[i];
+  return tile.kind === "room" ? ROOM.get(tile.room)!.wing : undefined;
+}
+
+function label(i: number): string {
+  const tile = props.board.tiles[i];
+  const where = tileName(i);
+  const plan = props.plan.get(i);
+  if (plan) return `${where}: step ${plan.n}, place ${plan.card === "path" ? "a Path" : ROOM.get(plan.card)!.tiers[0]}`;
+  switch (tile.kind) {
+    case "empty":
+      return `${where}: empty${i === props.board.atziri ? ", in front of Atziri's door" : ""}`;
+    case "off":
+      return `${where}: not part of the board`;
+    case "entrance":
+      return `${where}: Entrance`;
+    case "path":
+      return `${where}: Path`;
+    case "architect":
+      return `${where}: the Architect`;
+    case "room": {
+      const state = props.states.get(i);
+      return `${where}: ${state?.name ?? ROOM.get(tile.room)!.family}, Tier ${state?.tier ?? 1}`;
+    }
+  }
+}
+</script>
+
+<template>
+  <div class="console" :style="{ width: `${W}px`, height: `${W}px` }" @mouseleave="emit('point', null)">
+    <svg class="wall" :width="W" :height="W" :viewBox="`0 0 ${W} ${W}`" aria-hidden="true">
+      <polygon :points="`${W / 2},-12 ${W + 12},${W / 2} ${W / 2},${W + 12} -12,${W / 2}`" />
+    </svg>
+    <div class="door" :style="door" aria-hidden="true">
+      <span>Atziri</span>
+    </div>
+    <div class="grid" role="grid" aria-label="Temple Console board">
+      <button
+        v-for="(tile, i) in board.tiles"
+        :key="i"
+        type="button"
+        class="tile"
+        :class="[
+          tile.kind,
+          wing(i) ? `wing-${wing(i)}` : '',
+          {
+            open: tile.kind === 'empty' && open.has(i),
+            road: showRoad && road.has(i) && tile.kind === 'empty',
+            doorstep: i === board.atziri,
+            broken: states.get(i)?.broken,
+            cut: states.get(i)?.cut,
+            planned: plan.has(i),
+            picked: picked === i,
+          },
+        ]"
+        :style="at(rowOf(i), colOf(i))"
+        :aria-label="label(i)"
+        :title="label(i)"
+        @click="emit('draw', i)"
+        @contextmenu.prevent="emit('clear', i)"
+        @focus="emit('point', i)"
+        @mouseenter="emit('point', i)"
+      >
+        <span class="face">
+          <template v-if="plan.has(i)">
+            <span class="step">{{ plan.get(i)!.n }}</span>
+            <span class="name">{{ plan.get(i)!.card === "path" ? "Path" : SHORT[plan.get(i)!.card as RoomId] }}</span>
+          </template>
+          <template v-else-if="tile.kind === 'room'">
+            <span class="name">{{ SHORT[tile.room] }}</span>
+            <span class="pips" :aria-hidden="true">
+              <i v-for="t in states.get(i)?.tier ?? 1" :key="t" />
+            </span>
+          </template>
+          <span v-else-if="tile.kind === 'entrance'" class="name small">In</span>
+          <span v-else-if="tile.kind === 'architect'" class="name small">Arch</span>
+        </span>
+      </button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.console {
+  position: relative;
+  flex: none;
+  /* Wing colours: only on the temple board, its legend and lists (DESIGN.md). */
+}
+.wall {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.wall polygon {
+  fill: var(--wood-0);
+  stroke: var(--grain-strong);
+  stroke-width: 8;
+  stroke-linejoin: round;
+}
+.grid {
+  position: absolute;
+  inset: 0;
+}
+.door {
+  position: absolute;
+  transform: translate(-50%, -50%) rotate(45deg);
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--text-2);
+  border-radius: 4px;
+  background: var(--wood-3);
+  display: grid;
+  place-items: center;
+}
+.door span {
+  transform: rotate(-45deg);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+.tile {
+  --wing: var(--text-3);
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1px solid var(--grain);
+  border-radius: 4px;
+  background: var(--wood-1);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+.tile:hover,
+.tile.picked {
+  border-color: var(--brass);
+}
+.tile:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 1px;
+}
+.face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  transform: rotate(-45deg);
+  line-height: 1;
+}
+.name {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+.name.small {
+  font-size: 10px;
+}
+.tile.off {
+  visibility: hidden;
+}
+.tile.road {
+  border-color: var(--grain-strong);
+  background: var(--wood-3);
+}
+.tile.open {
+  border: 1px dashed var(--text-3);
+}
+.tile.doorstep {
+  border: 2px solid var(--text-2);
+}
+.tile.path {
+  border-color: var(--grain-strong);
+  /* A corridor crossing along the grid, like the game's Path tiles. */
+  background:
+    linear-gradient(90deg, transparent 36%, var(--text-3) 36%, var(--text-3) 64%, transparent 64%),
+    linear-gradient(0deg, transparent 36%, var(--text-3) 36%, var(--text-3) 64%, transparent 64%),
+    var(--wood-3);
+}
+.tile.entrance {
+  border: 2px solid var(--text-2);
+  background: var(--wood-4);
+}
+.tile.architect {
+  border: 2px solid var(--text-2);
+  background: var(--wood-3);
+}
+.tile.room {
+  border-color: color-mix(in srgb, var(--wing) 75%, var(--wood-2));
+  background: color-mix(in srgb, var(--wing) 30%, var(--wood-2));
+}
+.tile.cut {
+  border-style: dashed;
+  border-color: var(--warn);
+  opacity: 0.7;
+}
+.tile.broken {
+  border-color: var(--avoid-edge);
+  background: var(--avoid-fill);
+  color: var(--avoid);
+}
+.tile.planned {
+  border: 1px solid var(--label-edge);
+  background: var(--label);
+  color: var(--ink);
+}
+.pips {
+  display: flex;
+  gap: 2px;
+}
+.pips i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.step {
+  display: grid;
+  place-items: center;
+  min-width: 15px;
+  height: 15px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--label);
+  font-size: 10px;
+  font-weight: 700;
+}
+.wing-barracks {
+  --wing: var(--wing-barracks);
+}
+.wing-forge {
+  --wing: var(--wing-forge);
+}
+.wing-flesh {
+  --wing: var(--wing-flesh);
+}
+.wing-arcane {
+  --wing: var(--wing-arcane);
+}
+.wing-power {
+  --wing: var(--wing-power);
+}
+.wing-special {
+  --wing: var(--wing-special);
+}
+</style>

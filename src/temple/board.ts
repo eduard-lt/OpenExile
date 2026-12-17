@@ -4,15 +4,19 @@
 
 import {
   ARTERIES_BONUS,
+  CLASHES,
   CROWDING,
   GARRISON_TURNS,
   GENERATOR_RANGE,
   MAX_TIER,
   MAX_TIER_ATLAS,
   ROOM,
+  RUSH,
   SIZE,
   TIER_WORTH,
+  linked,
   type GoalId,
+  type Link,
   type RoomId,
 } from "./rules.ts";
 
@@ -22,14 +26,21 @@ export type Tile =
   | { kind: "off" }
   | { kind: "entrance" }
   | { kind: "path" }
-  | { kind: "room"; room: RoomId; tier?: number };
+  | { kind: "room"; room: RoomId; tier?: number }
+  /** Where the Architect waits this run. Moves after each kill. */
+  | { kind: "architect" };
 
 /** A card in hand: a room or a Path. */
 export type Card = RoomId | "path";
 
 export interface Board {
-  /** SIZE * SIZE tiles, row by row. Row 0 is the top-left edge of the diamond. */
+  /** SIZE * SIZE tiles, row by row. Row 0 is the upper-right edge of the diamond. */
   tiles: Tile[];
+  /**
+   * The edge tile in front of Atziri's door. Atziri's chamber sits outside the board, in
+   * the wall; a joined Path or room on this tile reaches her.
+   */
+  atziri: number;
 }
 
 export interface Options {
@@ -53,15 +64,18 @@ export interface RoomState {
   unpowered: boolean;
   /** Rule broken here, in plain words. */
   broken?: string;
+  /** Not joined to the Entrance: monsters and rewards cannot be reached. */
+  cut: boolean;
 }
 
 export const EMPTY: Tile = { kind: "empty" };
 
 export function emptyBoard(): Board {
   const tiles: Tile[] = Array.from({ length: SIZE * SIZE }, () => ({ kind: "empty" }) as Tile);
-  // Guides start the temple at the lower edge of the diamond.
+  // The Entrance is in the lower-left wall and Atziri's door in the upper-right wall, both
+  // near the middle (as on the owner's screenshot of the Console). The player can move both.
   tiles[index(SIZE - 1, Math.floor(SIZE / 2))] = { kind: "entrance" };
-  return { tiles };
+  return { tiles, atziri: index(0, Math.floor(SIZE / 2)) };
 }
 
 export function index(row: number, col: number): number {
@@ -94,12 +108,27 @@ function built(tile: Tile): boolean {
   return tile.kind === "entrance" || tile.kind === "path" || tile.kind === "room";
 }
 
+/** A tile that the road leads to but that leads nowhere itself: the Architect. */
+function target(tile: Tile): boolean {
+  return tile.kind === "architect";
+}
+
+/** What a built tile counts as for joining: a room family, or "path" for Paths and the Entrance. */
+function linkOf(tile: Tile): Link | null {
+  if (tile.kind === "room") return tile.room;
+  if (tile.kind === "path" || tile.kind === "entrance") return "path";
+  return null;
+}
+
 function roomAt(board: Board, i: number): RoomId | null {
   const tile = board.tiles[i];
   return tile?.kind === "room" ? tile.room : null;
 }
 
-/** Built tiles joined to the Entrance through other built tiles. */
+/**
+ * Tiles joined to the Entrance: built tiles reached through pairs that connect (see
+ * `linked`), plus Atziri or the Architect when a built tile touches them.
+ */
 export function joined(board: Board): Set<number> {
   const start = board.tiles.findIndex((tile) => tile.kind === "entrance");
   const seen = new Set<number>();
@@ -108,8 +137,16 @@ export function joined(board: Board): Set<number> {
   seen.add(start);
   while (queue.length) {
     const i = queue.pop()!;
+    const from = linkOf(board.tiles[i])!;
     for (const n of neighbours(i)) {
-      if (!seen.has(n) && built(board.tiles[n])) {
+      if (seen.has(n)) continue;
+      const tile = board.tiles[n];
+      if (target(tile)) {
+        seen.add(n);
+        continue; // reached, but the road does not go on through it
+      }
+      const to = linkOf(tile);
+      if (to && linked(from, to)) {
         seen.add(n);
         queue.push(n);
       }
@@ -118,14 +155,25 @@ export function joined(board: Board): Set<number> {
   return seen;
 }
 
-/** Empty tiles next to the joined part of the temple: where the game lets a card go. */
+/** Joined built tiles: the ones a new card can hang off. */
+function roots(board: Board, reach = joined(board)): number[] {
+  return [...reach].filter((i) => built(board.tiles[i]));
+}
+
+/** Empty tiles next to the joined part of the temple: where some card may go. */
 export function openTiles(board: Board): number[] {
-  const reach = joined(board);
+  const from = new Set(roots(board));
   const out: number[] = [];
   board.tiles.forEach((tile, i) => {
-    if (tile.kind === "empty" && neighbours(i).some((n) => reach.has(n))) out.push(i);
+    if (tile.kind === "empty" && neighbours(i).some((n) => from.has(n))) out.push(i);
   });
   return out;
+}
+
+/** Whether this card may hang off a neighbour of this kind (a Path only off a Path). */
+export function canJoin(card: Card, to: Link): boolean {
+  if (card === "path") return to === "path";
+  return ROOM.get(card)!.connects.includes(to);
 }
 
 function maxTier(options: Pick<Options, "tier4">): number {
@@ -148,7 +196,7 @@ export function roomStates(board: Board, options: Pick<Options, "tier4">): Map<n
   const powerAt = (i: number) =>
     generators.filter((g) => g !== i && distance(g, i) <= GENERATOR_RANGE[(tier.get(g) ?? 1) - 1]).length;
 
-  // Tiers feed each other (a Generator's tier sets its reach, a Surgeon copies a Lab), so
+  // Tiers feed each other (a Generator's tier sets its reach, a Surgeon follows its Lab), so
   // repeat until nothing changes. Tiers only go up, so this ends within a few rounds.
   for (let round = 0; round < 8; round++) {
     let changed = false;
@@ -157,13 +205,20 @@ export function roomStates(board: Board, options: Pick<Options, "tier4">): Map<n
       const up = type.upgrade;
       let next = 1;
       if (up.kind === "manual") next = manual(i);
-      else if (up.kind === "copy") {
-        next = Math.max(
-          1,
+      else if (up.kind === "follow") {
+        const best = Math.max(
+          0,
           ...neighbours(i)
             .filter((n) => roomAt(board, n) === up.from)
             .map((n) => tier.get(n) ?? 1),
         );
+        next = best + 1;
+      } else if (up.kind === "kinds") {
+        const near = neighbours(i)
+          .map((n) => roomAt(board, n))
+          .filter((id): id is RoomId => !!id && up.by.includes(id));
+        const kinds = new Set(near).size;
+        next = 1 + kinds + (kinds === up.by.length && near.length > up.by.length ? 1 : 0);
       } else if (up.kind === "count") {
         let count = neighbours(i).filter((n) => up.by.includes(roomAt(board, n) as RoomId)).length;
         if (up.power) count += powerAt(i);
@@ -178,6 +233,7 @@ export function roomStates(board: Board, options: Pick<Options, "tier4">): Map<n
     if (!changed) break;
   }
 
+  const reach = joined(board);
   const out = new Map<number, RoomState>();
   for (const i of rooms) {
     const id = roomAt(board, i)!;
@@ -191,6 +247,7 @@ export function roomStates(board: Board, options: Pick<Options, "tier4">): Map<n
       name: type.tiers[t - 1] ?? type.family,
       power,
       unpowered: !!type.needsPower && power === 0,
+      cut: !reach.has(i),
     };
     if (id === "garrison") {
       const turn = GARRISON_TURNS.find((turn) => neighbours(i).some((n) => roomAt(board, n) === turn.near));
@@ -227,6 +284,18 @@ export function brokenRule(board: Board, i: number): string | undefined {
       }
     }
   }
+  for (const clash of CLASHES) {
+    const both = (at: number) => {
+      const near = neighbours(at).map((n) => roomAt(board, n));
+      return near.includes(clash.a) && near.includes(clash.b);
+    };
+    const pair = `${ROOM.get(clash.a)!.family} and a ${ROOM.get(clash.b)!.family}`;
+    if (id === clash.room && both(i)) return `A ${type.family} may not have both a ${pair} next to it.`;
+    if (id === clash.a || id === clash.b) {
+      const n = neighbours(i).find((n) => roomAt(board, n) === clash.room && both(n));
+      if (n !== undefined) return `The ${ROOM.get(clash.room)!.family} next to it may not have both a ${pair} beside it.`;
+    }
+  }
   return undefined;
 }
 
@@ -237,13 +306,95 @@ export function score(board: Board, options: Options, states = roomStates(board,
     const type = ROOM.get(state.room)!;
     let worth = type.value[options.goal] * TIER_WORTH[state.tier - 1];
     if (state.unpowered) worth *= 0.5;
+    if (state.cut) worth *= 0.25;
     if (state.becomes) worth += 0.5 * TIER_WORTH[state.tier - 1];
     if (options.arteries && neighbours(state.index).filter((n) => roomAt(board, n)).length === 4) {
       worth *= 1 + ARTERIES_BONUS;
     }
     total += worth;
   }
+  if (options.goal === "rush") total += rushScore(board).value;
   return total;
+}
+
+/** The tiles of a straight road three wide from the Entrance to Atziri. */
+export function roadTiles(board: Board): Set<number> {
+  const from = board.tiles.findIndex((tile) => tile.kind === "entrance");
+  const to = board.atziri;
+  const out = new Set<number>();
+  if (from < 0 || to < 0) return out;
+  const [r0, c0, r1, c1] = [rowOf(from), colOf(from), rowOf(to), colOf(to)];
+  const len = Math.hypot(r1 - r0, c1 - c0) || 1;
+  board.tiles.forEach((_, i) => {
+    const [r, c] = [rowOf(i), colOf(i)];
+    // Distance from the line, and how far along it (0 to 1) the tile sits.
+    const off = Math.abs((r1 - r0) * (c - c0) - (c1 - c0) * (r - r0)) / len;
+    const along = ((r - r0) * (r1 - r0) + (c - c0) * (c1 - c0)) / (len * len);
+    if (off <= 1.01 && along >= -0.01 && along <= 1.01) out.add(i);
+  });
+  return out;
+}
+
+export interface Rush {
+  value: number;
+  /** Empty tiles still to fill before the road touches Atziri; -1 with no way through. */
+  toGo: number;
+  reached: boolean;
+  architect: boolean;
+  road: number;
+  blockers: number;
+}
+
+/** How far the rush to Atziri has come on this board. */
+export function rushScore(board: Board): Rush {
+  const reach = joined(board);
+  const road = roadTiles(board);
+  const atziri = board.atziri;
+  const out: Rush = { value: 0, toGo: -1, reached: false, architect: false, road: 0, blockers: 0 };
+  if (atziri < 0 || atziri >= board.tiles.length) return out;
+  out.reached = reach.has(atziri) && built(board.tiles[atziri]);
+  out.architect = board.tiles.some((tile, i) => tile.kind === "architect" && reach.has(i));
+  // Steps still to go: walk out from the joined road through empty tiles to Atziri.
+  if (out.reached) out.toGo = 0;
+  else {
+    const dist = new Map<number, number>();
+    const queue: number[] = [];
+    for (const i of roots(board, reach)) {
+      dist.set(i, 0);
+      queue.push(i);
+    }
+    for (let q = 0; q < queue.length; q++) {
+      const i = queue[q];
+      for (const n of neighbours(i)) {
+        if (n === atziri) {
+          out.toGo = dist.get(i)! + 1; // the door tile itself needs a card too
+          q = queue.length;
+          break;
+        }
+        if (dist.has(n) || board.tiles[n].kind !== "empty") continue;
+        dist.set(n, dist.get(i)! + 1);
+        queue.push(n);
+      }
+    }
+  }
+  for (const i of reach) {
+    const tile = board.tiles[i];
+    if (!built(tile) || tile.kind === "entrance") continue;
+    if (road.has(i)) out.road += 1;
+    else if (tile.kind === "room" && isEdge(i)) out.blockers += 1;
+  }
+  out.value =
+    RUSH.road * out.road +
+    RUSH.blocker * out.blockers +
+    (out.reached ? RUSH.reached : 0) +
+    (out.architect ? RUSH.architect : 0) -
+    RUSH.step * (out.toGo < 0 ? SIZE * 2 : out.toGo);
+  return out;
+}
+
+export function isEdge(i: number): boolean {
+  const [r, c] = [rowOf(i), colOf(i)];
+  return r === 0 || c === 0 || r === SIZE - 1 || c === SIZE - 1;
 }
 
 /**
@@ -254,7 +405,8 @@ export function room(board: Board, options: Options, states = roomStates(board, 
   const top = maxTier(options);
   const growing = new Set<number>();
   for (const state of states.values()) {
-    if (state.tier < top && ROOM.get(state.room)!.upgrade.kind === "count") growing.add(state.index);
+    const kind = ROOM.get(state.room)!.upgrade.kind;
+    if (state.tier < top && (kind === "count" || kind === "kinds")) growing.add(state.index);
   }
   let open = 0;
   for (const i of openTiles(board)) {
@@ -274,7 +426,7 @@ function total(board: Board, options: Options): number {
 export function place(board: Board, i: number, card: Card): Board {
   const tiles = board.tiles.slice();
   tiles[i] = card === "path" ? { kind: "path" } : { kind: "room", room: card };
-  return { tiles };
+  return { tiles, atziri: board.atziri };
 }
 
 export interface Spot {
@@ -286,10 +438,17 @@ export interface Spot {
   reasons: string[];
 }
 
-/** Tiles where the card may go: open, and no rule broken. */
+/** Tiles where the card may go: next to a joined tile it may join, and no rule broken. */
 export function legalSpots(board: Board, card: Card): number[] {
+  const from = new Set(roots(board));
   return openTiles(board).filter((i) => {
+    const ok = neighbours(i).some((n) => from.has(n) && canJoin(card, linkOf(board.tiles[n])!));
+    if (!ok) return false;
     if (card === "path") return true;
+    if (ROOM.get(card)!.limit) {
+      const count = board.tiles.filter((tile) => tile.kind === "room" && tile.room === card).length;
+      if (count >= ROOM.get(card)!.limit!) return false;
+    }
     const next = place(board, i, card);
     if (brokenRule(next, i)) return false;
     return neighbours(i).every((n) => !brokenRule(next, n));
@@ -350,6 +509,18 @@ function explain(
   if (card === "path") {
     const opened = openTiles(next).filter((t) => neighbours(t).includes(i)).length;
     reasons.push(opened ? `Opens ${opened} new ${opened === 1 ? "tile" : "tiles"} for later cards.` : "Joins the temple here.");
+  }
+  if (options.goal === "rush") {
+    const was = rushScore({ ...next, tiles: next.tiles.map((tile, t) => (t === i ? EMPTY : tile)) });
+    const now = rushScore(next);
+    if (now.reached && !was.reached) reasons.unshift("Reaches Atziri's chamber.");
+    else if (now.toGo >= 0 && (was.toGo < 0 || now.toGo < was.toGo)) {
+      reasons.unshift(`Brings the road a step closer to Atziri (${now.toGo} ${now.toGo === 1 ? "tile" : "tiles"} to go).`);
+    } else if (now.road > was.road) reasons.unshift("Widens the road to Atziri.");
+    if (now.architect && !was.architect) reasons.unshift("Reaches the Architect.");
+    if (now.blockers > was.blockers) {
+      reasons.push("Fills an edge tile, so the Architect and restricted rooms land nearer the road.");
+    }
   }
   if (options.arteries) {
     const full = [i, ...neighbours(i)].filter(
@@ -452,6 +623,8 @@ function tileKey(tile: Tile): string {
       return "p";
     case "room":
       return `${tile.room}${tile.tier ?? ""};`;
+    case "architect":
+      return "A";
   }
 }
 
@@ -462,21 +635,27 @@ export function tileName(i: number): string {
 
 /** Board to and from the text kept between visits. Unknown tiles become empty. */
 export function saveBoard(board: Board): string {
-  return JSON.stringify(board.tiles);
+  return JSON.stringify({ tiles: board.tiles, atziri: board.atziri });
 }
 
 export function loadBoard(text: string | null): Board {
   try {
-    const tiles = JSON.parse(text ?? "") as Tile[];
+    const saved = JSON.parse(text ?? "") as Tile[] | { tiles?: Tile[]; atziri?: number };
+    // Round 1 saved the tiles alone; round 2 saves Atziri's door with them.
+    const tiles = Array.isArray(saved) ? saved : saved?.tiles;
     if (!Array.isArray(tiles) || tiles.length !== SIZE * SIZE) return emptyBoard();
+    const door = Array.isArray(saved) ? undefined : saved.atziri;
     return {
       tiles: tiles.map((tile) => {
-        if (tile && (tile.kind === "off" || tile.kind === "entrance" || tile.kind === "path")) return { kind: tile.kind };
+        if (tile && (tile.kind === "off" || tile.kind === "entrance" || tile.kind === "path" || tile.kind === "architect")) {
+          return { kind: tile.kind };
+        }
         if (tile && tile.kind === "room" && ROOM.has(tile.room)) {
           return typeof tile.tier === "number" ? { kind: "room", room: tile.room, tier: tile.tier } : { kind: "room", room: tile.room };
         }
         return { kind: "empty" };
       }),
+      atziri: typeof door === "number" && isEdge(door) ? door : emptyBoard().atziri,
     };
   } catch {
     return emptyBoard();
