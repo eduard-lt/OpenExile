@@ -522,6 +522,11 @@ pub fn help(handle: &AppHandle, item: &str, asking: Option<(f64, &str)>, count: 
         return help;
     };
     help.market = (found.current_price > 0.0).then_some(found.current_price);
+    if help.market.is_none() {
+        // poe2scout lists some league items before it prices them (owner's report,
+        // 2026-12-17: Incurable Hide at 0).
+        help.note = Some("poe2scout has no price for this item yet (new league item).".into());
+    }
     if let Some(url) = found
         .icon_url
         .as_deref()
