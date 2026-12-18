@@ -3,6 +3,7 @@
 #[cfg(not(windows))]
 compile_error!("OpenExile currently supports Windows only.");
 
+mod build_planner;
 mod clipboard;
 mod economy;
 mod economy_api;
@@ -190,7 +191,10 @@ pub fn run() {
             my_listings::my_listings_more,
             my_listings::my_listings_open,
             favours::current_favours,
-            favours::ritual_watch
+            favours::ritual_watch,
+            build_planner::build_planner_files,
+            build_planner::build_planner_install,
+            build_planner::build_open_guide
         ])
         .setup(|app| {
             let settings_path = app.path().app_config_dir()?.join("settings.json");
