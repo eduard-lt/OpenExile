@@ -14,7 +14,9 @@
 -- Commands: ping, new_build {class?, ascendancy? (an id from "classes")}, load_xml {xml, name?}, save_xml,
 -- info, stats, alloc {node}, dealloc {node}, classes, summary, from_planner {...},
 -- explore_passives {goal, points?, depth?, seconds?}, explore_supports {goal, seconds?},
--- apply_support {group, slot, gemId}.
+-- apply_support {group, slot, gemId}, explore_ascendancy {goal}, explore_respec {goal, points?},
+-- set_level {level}, set_main {group}, remove_gem {group, slot}, list_supports {group},
+-- add_support {group, gemId}. Edits change the open build; save_xml stores it.
 -- load_xml and from_planner also reply with `summary`: passives, skills and items by name,
 -- which the build lab keeps with each version to compare versions without the engine.
 --
@@ -447,32 +449,33 @@ end
 -- reachable passive up to `depth` points away (the whole path counts), keeps the best gain
 -- per point, allocates it, and goes again until `points` are spent. The open build is put
 -- back afterwards; the reply carries the planned build as XML so the app can save it.
-local function explorePassives(req)
-	local goal = checkGoal(req.goal)
-	local points = math.max(1, math.min(40, math.floor(tonumber(req.points) or 5)))
-	local depth = math.max(1, math.min(6, math.floor(tonumber(req.depth) or 3)))
-	local deadline = os.clock() + math.max(2, math.min(300, tonumber(req.seconds) or 60))
-	local original = build:SaveDB("code")
+-- One greedy run: each round scores every reachable passive up to `depth` points away
+-- (the whole path counts), allocates the best gain per point, and goes again until `points`
+-- are spent. `ascendancy` = true looks only at the current ascendancy's passives.
+local function greedy(goal, points, depth, deadline, ascendancy, stats)
 	local spec = build.spec
-	local startValue = judge(build.calcsTab.mainOutput, goal)
-	local firstRound
-	local plan = { }
-	local spent, tried, timedOut = 0, 0, false
-
+	local plan, spent, firstRound = { }, 0, nil
 	while spent < points do
 		local calc, base = calculator(goal)
 		local baseValue, baseBroken = judge(base, goal)
 		local left = points - spent
 		local candidates = { }
 		for _, node in pairs(spec.nodes) do
-			if not node.alloc and node.path and node.modKey ~= "" and not node.ascendancyName
-				and #node.path <= math.min(depth, left) and node.type ~= "Mastery" then
+			local fits
+			if ascendancy then
+				fits = node.ascendancyName ~= nil and node.ascendancyName == spec.curAscendClassName
+					and node.type ~= "AscendClassStart"
+			else
+				fits = not node.ascendancyName
+			end
+			if fits and not node.alloc and node.path and node.modKey ~= "" and node.type ~= "Mastery"
+				and #node.path <= math.min(depth, left) then
 				local add = { }
 				for _, pathNode in ipairs(node.path) do
 					add[pathNode] = true
 				end
 				local output = calc({ addNodes = add })
-				tried = tried + 1
+				stats.tried = stats.tried + 1
 				local value, broken = judge(output, goal)
 				local cost = #node.path
 				candidates[#candidates + 1] = {
@@ -480,7 +483,7 @@ local function explorePassives(req)
 					gain = value - baseValue, perPoint = (value - baseValue) / cost,
 				}
 				if os.clock() > deadline then
-					timedOut = true
+					stats.timedOut = true
 					break
 				end
 			end
@@ -498,7 +501,7 @@ local function explorePassives(req)
 		end
 		local best = candidates[1]
 		-- Stop when nothing helps, or when the best only breaks a limit the build kept.
-		if not best or best.gain <= 0 or (#best.broken > 0 and #baseBroken == 0) or timedOut then
+		if not best or best.gain <= 0 or (#best.broken > 0 and #baseBroken == 0) or stats.timedOut then
 			break
 		end
 		local names = pathNames(best.node.path)
@@ -511,16 +514,263 @@ local function explorePassives(req)
 			gain = best.gain, value = judge(build.calcsTab.mainOutput, goal), broken = best.broken,
 		}
 	end
+	return plan, spent, firstRound or { }
+end
 
-	local reply = { goal = goal.stat, start = startValue, plan = plan, firstRound = firstRound or { },
-		pointsSpent = spent, tried = tried, timedOut = timedOut }
-	if #plan > 0 then
+local function exploreRequest(req, defaultPoints, maxPoints)
+	return checkGoal(req.goal),
+		math.max(1, math.min(maxPoints, math.floor(tonumber(req.points) or defaultPoints))),
+		math.max(1, math.min(6, math.floor(tonumber(req.depth) or 3))),
+		os.clock() + math.max(2, math.min(300, tonumber(req.seconds) or 60))
+end
+
+-- Puts the planned build in the reply and the open build back as it was.
+local function finishPlan(reply, changed, original)
+	if changed then
 		reply.result = withSummary(info())
 		reply.result.xml = build:SaveDB("code")
 		newBuild(original)
 		recalc()
 	end
 	return reply
+end
+
+-- Best next passives. The open build is put back afterwards; the reply carries the planned
+-- build as XML so the app can save it.
+local function explorePassives(req)
+	local goal, points, depth, deadline = exploreRequest(req, 5, 40)
+	local original = build:SaveDB("code")
+	local startValue = judge(build.calcsTab.mainOutput, goal)
+	local stats = { tried = 0, timedOut = false }
+	local plan, spent, firstRound = greedy(goal, points, depth, deadline, false, stats)
+	local reply = { goal = goal.stat, start = startValue, plan = plan, firstRound = firstRound,
+		pointsSpent = spent, tried = stats.tried, timedOut = stats.timedOut }
+	return finishPlan(reply, #plan > 0, original)
+end
+
+-- Best ascendancy passives for the points the ascendancy has left (8 in all by default).
+local function exploreAscendancy(req)
+	local spec = build.spec
+	if not spec.curAscendClassName or spec.curAscendClassId == 0 then
+		error("Pick an ascendancy for this build first (in Path of Building).", 0)
+	end
+	local _, ascUsed = spec:CountAllocNodes()
+	local goal, points, depth, deadline = exploreRequest(req, math.max(0, 8 - (ascUsed or 0)), 8)
+	local original = build:SaveDB("code")
+	local startValue = judge(build.calcsTab.mainOutput, goal)
+	local stats = { tried = 0, timedOut = false }
+	local plan, spent, firstRound = greedy(goal, points, math.max(depth, 4), deadline, true, stats)
+	local reply = { goal = goal.stat, start = startValue, plan = plan, firstRound = firstRound,
+		pointsSpent = spent, tried = stats.tried, timedOut = stats.timedOut, ascendancy = spec.curAscendClassName }
+	return finishPlan(reply, #plan > 0, original)
+end
+
+-- Moves points already spent: takes back the passives that give the least for the goal
+-- (a passive and everything that hangs on it), then spends the freed points with the greedy
+-- plan. Kept only if the end result beats the start.
+local function exploreRespec(req)
+	local goal, points, depth, deadline = exploreRequest(req, 5, 30)
+	local spec = build.spec
+	local original = build:SaveDB("code")
+	local startValue, startBroken = judge(build.calcsTab.mainOutput, goal)
+	local stats = { tried = 0, timedOut = false }
+	local removed, freed = { }, 0
+	while freed < points and not stats.timedOut do
+		local calc, base = calculator(goal)
+		local baseValue = judge(base, goal)
+		local best
+		for _, node in pairs(spec.allocNodes) do
+			if not node.ascendancyName and node.type ~= "ClassStart" and node.type ~= "AscendClassStart"
+				and node.depends and #node.depends >= 1 and #node.depends <= math.min(depth, points - freed) then
+				local remove = { }
+				for _, dep in ipairs(node.depends) do
+					remove[dep] = true
+				end
+				local output = calc({ removeNodes = remove })
+				stats.tried = stats.tried + 1
+				local value, broken = judge(output, goal)
+				local lossPerPoint = (baseValue - value) / #node.depends
+				local keepsLimits = #broken == 0 or #startBroken > 0
+				if keepsLimits and (not best or lossPerPoint < best.lossPerPoint) then
+					best = { node = node, lossPerPoint = lossPerPoint, loss = baseValue - value, cost = #node.depends }
+				end
+				if os.clock() > deadline then
+					stats.timedOut = true
+					break
+				end
+			end
+		end
+		if not best then
+			break
+		end
+		local names = { }
+		for _, dep in ipairs(best.node.depends) do
+			names[#names + 1] = nodeName(dep)
+		end
+		removed[#removed + 1] = { id = best.node.id, name = nodeName(best.node), passives = names, cost = best.cost, loss = best.loss }
+		spec:DeallocNode(best.node)
+		spec:AddUndoState()
+		recalc()
+		freed = freed + best.cost
+	end
+	local plan, spent = { }, 0
+	if freed > 0 then
+		plan, spent = greedy(goal, freed, depth, deadline, false, stats)
+	end
+	local endValue, endBroken = judge(build.calcsTab.mainOutput, goal)
+	local improved = endValue > startValue + 1e-6 and (#endBroken == 0 or #startBroken > 0)
+	local reply = { goal = goal.stat, start = startValue, finish = endValue, removed = improved and removed or { },
+		plan = improved and plan or { }, pointsFreed = freed, pointsSpent = spent, improved = improved,
+		tried = stats.tried, timedOut = stats.timedOut }
+	if improved then
+		return finishPlan(reply, true, original)
+	end
+	newBuild(original)
+	recalc()
+	return reply
+end
+
+-- ---- Editing (build lab step 2): small changes to the open build ----
+
+local function groupAt(index)
+	local group = build.skillsTab.socketGroupList[tonumber(index) or 0]
+	if not group then
+		error("That skill is no longer in the build.", 0)
+	end
+	return group
+end
+
+local function edited()
+	recalc()
+	return withSummary(info())
+end
+
+local function setLevel(req)
+	local level = math.max(1, math.min(100, math.floor(tonumber(req.level) or 0)))
+	build.characterLevel = level
+	build.characterLevelAutoMode = false
+	if build.controls and build.controls.characterLevel then
+		build.controls.characterLevel:SetText(level)
+	end
+	return edited()
+end
+
+local function setMain(req)
+	groupAt(req.group)
+	build.mainSocketGroup = tonumber(req.group)
+	return edited()
+end
+
+local function removeGem(req)
+	local group = groupAt(req.group)
+	local slot = tonumber(req.slot) or 0
+	if not group.gemList[slot] then
+		error("That gem is no longer in the skill.", 0)
+	end
+	table.remove(group.gemList, slot)
+	build.skillsTab:ProcessSocketGroup(group)
+	return edited()
+end
+
+local function gemFamilies(gemData)
+	local effect = gemData and gemData.grantedEffect
+	local family = (effect and effect.gemFamily) or (gemData and gemData.gemFamily)
+	if type(family) == "string" then
+		return { family }
+	end
+	return type(family) == "table" and family or { }
+end
+
+-- Supports that fit a skill group's active gem, without one of a family already there.
+local function fittingSupports(group)
+	local active = group.displaySkillList and group.displaySkillList[1]
+	if not active then
+		return { }
+	end
+	local taken, have = { }, { }
+	for _, gem in ipairs(group.gemList) do
+		if gem.gemData then
+			have[gem.gemData.id] = true
+			for _, f in ipairs(gemFamilies(gem.gemData)) do
+				taken[f] = true
+			end
+		end
+	end
+	local list = { }
+	for gemId, gemData in pairs(build.data.gems) do
+		local effect = gemData.grantedEffect
+		if effect and effect.support and not effect.legacy and not effect.fromItem and not have[gemId]
+			and calcLib.canGrantedEffectSupportActiveSkill(effect, active) then
+			local clash = false
+			for _, f in ipairs(gemFamilies(gemData)) do
+				if taken[f] then
+					clash = true
+				end
+			end
+			if not clash then
+				list[#list + 1] = { id = gemId, name = gemData.name, lineage = effect.isLineage and true or nil }
+			end
+		end
+	end
+	table.sort(list, function(a, b) return a.name < b.name end)
+	return list
+end
+
+-- Passives whose name contains the text, with how many points they cost from the tree
+-- as it is. Notables and keystones first.
+local function searchPassives(req)
+	local text = type(req.text) == "string" and req.text:lower() or ""
+	if #text < 2 then
+		return { passives = { } }
+	end
+	local list = { }
+	for id, node in pairs(build.spec.nodes) do
+		local name = node.dn
+		if name and not node.ascendancyName and node.type ~= "ClassStart" and node.type ~= "Mastery"
+			and name:lower():find(text, 1, true) then
+			list[#list + 1] = {
+				id = id, name = name, kind = node.type, allocated = node.alloc and true or false,
+				cost = (not node.alloc and node.path) and #node.path or nil,
+				stats = node.sd,
+			}
+		end
+	end
+	local rank = { Keystone = 0, Notable = 1 }
+	table.sort(list, function(a, b)
+		local ra, rb = rank[a.kind] or 2, rank[b.kind] or 2
+		if ra ~= rb then
+			return ra < rb
+		end
+		if (a.cost or 999) ~= (b.cost or 999) then
+			return (a.cost or 999) < (b.cost or 999)
+		end
+		return a.name < b.name
+	end)
+	local top = { }
+	for i = 1, math.min(25, #list) do
+		top[i] = list[i]
+	end
+	return { passives = top }
+end
+
+local function listSupports(req)
+	return { supports = fittingSupports(groupAt(req.group)) }
+end
+
+local function addSupport(req)
+	local group = groupAt(req.group)
+	local gemData = build.data.gems[req.gemId]
+	if not gemData or not gemData.grantedEffect or not gemData.grantedEffect.support then
+		error("That support gem is not in Path of Building's data.", 0)
+	end
+	group.gemList[#group.gemList + 1] = {
+		nameSpec = gemData.name, gemId = gemData.id, skillId = gemData.grantedEffectId, gemData = gemData,
+		level = build.skillsTab:ProcessGemLevel(gemData) or 1, quality = 0, enabled = true,
+		enableGlobal1 = true, enableGlobal2 = true, count = 1, corruptLevel = 0, corrupted = false,
+		statSet = { }, statSetCalcs = { },
+	}
+	build.skillsTab:ProcessSocketGroup(group)
+	return edited()
 end
 
 local function mainGroup()
@@ -702,7 +952,7 @@ function handlers.alloc(req)
 	build.spec:AllocNode(node)
 	build.spec:AddUndoState()
 	recalc()
-	return info()
+	return withSummary(info())
 end
 
 function handlers.dealloc(req)
@@ -712,7 +962,7 @@ function handlers.dealloc(req)
 		build.spec:AddUndoState()
 		recalc()
 	end
-	return info()
+	return withSummary(info())
 end
 
 function handlers.summary()
@@ -723,6 +973,14 @@ handlers.from_planner = fromPlanner
 handlers.explore_passives = explorePassives
 handlers.explore_supports = exploreSupports
 handlers.apply_support = applySupport
+handlers.explore_ascendancy = exploreAscendancy
+handlers.explore_respec = exploreRespec
+handlers.set_level = setLevel
+handlers.set_main = setMain
+handlers.remove_gem = removeGem
+handlers.list_supports = listSupports
+handlers.search_passives = searchPassives
+handlers.add_support = addSupport
 
 function handlers.classes()
 	local list = { }

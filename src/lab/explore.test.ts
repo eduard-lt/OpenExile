@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { brokenText, freeBranchName, gainText, makeGoal, pathText, planNote, swapNote } from "./explore.ts";
+import { brokenText, freeBranchName, gainText, makeGoal, pathText, planNote, respecNote, swapNote } from "./explore.ts";
 
 test("limits come from the build's current stats", () => {
   const now = { FireResist: 75, ColdResist: 60.4, LightningResist: 80, Life: 4210.7 };
@@ -32,6 +32,11 @@ test("results are worded", () => {
     { id: 2, name: "Spell Damage", path: ["Spell Damage"], cost: 1, gain: 10, value: 140, broken: [] },
   ];
   assert.equal(planNote("Damage of the main skill", picks, 100), "Explorer: 3 points for damage of the main skill (+40.0%): Raw Power, Spell Damage");
+  assert.equal(planNote("Life", picks.slice(1), 100, true), "Explorer: 1 ascendancy point for life (+10.0%): Spell Damage");
+  assert.equal(
+    respecNote("Toughness", [{ id: 9, name: "Cast Speed", passives: ["Cast Speed"], cost: 1, loss: 2 }], picks.slice(1), 100, 125),
+    "Explorer: moved 1 point for toughness (+25.0%): out Cast Speed; in Spell Damage",
+  );
   assert.equal(
     swapNote({ group: 1, slot: 2, from: "Brutality I", to: "Sandstorm", gemId: "x", value: 0, gain: 5, broken: [] }, 50),
     "Explorer: Sandstorm instead of Brutality I (+10.0%)",

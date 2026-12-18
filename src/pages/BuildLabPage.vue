@@ -42,7 +42,9 @@ import {
   makeGoal,
   pathText,
   planNote,
+  respecNote,
   swapNote,
+  type RemovedPick,
   type PassiveCandidate,
   type PassivePick,
   type SupportSwap,
@@ -328,12 +330,21 @@ const SOURCE_TEXT: Record<VersionSource, string> = {
   paste: "pasted",
   merge: "merged",
   explorer: "explorer",
+  edit: "edited here",
 };
 
 // ---- Explorer ----
 
+type PlanKind = "passives" | "ascendancy" | "respec";
+
 interface PassiveReply {
+  kind: PlanKind;
   start: number;
+  finish?: number;
+  removed?: RemovedPick[];
+  pointsFreed?: number;
+  improved?: boolean;
+  ascendancy?: string;
   plan: PassivePick[];
   firstRound: PassiveCandidate[];
   pointsSpent: number;
@@ -354,6 +365,7 @@ const goalStat = ref("CombinedDPS");
 const keepResists = ref(true);
 const keepLife = ref(true);
 const points = ref(5);
+const movePoints = ref(5);
 const depth = ref(3);
 const passiveResult = ref<PassiveReply & { versionId: string }>();
 const supportResult = ref<SupportReply & { versionId: string }>();
@@ -378,22 +390,36 @@ function currentGoal(v: Version) {
   return makeGoal(goalStat.value, { keepResists: keepResists.value, keepLife: keepLife.value }, v.stats);
 }
 
-function explorePassives() {
-  void run("Trying passives in Path of Building… (up to a minute)", async () => {
+const PLAN_WAIT: Record<PlanKind, string> = {
+  passives: "Trying passives in Path of Building… (up to a minute)",
+  ascendancy: "Trying ascendancy passives…",
+  respec: "Taking back weak passives and spending the points again… (up to a minute)",
+};
+
+function explorePlan(kind: PlanKind) {
+  editing.value = undefined;
+  void run(PLAN_WAIT[kind], async () => {
     const v = await openHead();
-    const reply = await invoke<PassiveReply>("pob_explore_passives", {
+    const count = kind === "respec" ? movePoints.value : points.value;
+    const reply = await invoke<Omit<PassiveReply, "kind">>("pob_explore", {
+      kind,
       goal: currentGoal(v),
-      points: Math.max(1, Math.min(40, Math.round(points.value))),
+      points: kind === "ascendancy" ? null : Math.max(1, Math.min(40, Math.round(count))),
       depth: Math.max(1, Math.min(6, Math.round(depth.value))),
     });
-    passiveResult.value = { ...reply, versionId: v.id };
+    passiveResult.value = { ...reply, kind, versionId: v.id };
   });
 }
 
+function planGain(r: PassiveReply): number {
+  return r.kind === "respec" ? (r.finish ?? r.start) - r.start : r.plan.reduce((n, p) => n + p.gain, 0);
+}
+
 function exploreSupports() {
+  editing.value = undefined;
   void run("Trying support gems in Path of Building…", async () => {
     const v = await openHead();
-    const reply = await invoke<SupportReply>("pob_explore_supports", { goal: currentGoal(v) });
+    const reply = await invoke<SupportReply>("pob_explore", { kind: "supports", goal: currentGoal(v) });
     supportResult.value = { ...reply, versionId: v.id };
   });
 }
@@ -412,7 +438,11 @@ function savePlan(onBranch: boolean) {
   const r = passiveResult.value;
   if (!r?.result) return;
   void run("Saving…", async () => {
-    await saveResult(r.result!, planNote(goalLabel.value, r.plan, r.start), onBranch);
+    const note =
+      r.kind === "respec"
+        ? respecNote(goalLabel.value, r.removed ?? [], r.plan, r.start, r.finish ?? r.start)
+        : planNote(goalLabel.value, r.plan, r.start, r.kind === "ascendancy");
+    await saveResult(r.result!, note, onBranch);
     passiveResult.value = undefined;
   });
 }
@@ -420,6 +450,7 @@ function savePlan(onBranch: boolean) {
 function useSwap(swap: SupportSwap, onBranch: boolean) {
   const r = supportResult.value;
   if (!r) return;
+  editing.value = undefined;
   void run("Saving…", async () => {
     await openHead();
     const reply = await invoke<EngineReply & { xml: string }>("pob_apply_support", { group: swap.group, slot: swap.slot, gemId: swap.gemId });
@@ -427,6 +458,123 @@ function useSwap(swap: SupportSwap, onBranch: boolean) {
     supportResult.value = undefined;
   });
 }
+
+// ---- Editing (step 2): changes made in the engine, saved as one version ----
+
+interface PassiveHit {
+  id: number;
+  name: string;
+  kind: string;
+  allocated: boolean;
+  cost?: number;
+  stats?: string[];
+}
+
+const editing = ref<{ versionId: string; base: Version; reply: EngineReply; changes: string[] }>();
+const editLevel = ref(1);
+const supportLists = ref<Record<number, { id: string; name: string; lineage?: boolean }[]>>({});
+const supportPick = ref<Record<number, string>>({});
+const passiveSearch = ref("");
+const passiveHits = ref<PassiveHit[]>([]);
+const editNote = ref("");
+
+watch(selectedId, () => (editing.value = undefined));
+
+function startEditing() {
+  passiveResult.value = undefined;
+  supportResult.value = undefined;
+  void run("Opening the version in Path of Building…", async () => {
+    const v = head.value;
+    const b = build.value;
+    if (!v || !b) return;
+    const xml = await invoke<string>("lab_read_xml", { id: b.id, version: v.id });
+    const reply = await invoke<EngineReply>("pob_load_xml", { xml });
+    editing.value = { versionId: v.id, base: v, reply, changes: [] };
+    editLevel.value = reply.level ?? v.level ?? 1;
+    supportLists.value = {};
+    supportPick.value = {};
+    passiveHits.value = [];
+    editNote.value = "";
+  });
+}
+
+async function edit(action: string, args: Record<string, unknown>, change: string) {
+  const e = editing.value;
+  if (!e) return;
+  await run("Calculating…", async () => {
+    const reply = await invoke<EngineReply>("pob_edit", { action, args });
+    editing.value = { ...e, reply, changes: [...e.changes, change] };
+    supportLists.value = {};
+    if (passiveSearch.value.trim().length >= 2) await searchPassives();
+  });
+}
+
+function setLevel() {
+  const level = Math.max(1, Math.min(100, Math.round(editLevel.value)));
+  void edit("set_level", { level }, `level ${level}`);
+}
+
+function setMainSkill(group: number, name: string) {
+  void edit("set_main", { group }, `main skill ${name}`);
+}
+
+function removeGem(group: number, slot: number, name: string) {
+  void edit("remove_gem", { group, slot }, `removed ${name}`);
+}
+
+async function loadSupports(group: number) {
+  await run("", async () => {
+    const reply = await invoke<{ supports: { id: string; name: string; lineage?: boolean }[] }>("pob_edit", { action: "list_supports", args: { group } });
+    supportLists.value = { ...supportLists.value, [group]: reply.supports };
+    supportPick.value = { ...supportPick.value, [group]: reply.supports[0]?.id ?? "" };
+  });
+}
+
+function addSupport(group: number) {
+  const id = supportPick.value[group];
+  const gem = supportLists.value[group]?.find((g) => g.id === id);
+  if (gem) void edit("add_support", { group, gemId: gem.id }, `added ${gem.name}`);
+}
+
+async function searchPassives() {
+  const text = passiveSearch.value.trim();
+  if (text.length < 2) {
+    passiveHits.value = [];
+    return;
+  }
+  const reply = await invoke<{ passives: PassiveHit[] }>("pob_edit", { action: "search_passives", args: { text } });
+  passiveHits.value = reply.passives;
+}
+
+function takePassive(hit: PassiveHit) {
+  void edit("alloc", { node: hit.id }, `took ${hit.name}`);
+}
+
+function dropPassive(hit: PassiveHit) {
+  void edit("dealloc", { node: hit.id }, `removed ${hit.name}`);
+}
+
+function saveEdits(onBranch: boolean) {
+  const e = editing.value;
+  let b = build.value;
+  if (!e || !b || !e.changes.length) return;
+  void run("Saving…", async () => {
+    const xml = await invoke<string>("pob_save_xml");
+    if (onBranch) b = branchFrom(b!, freeBranchName(Object.keys(b!.branches), "edit"), undefined, Date.now());
+    const vid = newId();
+    await invoke("lab_write_xml", { id: b!.id, version: vid, xml });
+    const note = editNote.value.trim() || `Edited: ${e.changes.join(", ")}`.slice(0, 200);
+    await save(commit(b!, snapshot(e.reply), vid, Date.now(), note, "edit"));
+    editing.value = undefined;
+  });
+}
+
+const editStats = computed(() => {
+  const e = editing.value;
+  if (!e) return [];
+  const now = { ...e.base, stats: e.reply.stats, summary: e.reply.summary } as Version;
+  return compare(e.base, now).stats.filter((s) => ["CombinedDPS", "FullDPS", "TotalEHP", "Life"].includes(s.key));
+});
 
 const staleResult = computed(
   () =>
@@ -607,6 +755,86 @@ onMounted(async () => {
       </ol>
     </Group>
 
+    <Group id="lab-edit" title="Edit">
+      <template #help>
+        Change the newest version of "{{ build.current }}" here and see the numbers move, then save
+        the changes as one version. For items, use Path of Building and paste the code above.
+      </template>
+      <Row v-if="!editing" label="Start">
+        <template #help>Opens the version in Path of Building's engine.</template>
+        <button type="button" class="btn btn-primary" :disabled="!!working || !engineReady" @click="startEditing">Edit this version</button>
+      </Row>
+      <template v-else>
+        <div class="pad live">
+          <span v-for="s in editStats" :key="s.key">
+            {{ s.label }} <strong>{{ s.to === undefined ? "–" : stat({ ...editing.base, stats: editing.reply.stats } as Version, s.key) }}</strong>
+            <span :class="{ good: s.better === true, bad: s.better === false }">{{ changeText(s) }}</span>
+          </span>
+        </div>
+
+        <Row label="Character level" for="lab-level">
+          <input id="lab-level" v-model.number="editLevel" class="input num" type="number" min="1" max="100" />
+          <button type="button" class="btn" :disabled="!!working" @click="setLevel">Set</button>
+        </Row>
+
+        <div class="pad skills">
+          <div v-for="(g, gi) in editing.reply.summary.skills" :key="gi" class="skill">
+            <div class="skill-head">
+              <strong>{{ g.label || g.gems.find((x) => !x.support)?.name || `Skill ${gi + 1}` }}</strong>
+              <span v-if="g.main" class="muted"> · main skill</span>
+              <button v-else type="button" class="btn btn-sm btn-quiet" :disabled="!!working" @click="setMainSkill(gi + 1, g.gems.find((x) => !x.support)?.name ?? `skill ${gi + 1}`)">Make main</button>
+            </div>
+            <ul>
+              <li v-for="(gem, si) in g.gems" :key="si">
+                <span :class="{ muted: gem.support }">{{ gem.name }}</span>
+                <button type="button" class="btn btn-sm btn-quiet" :aria-label="`Remove ${gem.name}`" :disabled="!!working" @click="removeGem(gi + 1, si + 1, gem.name)">Remove</button>
+              </li>
+            </ul>
+            <div class="add-support">
+              <button v-if="!supportLists[gi + 1]" type="button" class="btn btn-sm" :disabled="!!working" @click="loadSupports(gi + 1)">Add a support…</button>
+              <template v-else-if="supportLists[gi + 1].length">
+                <Select :value="supportPick[gi + 1]" :aria-label="`Support for skill ${gi + 1}`" @change="supportPick = { ...supportPick, [gi + 1]: ($event.target as HTMLSelectElement).value }">
+                  <option v-for="sup in supportLists[gi + 1]" :key="sup.id" :value="sup.id">{{ sup.name }}{{ sup.lineage ? " (lineage)" : "" }}</option>
+                </Select>
+                <button type="button" class="btn btn-sm" :disabled="!!working" @click="addSupport(gi + 1)">Add</button>
+              </template>
+              <span v-else class="muted">No support fits this skill.</span>
+            </div>
+          </div>
+        </div>
+
+        <Row label="Passives" for="lab-passive-search">
+          <template #help>Find a passive by name to take it (with the points on the way) or remove it.</template>
+          <input id="lab-passive-search" v-model="passiveSearch" class="input" placeholder="Lightning, Raw Power…" @input="searchPassives" />
+        </Row>
+        <ul v-if="passiveHits.length" class="pad hits">
+          <li v-for="h in passiveHits" :key="h.id">
+            <span>
+              <strong>{{ h.name }}</strong>
+              <span class="muted"> · {{ h.kind === "Normal" ? "small" : h.kind.toLowerCase() }}<template v-if="h.cost"> · {{ h.cost }} point{{ h.cost === 1 ? "" : "s" }}</template></span>
+              <span v-if="h.stats?.length" class="muted small"><br />{{ h.stats.join(" · ") }}</span>
+            </span>
+            <button v-if="h.allocated" type="button" class="btn btn-sm btn-quiet" :disabled="!!working" @click="dropPassive(h)">Remove</button>
+            <button v-else-if="h.cost" type="button" class="btn btn-sm" :disabled="!!working" @click="takePassive(h)">Take</button>
+            <span v-else class="muted small">out of reach</span>
+          </li>
+        </ul>
+
+        <Row label="Save" for="lab-edit-note">
+          <template #help>
+            <template v-if="editing.changes.length">Changes: {{ editing.changes.join(", ") }}.</template>
+            <template v-else>No changes yet.</template>
+          </template>
+          <input id="lab-edit-note" v-model="editNote" class="input" maxlength="200" placeholder="What changed (optional)" />
+        </Row>
+        <div class="pad acts">
+          <button type="button" class="btn btn-primary" :disabled="!!working || !editing.changes.length" @click="saveEdits(false)">Save on {{ build.current }}</button>
+          <button type="button" class="btn" :disabled="!!working || !editing.changes.length" @click="saveEdits(true)">Save on a new branch</button>
+          <button type="button" class="btn btn-quiet" :disabled="!!working" @click="editing = undefined">Cancel</button>
+        </div>
+      </template>
+    </Group>
+
     <Group id="lab-explore" title="Explorer">
       <template #help>
         Path of Building tries changes on the newest version of "{{ build.current }}" and ranks them
@@ -635,7 +863,19 @@ onMounted(async () => {
           {{ depth }} away), until the points are spent.
         </template>
         <input id="lab-points" v-model.number="points" class="input num" type="number" min="1" max="40" aria-label="Points to spend" />
-        <button type="button" class="btn btn-primary" :disabled="!!working || !engineReady" @click="explorePassives">Find passives</button>
+        <button type="button" class="btn btn-primary" :disabled="!!working || !engineReady" @click="explorePlan('passives')">Find passives</button>
+      </Row>
+      <Row label="Ascendancy points">
+        <template #help>Plans the ascendancy points this version has left, best first.</template>
+        <button type="button" class="btn" :disabled="!!working || !engineReady" @click="explorePlan('ascendancy')">Find ascendancy</button>
+      </Row>
+      <Row label="Move spent points" for="lab-move">
+        <template #help>
+          Takes back the passives that give the least for your goal and spends those points again.
+          Shown only if the result is better.
+        </template>
+        <input id="lab-move" v-model.number="movePoints" class="input num" type="number" min="1" max="30" aria-label="Points to move" />
+        <button type="button" class="btn" :disabled="!!working || !engineReady" @click="explorePlan('respec')">Find a better layout</button>
       </Row>
       <Row label="Support gems">
         <template #help>Tries every support that fits the main skill in each support slot.</template>
@@ -646,20 +886,37 @@ onMounted(async () => {
 
       <div v-if="passiveResult" class="results">
         <h3>
-          Passive plan: {{ passiveResult.pointsSpent }} point{{ passiveResult.pointsSpent === 1 ? "" : "s" }},
-          {{ goalLabel.toLowerCase() }}
-          {{ gainText(passiveResult.plan.reduce((n, p) => n + p.gain, 0), passiveResult.start) }}
+          <template v-if="passiveResult.kind === 'respec'">Moved {{ passiveResult.pointsFreed }} points</template>
+          <template v-else-if="passiveResult.kind === 'ascendancy'">{{ passiveResult.ascendancy }}: {{ passiveResult.pointsSpent }} ascendancy point{{ passiveResult.pointsSpent === 1 ? "" : "s" }}</template>
+          <template v-else>Passive plan: {{ passiveResult.pointsSpent }} point{{ passiveResult.pointsSpent === 1 ? "" : "s" }}</template>,
+          {{ goalLabel.toLowerCase() }} {{ gainText(planGain(passiveResult), passiveResult.start) }}
         </h3>
-        <p v-if="!passiveResult.plan.length" class="muted">
+        <p v-if="passiveResult.kind === 'respec' && !passiveResult.improved" class="muted">
+          No better layout found: every passive taken back cost more than the points bought back.
+        </p>
+        <p v-else-if="!passiveResult.plan.length" class="muted">
           No passive within reach improves this goal<template v-if="keepResists || keepLife"> without breaking a limit</template>.
         </p>
-        <ol v-else class="plan">
-          <li v-for="p in passiveResult.plan" :key="p.id">
-            <strong>{{ p.name }}</strong>
-            <span class="muted"> · {{ p.cost }} point{{ p.cost === 1 ? "" : "s" }}<template v-if="p.cost > 1">: {{ pathText(p.path) }}</template></span>
-            <span class="good gain">{{ gainText(p.gain, passiveResult.start) }}</span>
-          </li>
-        </ol>
+        <template v-else>
+          <template v-if="passiveResult.removed?.length">
+            <p class="sub">Take back</p>
+            <ul class="plan">
+              <li v-for="r in passiveResult.removed" :key="r.id" class="remove">
+                {{ r.passives.join(", ") }}
+                <span class="muted"> · {{ r.cost }} point{{ r.cost === 1 ? "" : "s" }}</span>
+                <span class="gain">{{ gainText(-r.loss, passiveResult.start) }}</span>
+              </li>
+            </ul>
+            <p class="sub">Spend on</p>
+          </template>
+          <ol class="plan">
+            <li v-for="p in passiveResult.plan" :key="p.id">
+              <strong>{{ p.name }}</strong>
+              <span class="muted"> · {{ p.cost }} point{{ p.cost === 1 ? "" : "s" }}<template v-if="p.cost > 1">: {{ pathText(p.path) }}</template></span>
+              <span class="good gain">{{ gainText(p.gain, passiveResult.start) }}</span>
+            </li>
+          </ol>
+        </template>
         <p class="muted small">
           {{ passiveResult.tried.toLocaleString("en") }} tries<template v-if="passiveResult.timedOut">, stopped at the time limit</template>.
         </p>
@@ -980,6 +1237,72 @@ onMounted(async () => {
 
 .gain {
   margin-left: var(--s2);
+}
+
+.sub {
+  margin: var(--s2) 0 var(--s1);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.live {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s5);
+  padding-top: var(--s3);
+  font-variant-numeric: tabular-nums;
+}
+
+.live span span {
+  margin-left: var(--s1);
+}
+
+.skills {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--s3);
+  padding-top: var(--s3);
+}
+
+.skill {
+  border: 1px solid var(--grain);
+  border-radius: var(--radius);
+  padding: var(--s2) var(--s3);
+}
+
+.skill-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.skill ul,
+.hits {
+  list-style: none;
+  margin: var(--s1) 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.skill li,
+.hits li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.hits {
+  padding: 0 var(--s4) var(--s3);
+}
+
+.add-support {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  margin-top: var(--s1);
 }
 
 .small {

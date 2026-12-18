@@ -27,7 +27,7 @@ export interface Summary {
   items: { slot: string; name: string; rarity?: string; unsupported?: number }[];
 }
 
-export type VersionSource = "code" | "link" | "guide" | "blank" | "paste" | "merge" | "explorer";
+export type VersionSource = "code" | "link" | "guide" | "blank" | "paste" | "merge" | "explorer" | "edit";
 
 export interface Version {
   id: string;

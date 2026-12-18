@@ -306,17 +306,40 @@ async fn explore(handle: AppHandle, cmd: &'static str, mut args: Value) -> Resul
         .map_err(|e| e.to_string())?
 }
 
-/// Build lab explorer: the best next passives for a goal, as a plan of picks. The open
-/// build is left as it was; the plan's build comes back as XML.
+/// Build lab explorer. `kind`: "passives" (next points), "supports" (swaps on the main
+/// skill), "ascendancy" (ascendancy points left) or "respec" (move spent points). Plans
+/// leave the open build as it was and carry the planned build as XML.
 #[tauri::command]
-pub async fn pob_explore_passives(handle: AppHandle, goal: Value, points: u32, depth: u32) -> Result<Value, String> {
-    explore(handle, "explore_passives", json!({ "goal": goal, "points": points, "depth": depth })).await
+pub async fn pob_explore(handle: AppHandle, kind: String, goal: Value, points: Option<u32>, depth: Option<u32>) -> Result<Value, String> {
+    let cmd = match kind.as_str() {
+        "passives" => "explore_passives",
+        "supports" => "explore_supports",
+        "ascendancy" => "explore_ascendancy",
+        "respec" => "explore_respec",
+        _ => return Err(format!("Unknown kind of search: {kind}")),
+    };
+    explore(handle, cmd, json!({ "goal": goal, "points": points, "depth": depth })).await
 }
 
-/// Build lab explorer: support gems that would do better on the main skill.
+/// Small edits to the open build (build lab step 2). Each reply carries the new stats and
+/// summary; `pob_save_xml` stores the result.
 #[tauri::command]
-pub async fn pob_explore_supports(handle: AppHandle, goal: Value) -> Result<Value, String> {
-    explore(handle, "explore_supports", json!({ "goal": goal })).await
+pub async fn pob_edit(handle: AppHandle, action: String, args: Value) -> Result<Value, String> {
+    let cmd = match action.as_str() {
+        "set_level" => "set_level",
+        "set_main" => "set_main",
+        "remove_gem" => "remove_gem",
+        "list_supports" => "list_supports",
+        "add_support" => "add_support",
+        "search_passives" => "search_passives",
+        "alloc" => "alloc",
+        "dealloc" => "dealloc",
+        _ => return Err(format!("Unknown edit: {action}")),
+    };
+    if !args.is_object() {
+        return Err("Edits need their details.".into());
+    }
+    engine_call(handle, cmd, args).await
 }
 
 /// Puts one support gem in place of another in the open build.

@@ -111,11 +111,27 @@ export function pathText(path: string[]): string {
 }
 
 /** The note for a version saved from a passive plan. */
-export function planNote(goalLabel: string, picks: PassivePick[], start: number): string {
+export function planNote(goalLabel: string, picks: PassivePick[], start: number, ascendancy = false): string {
   const points = picks.reduce((n, p) => n + p.cost, 0);
   const gain = picks.reduce((n, p) => n + p.gain, 0);
   const notables = picks.map((p) => p.name);
-  return `Explorer: ${points} point${points === 1 ? "" : "s"} for ${goalLabel.toLowerCase()} (${gainText(gain, start)}): ${notables.join(", ")}`.slice(0, 200);
+  return `Explorer: ${points} ${ascendancy ? "ascendancy " : ""}point${points === 1 ? "" : "s"} for ${goalLabel.toLowerCase()} (${gainText(gain, start)}): ${notables.join(", ")}`.slice(0, 200);
+}
+
+export interface RemovedPick {
+  id: number;
+  name: string;
+  passives: string[];
+  cost: number;
+  loss: number;
+}
+
+/** The note for a version where spent points were moved. */
+export function respecNote(goalLabel: string, removed: RemovedPick[], picks: PassivePick[], start: number, finish: number): string {
+  const moved = removed.reduce((n, r) => n + r.cost, 0);
+  const out = removed.map((r) => r.name).join(", ");
+  const into = picks.map((p) => p.name).join(", ");
+  return `Explorer: moved ${moved} point${moved === 1 ? "" : "s"} for ${goalLabel.toLowerCase()} (${gainText(finish - start, start)}): out ${out}; in ${into}`.slice(0, 200);
 }
 
 export function swapNote(swap: SupportSwap, start: number): string {
