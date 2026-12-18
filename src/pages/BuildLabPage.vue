@@ -4,7 +4,7 @@
 // with a note; try ideas on branches; compare any two versions with Path of Building's
 // numbers. Scores per version and the explorer come in the next steps.
 import { invoke } from "@tauri-apps/api/core";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { parseBuild } from "../build/build-file.ts";
 import { loadLibrary, STORE } from "../build/tracker.ts";
 import {
@@ -49,7 +49,10 @@ import {
   type PassivePick,
   type SupportSwap,
 } from "../lab/explore.ts";
+import { LAB_CHANGED, setLabEditing } from "../lab/mcp-tools.ts";
 import type { PobStatus } from "../planner/engine.ts";
+import type { Settings } from "../settings.ts";
+import LabAiGroup from "./LabAiGroup.vue";
 import ConfirmButton from "../ui/ConfirmButton.vue";
 import EmptyState from "../ui/EmptyState.vue";
 import Group from "../ui/Group.vue";
@@ -59,7 +62,8 @@ import Row from "../ui/Row.vue";
 import Select from "../ui/Select.vue";
 import Toggle from "../ui/Toggle.vue";
 
-const emit = defineEmits<{ navigate: [page: string] }>();
+defineProps<{ settings: Settings }>();
+const emit = defineEmits<{ navigate: [page: string]; saveAi: [ai: Settings["ai"]] }>();
 
 /** What the engine replies to load_xml and from_planner. */
 interface EngineReply {
@@ -331,6 +335,7 @@ const SOURCE_TEXT: Record<VersionSource, string> = {
   merge: "merged",
   explorer: "explorer",
   edit: "edited here",
+  ai: "proposed by an AI",
 };
 
 // ---- Explorer ----
@@ -479,6 +484,8 @@ const passiveHits = ref<PassiveHit[]>([]);
 const editNote = ref("");
 
 watch(selectedId, () => (editing.value = undefined));
+// The AI connection waits while the player edits, so it does not swap the build under them.
+watch(editing, (e) => setLabEditing(!!e), { immediate: true });
 
 function startEditing() {
   passiveResult.value = undefined;
@@ -582,7 +589,16 @@ const staleResult = computed(
     (supportResult.value && supportResult.value.versionId !== head.value?.id),
 );
 
+// An AI saved a version through the AI connection.
+const reload = () => void load().catch((reason) => (error.value = String(reason)));
+
+onUnmounted(() => {
+  window.removeEventListener(LAB_CHANGED, reload);
+  setLabEditing(false);
+});
+
 onMounted(async () => {
+  window.addEventListener(LAB_CHANGED, reload);
   try {
     pob.value = await invoke<PobStatus>("pob_status");
     folder.value = await invoke<string>("lab_folder");
@@ -1020,6 +1036,8 @@ onMounted(async () => {
       </div>
     </Group>
   </template>
+
+  <LabAiGroup :settings="settings" @save="emit('saveAi', $event)" />
 </template>
 
 <style scoped>

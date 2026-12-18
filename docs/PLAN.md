@@ -885,8 +885,24 @@ layout overlay and hotkey editor, UI customization, tips.
   Results save as a new version on the branch or on a new "explorer" branch. Cloud timing
   (PoB 0.26.0): a 40-point plan in about 5 s, 466 support swaps in about 2 s; a swap's
   predicted DPS matched the build after applying it. Lineage supports are marked as rare.
-- Next: step 2 (edit gems, items and level in the app; scores on every version are already
-  there), explorer for ascendancy and swaps of spent points, then step 4 (MCP server).
+- Step 2 built 2026-12-18: **Edit** on the Build lab page: level, main skill, remove a gem,
+  add a support that fits (one per gem family), find a passive by name and take it (with
+  the points on the way) or remove it; live numbers; saved as one version. Items stay in
+  Path of Building (paste a new code). Explorer also plans the **ascendancy** points left and
+  **moves spent points** (takes back the weakest passives, spends the points again, keeps
+  the move only if the goal improves).
+- Step 4 built 2026-12-18: **Connect an AI** on the Build lab page. Off by default. An MCP
+  server ("Streamable HTTP", JSON replies only) on `127.0.0.1`, port 39217 by default,
+  with a random secret token; requests with an `Origin` header (web pages) or a Host other
+  than this PC are refused. Tools: list_builds, get_build, compare_versions, explore,
+  try_changes, fitting_supports, search_passives, save_proposal. The tools run in the main
+  window with the lab's own code (`src/lab/mcp-tools.ts`), one call at a time; they wait
+  while the player is editing a version. An AI can only add a version, by default on a new
+  "ai" branch, marked "proposed by an AI"; it cannot delete or switch the player's branch.
+  Setup snippets for Claude Code (`claude mcp add --transport http`), Claude Desktop
+  (`mcp-remote`) and other apps. Checked in the cloud with the official MCP TypeScript SDK
+  and mcp-remote against the protocol code.
+- Next: step 5 (AI chat inside the app with the player's own key), then step 6.
 
 ### Later (needs a server or more research)
 

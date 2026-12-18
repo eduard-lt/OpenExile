@@ -59,3 +59,22 @@ was checked in a browser with made-up data. Not tested on Windows or with a real
       how many lines are not counted.
 - [ ] DPS for an Impale build is lower than in game (PoB does not count Impale yet). Note
       what you see.
+
+## Connect an AI (step 4)
+
+1. Build lab, bottom: turn on **Allow AI apps on this PC**. The line under it should say
+   "Listening on http://127.0.0.1:39217/mcp". If it names a port problem, pick another port.
+2. Claude Code: copy the first setup, run it in a terminal, then `claude mcp list` should
+   show `openexile` as connected. Claude Desktop: paste the second setup into its config,
+   restart it, and look for the openexile tools in the tools menu.
+3. Ask: "List my builds in OpenExile." Then: "Find 5 passive points for more damage on
+   <build> and keep resistances." It should call explore and quote Path of Building's
+   numbers. Ask it to save: a new branch "ai" appears in the build, its version marked
+   "proposed by an AI", and your current branch stays selected.
+4. While you are in **Edit** on the Build lab page, ask the AI for anything with the
+   engine: it should say you are editing and wait.
+5. Press **New secret**: the AI app should now fail with "Missing or wrong token" until you
+   copy the setup again.
+6. In a browser, open http://127.0.0.1:39217/mcp: it must not show your builds (you get
+   "Missing or wrong token" or "Only POST").
+7. Turn the switch off: the AI app can no longer connect.
