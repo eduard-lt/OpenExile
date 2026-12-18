@@ -43,6 +43,8 @@ export interface Settings {
   economy: { starred: Starred[]; unit: string };
   /** Favours worth this many Divine Orbs or more are framed (src-tauri/src/settings.rs `Ritual`). */
   ritual: { highlightAbove: number };
+  /** Skill tree planner (src-tauri/src/settings.rs `Planner`). */
+  planner: { autoUpdate: boolean };
 }
 
 export interface Status {

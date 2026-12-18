@@ -822,6 +822,38 @@ layout overlay and hotkey editor, UI customization, tips.
 - Later, if wanted: PoB codes (both sites offer them; they carry full items), level read
   from the game log (needs a RULES.md decision), names for the other ascendancy ids.
 
+#### Skill tree planner (owner's choice, 2026-12-17)
+
+- Owner picked: **Path of Building PoE2 as a hidden calculation engine, with our own tree
+  view** in Vue. Rejected: only handing codes to an installed PoB (no planner in the app),
+  our own calculator (years behind PoB), and PoB inside the Rust process (a PoB crash or
+  hang would take the app down).
+- The engine is PoB's own headless mode run by `luajit.exe` as a child process. Our bridge
+  script (`src-tauri/pob/bridge.lua`) talks JSON lines over stdin/stdout. Tested in the
+  cloud 2026-12-17 with PoB v0.26.0: starts in about 2 s, allocating a node and
+  recalculating takes about 50 ms.
+- PoB is **not bundled**. On first use the app downloads PoB's release files from PoB's
+  GitHub (`master` branch, the same files PoB's own updater uses) into
+  `%APPDATA%\io.github.eduard-lt.openexile\pob\<version>`. Only the newest passive tree is
+  fetched.
+- **Updates without an app update:** the app reads PoB's `manifest.xml` (version plus a
+  SHA-1 per file), downloads only changed files, checks every checksum, and starts the new
+  copy once (blank build, one calculation) before switching to it. The previous copy stays
+  as a fallback. Auto-update can be turned off on the page.
+- We ship only `luajit.exe`, `lua51.dll` (built in CI from the LuaJIT commit PoB pins, which
+  supports PoB's `+=`) and `lua-utf8.dll`. PoB's own Windows runtime is not used.
+- Licence: PoB is MIT (its LICENSE.md is downloaded with it; `base64.lua` inside it is LGPL
+  and stays a separate file). Tree art and data belong to GGG. The page credits "Path of
+  Building Community".
+- Step 1 built 2026-12-17: page **Skill tree** (Builds group) downloads PoB, updates it
+  (setting `planner.autoUpdate`, on by default; the first download waits for a click),
+  goes back to the previous copy, and tries the engine with a blank build or a pasted PoB
+  code. Rust: `pob.rs` (commands), `pob_manifest.rs`, `pob_install.rs`, `pob_engine.rs`,
+  `pob_code.rs`. Checklist: [SKILL-TREE-TEST.md](SKILL-TREE-TEST.md).
+- Steps, each its own PR: (1) PoB download, self-update and engine helper; (2) tree view;
+  (3) PoB code import and export; (4) optional AI helper tools. Study:
+  [Skill tree planner study](https://claude.ai/artifact/VejPVCSisHvYpou1ARPcQT).
+
 ### Later (needs a server or more research)
 
 Community crafts (browse, search, rate, import, replay), service board, speedrun
