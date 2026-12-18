@@ -1,0 +1,372 @@
+//! OpenExile as an MCP server (build lab step 4): the protocol part, without Tauri so it can
+//! be tested anywhere. `mcp_server` does the networking and hands tool calls to the app.
+//!
+//! MCP ("Model Context Protocol") is the standard way AI apps such as Claude Desktop,
+//! Claude Code, Codex, opencode and pi use tools. We speak its "Streamable HTTP" transport
+//! in its simplest form: one JSON-RPC message per POST to `/mcp`, answered with JSON.
+//! Spec: https://modelcontextprotocol.io/specification/2025-06-18/basic/transports
+
+use serde_json::{json, Value};
+
+pub const PROTOCOL_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
+
+/// Largest request body accepted. Tool arguments are small.
+pub const MAX_BODY: usize = 1_000_000;
+
+const INSTRUCTIONS: &str = "OpenExile is a Path of Exile 2 companion app on the player's PC. These tools read \
+the player's builds in OpenExile's Build lab and test changes with Path of Building's engine. \
+Path of Building does the maths: never estimate damage or defence yourself, call a tool. \
+Builds have versions and branches like git. Nothing is changed until save_proposal is called, \
+and saving only adds a version (or a branch); it never deletes anything. \
+Path of Building does not model everything (for example Impale in PoE2): mention the \
+build's warnings when you report numbers. The tools never touch the game.";
+
+fn goal_schema() -> Value {
+    json!({
+        "type": "string",
+        "enum": ["CombinedDPS", "FullDPS", "TotalEHP", "Life"],
+        "description": "What to improve: CombinedDPS (main skill damage), FullDPS (all skills), TotalEHP (effective life against all hits) or Life."
+    })
+}
+
+/// The tools the app offers. The app (src/lab/mcp-tools.ts) carries them out.
+pub fn tools() -> Value {
+    json!([
+        {
+            "name": "list_builds",
+            "description": "Lists the player's builds in the Build lab: id, name, class, branches and the newest version's main numbers.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "get_build",
+            "description": "One build in detail: the history of a branch (notes and numbers per version) and the newest version's class, level, skills with their support gems, items, notable passives, stats and what Path of Building cannot model.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "build_id": { "type": "string" },
+                    "branch": { "type": "string", "description": "Branch name; the build's current branch if left out." }
+                },
+                "required": ["build_id"]
+            }
+        },
+        {
+            "name": "compare_versions",
+            "description": "What changed between two versions of a build (ids from get_build): passives, skills, supports, items and stats.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "build_id": { "type": "string" },
+                    "from_version": { "type": "string" },
+                    "to_version": { "type": "string" }
+                },
+                "required": ["build_id", "from_version", "to_version"]
+            }
+        },
+        {
+            "name": "explore",
+            "description": "Lets Path of Building search for improvements on the newest version of a branch. kind: 'passives' plans the next points; 'supports' ranks support gem swaps for the main skill (keep one with try_changes swap_support); 'ascendancy' plans the ascendancy points left; 'respec' moves spent points to better ones. Returns the results and, for a plan, a proposal_id that save_proposal can store. Takes up to a minute.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "build_id": { "type": "string" },
+                    "kind": { "type": "string", "enum": ["passives", "supports", "ascendancy", "respec"] },
+                    "goal": goal_schema(),
+                    "points": { "type": "integer", "minimum": 1, "maximum": 40, "description": "Passive points to spend (passives) or move (respec). Default 5." },
+                    "keep_resists": { "type": "boolean", "description": "Keep fire, cold and lightning resistance at 75% (or where they are). Default true." },
+                    "keep_life": { "type": "boolean", "description": "Do not lower life. Default true." },
+                    "branch": { "type": "string" }
+                },
+                "required": ["build_id", "kind", "goal"]
+            }
+        },
+        {
+            "name": "try_changes",
+            "description": "Applies changes to the newest version of a branch in Path of Building, without saving, and returns the new numbers next to the old ones plus a proposal_id. Actions: {action:'add_support', skill, gem} (gem name from fitting_supports), {action:'swap_support', skill, from, to} (as listed by explore 'supports'), {action:'remove_gem', skill, gem}, {action:'set_main_skill', skill}, {action:'take_passive', passive} (by name; the points on the way are taken too), {action:'remove_passive', passive}, {action:'set_level', level}. skill is the 1-based skill number from get_build, or the active gem's name.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "build_id": { "type": "string" },
+                    "branch": { "type": "string" },
+                    "changes": { "type": "array", "items": { "type": "object" }, "minItems": 1, "maxItems": 20 }
+                },
+                "required": ["build_id", "changes"]
+            }
+        },
+        {
+            "name": "fitting_supports",
+            "description": "Support gems that Path of Building says can support a skill of the newest version (one of each gem family).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "build_id": { "type": "string" },
+                    "skill": { "type": ["integer", "string"], "description": "1-based skill number or the active gem's name; the main skill if left out." },
+                    "branch": { "type": "string" }
+                },
+                "required": ["build_id"]
+            }
+        },
+        {
+            "name": "search_passives",
+            "description": "Finds passives by name on the tree of the newest version: whether they are taken, what they do, and how many points they cost from the tree as it is.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "build_id": { "type": "string" },
+                    "text": { "type": "string", "minLength": 2 },
+                    "branch": { "type": "string" }
+                },
+                "required": ["build_id", "text"]
+            }
+        },
+        {
+            "name": "save_proposal",
+            "description": "Saves a proposal from explore or try_changes as a new version of the build. new_branch (default true) puts it on a new branch so the player's main build is untouched; the player can make it the main build later.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "proposal_id": { "type": "string" },
+                    "note": { "type": "string", "description": "What changed and why, in a sentence." },
+                    "new_branch": { "type": "boolean" },
+                    "branch_name": { "type": "string" }
+                },
+                "required": ["proposal_id"]
+            }
+        }
+    ])
+}
+
+pub fn tool_names() -> Vec<String> {
+    tools()
+        .as_array()
+        .map(|list| list.iter().filter_map(|t| t["name"].as_str().map(str::to_string)).collect())
+        .unwrap_or_default()
+}
+
+fn ok(id: &Value, result: Value) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "result": result })
+}
+
+fn fail(id: &Value, code: i64, message: &str) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
+}
+
+/// Answers one JSON-RPC message. `call` runs a tool by name and returns its result as JSON
+/// or an error text. Notifications get no answer (None).
+pub fn handle(message: &Value, version: &str, call: &dyn Fn(&str, &Value) -> Result<Value, String>) -> Option<Value> {
+    let id = message.get("id").cloned();
+    let method = message.get("method").and_then(Value::as_str).unwrap_or("");
+    let Some(id) = id else {
+        // Notifications (initialized, cancelled) need no answer.
+        return None;
+    };
+    if message.get("jsonrpc").and_then(Value::as_str) != Some("2.0") {
+        return Some(fail(&id, -32600, "Not a JSON-RPC 2.0 request."));
+    }
+    let params = message.get("params").cloned().unwrap_or(Value::Null);
+    Some(match method {
+        "initialize" => {
+            let asked = params.get("protocolVersion").and_then(Value::as_str).unwrap_or("");
+            let chosen = if PROTOCOL_VERSIONS.contains(&asked) { asked } else { PROTOCOL_VERSIONS[0] };
+            ok(
+                &id,
+                json!({
+                    "protocolVersion": chosen,
+                    "capabilities": { "tools": { "listChanged": false } },
+                    "serverInfo": { "name": "openexile", "title": "OpenExile", "version": version },
+                    "instructions": INSTRUCTIONS
+                }),
+            )
+        }
+        "ping" => ok(&id, json!({})),
+        "tools/list" => ok(&id, json!({ "tools": tools() })),
+        "tools/call" => {
+            let name = params.get("name").and_then(Value::as_str).unwrap_or("");
+            if !tool_names().iter().any(|n| n == name) {
+                return Some(fail(&id, -32602, &format!("Unknown tool: {name}")));
+            }
+            let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            match call(name, &args) {
+                Ok(result) => ok(
+                    &id,
+                    json!({
+                        "content": [{ "type": "text", "text": serde_json::to_string_pretty(&result).unwrap_or_default() }],
+                        "structuredContent": if result.is_object() { result.clone() } else { json!({ "result": result }) },
+                        "isError": false
+                    }),
+                ),
+                // Tool errors go back as results, so the AI can read and fix its call.
+                Err(error) => ok(&id, json!({ "content": [{ "type": "text", "text": error }], "isError": true })),
+            }
+        }
+        _ => fail(&id, -32601, &format!("Unknown method: {method}")),
+    })
+}
+
+/// A parsed HTTP request: method, path, headers (lower-case names) and body.
+#[derive(Debug, PartialEq)]
+pub struct Request {
+    pub method: String,
+    pub path: String,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+}
+
+impl Request {
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
+    }
+}
+
+/// Reads one HTTP/1.1 request from a stream.
+pub fn read_request(reader: &mut impl std::io::BufRead) -> Result<Request, String> {
+    let mut line = String::new();
+    reader.read_line(&mut line).map_err(|e| e.to_string())?;
+    let mut parts = line.split_whitespace();
+    let method = parts.next().ok_or("empty request")?.to_string();
+    let path = parts.next().ok_or("no path")?.to_string();
+    let mut headers = Vec::new();
+    loop {
+        let mut header = String::new();
+        let n = reader.read_line(&mut header).map_err(|e| e.to_string())?;
+        if n == 0 || header == "\r\n" || header == "\n" {
+            break;
+        }
+        if headers.len() > 100 {
+            return Err("too many headers".into());
+        }
+        if let Some((name, value)) = header.split_once(':') {
+            headers.push((name.trim().to_ascii_lowercase(), value.trim().to_string()));
+        }
+    }
+    let length: usize = headers
+        .iter()
+        .find(|(n, _)| n == "content-length")
+        .and_then(|(_, v)| v.parse().ok())
+        .unwrap_or(0);
+    if length > MAX_BODY {
+        return Err("body too large".into());
+    }
+    let mut body = vec![0; length];
+    reader.read_exact(&mut body).map_err(|e| e.to_string())?;
+    Ok(Request { method, path, headers, body })
+}
+
+/// Why a request may not use the server, or None when it may. Browsers send an Origin
+/// header; AI apps do not. Refusing every Origin stops web pages (and DNS rebinding) from
+/// calling the tools, and the token stops other programs that do not know it.
+pub fn refuse(request: &Request, token: &str) -> Option<(u16, &'static str)> {
+    if request.header("origin").is_some() {
+        return Some((403, "Requests from web pages are not allowed."));
+    }
+    // A web page that renamed its own site to 127.0.0.1 (DNS rebinding) still sends its
+    // own name as Host.
+    let host = request.header("host").unwrap_or("");
+    let name = if host.starts_with('[') {
+        host.split(']').next().map(|h| format!("{h}]")).unwrap_or_default()
+    } else {
+        host.split(':').next().unwrap_or("").to_string()
+    };
+    if !["127.0.0.1", "localhost", "[::1]"].contains(&name.as_str()) {
+        return Some((403, "Only programs on this PC may connect."));
+    }
+    let expected = format!("Bearer {token}");
+    if token.is_empty() || request.header("authorization") != Some(expected.as_str()) {
+        return Some((401, "Missing or wrong token. Copy the setup from OpenExile's Build lab page."));
+    }
+    let path = request.path.split('?').next().unwrap_or("");
+    if path != "/mcp" {
+        return Some((404, "Not found."));
+    }
+    None
+}
+
+pub fn response(status: u16, content_type: &str, body: &str) -> String {
+    let reason = match status {
+        200 => "OK",
+        202 => "Accepted",
+        400 => "Bad Request",
+        401 => "Unauthorized",
+        403 => "Forbidden",
+        404 => "Not Found",
+        405 => "Method Not Allowed",
+        413 => "Payload Too Large",
+        503 => "Service Unavailable",
+        _ => "Error",
+    };
+    format!(
+        "HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    fn no_tools(_: &str, _: &Value) -> Result<Value, String> {
+        Err("no".into())
+    }
+
+    #[test]
+    fn initializes_and_lists_tools() {
+        let reply = handle(&json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}), "0.1.0", &no_tools).unwrap();
+        assert_eq!(reply["result"]["protocolVersion"], "2025-03-26");
+        assert_eq!(reply["result"]["serverInfo"]["name"], "openexile");
+        let reply = handle(&json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"1999-01-01"}}), "0.1.0", &no_tools).unwrap();
+        assert_eq!(reply["result"]["protocolVersion"], PROTOCOL_VERSIONS[0]);
+        assert!(handle(&json!({"jsonrpc":"2.0","method":"notifications/initialized"}), "0", &no_tools).is_none());
+        let list = handle(&json!({"jsonrpc":"2.0","id":"a","method":"tools/list"}), "0", &no_tools).unwrap();
+        let names: Vec<&str> = list["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+        assert!(names.contains(&"explore") && names.contains(&"save_proposal"));
+        for tool in list["result"]["tools"].as_array().unwrap() {
+            assert_eq!(tool["inputSchema"]["type"], "object");
+        }
+    }
+
+    #[test]
+    fn calls_tools_and_reports_errors_as_results() {
+        let echo = |name: &str, args: &Value| -> Result<Value, String> {
+            if name == "get_build" {
+                Ok(json!({ "got": args["build_id"] }))
+            } else {
+                Err("That build is not in the Build lab.".into())
+            }
+        };
+        let reply = handle(&json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_build","arguments":{"build_id":"b1"}}}), "0", &echo).unwrap();
+        assert_eq!(reply["result"]["isError"], false);
+        assert_eq!(reply["result"]["structuredContent"]["got"], "b1");
+        let reply = handle(&json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_builds"}}), "0", &echo).unwrap();
+        assert_eq!(reply["result"]["isError"], true);
+        let reply = handle(&json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"rm_rf"}}), "0", &echo).unwrap();
+        assert_eq!(reply["error"]["code"], -32602);
+        let reply = handle(&json!({"jsonrpc":"2.0","id":5,"method":"resources/list"}), "0", &echo).unwrap();
+        assert_eq!(reply["error"]["code"], -32601);
+    }
+
+    fn request(text: &str) -> Request {
+        read_request(&mut Cursor::new(text.as_bytes().to_vec())).unwrap()
+    }
+
+    #[test]
+    fn reads_requests_and_guards_them() {
+        let body = r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#;
+        let raw = format!("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer abc\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+        let req = request(&raw);
+        assert_eq!(req.method, "POST");
+        assert_eq!(req.body, body.as_bytes());
+        assert_eq!(refuse(&req, "abc"), None);
+        assert_eq!(refuse(&req, "xyz").unwrap().0, 401);
+        assert_eq!(refuse(&req, "").unwrap().0, 401);
+        let web = request(&raw.replace("Host:", "Origin: https://evil.example\r\nHost:"));
+        assert_eq!(refuse(&web, "abc").unwrap().0, 403);
+        let rebound = request(&raw.replace("Host: 127.0.0.1", "Host: evil.example:39217"));
+        assert_eq!(refuse(&rebound, "abc").unwrap().0, 403);
+        let local = request(&raw.replace("Host: 127.0.0.1", "Host: localhost:39217"));
+        assert_eq!(refuse(&local, "abc"), None);
+        let other = request(&raw.replace("/mcp", "/other"));
+        assert_eq!(refuse(&other, "abc").unwrap().0, 404);
+        assert!(read_request(&mut Cursor::new(format!("POST /mcp HTTP/1.1\r\nContent-Length: {}\r\n\r\n", MAX_BODY + 1).into_bytes())).is_err());
+        assert!(response(202, "text/plain", "").starts_with("HTTP/1.1 202 Accepted\r\n"));
+    }
+}

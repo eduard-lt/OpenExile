@@ -825,6 +825,85 @@ layout overlay and hotkey editor, UI customization, tips.
   (3) PoB code import and export; (4) optional AI helper tools. Study:
   [Skill tree planner study](https://claude.ai/artifact/VejPVCSisHvYpou1ARPcQT).
 
+#### Build tracker result (owner's to-do, 2026-12-17)
+
+- New page **Build tracker** (In game group). The player adds a guide's Build Planner file
+  (`*.build`), the format GGG documents for the in-game Build Planner. Mobalytics and Maxroll
+  both offer it as "Download Build File" on their PoE2 guides. Ways in: pick the file, paste
+  its text, or "Look in the game's folder" (`Documents\My Games\Path of Exile 2\BuildPlanner`).
+- Why the file and not the guide page: Mobalytics' terms forbid robots and data mining, both
+  sites build their pages for browsers, and the file is a public, documented format. The app
+  never fetches guide pages. A guide link (Mobalytics, Maxroll or poe.ninja only) can be
+  stored with a build and opens in the browser.
+- The page shows, for the level the player sets: skills and their supports, gear slots with
+  uniques and notes, how many passive points the guide marks, and what comes later or was
+  swapped out. Parts can be ticked off; builds, level and ticks are kept in localStorage
+  (`openexile.builds.v1`, at most 12 builds).
+- "Show in the game" copies the file into the game's Build Planner folder, so the game's own
+  planner highlights the tree and gems. It never replaces a different file (adds " (2)").
+- Not in the file, so not shown: full items (only unique names and notes), passive names
+  (the file has internal ids; the skill tree page will name them). Gem names come from the
+  ids ("SkillGemEarthquake" -> "Earthquake"). One number in `level_interval` is read as
+  "from this level on"; the docs do not say. Checklist:
+  [BUILD-TRACKER-TEST.md](BUILD-TRACKER-TEST.md).
+- Later, if wanted: PoB codes (both sites offer them; they carry full items), level read
+  from the game log (needs a RULES.md decision), names for the other ascendancy ids.
+
+#### Build lab (owner asked 2026-12-18)
+
+- Goal (owner): plan **full builds**: import from Maxroll and Mobalytics, tweak them or start
+  from nothing, keep versions like git, use Path of Building's numbers, and let an optional
+  AI suggest and test better options. Plan:
+  [Build lab plan](https://claude.ai/artifact/8qMzzcxZheFXWqe2drJc6f).
+- Rule: **Path of Building does the maths, the app's explorer does the brute-force trying,
+  the AI picks what to try and explains.** The AI never guesses numbers.
+- Steps, each its own PR: (1) build library with versions, branches and compare, imports
+  from PoB codes, share links and guide files; (2) PoB scores and gem editing on every
+  version; (3) explorer: goal plus limits, ranks next passives, support gems, ascendancies;
+  (4) OpenExile as an MCP server for Claude Desktop, Claude Code, Codex, opencode, pi;
+  (5) AI chat in the app with the player's key; (6) own character, prices in the goal.
+- Known limit (checked 2026-12-18, PoB PoE2 commit 1871953): PoB does not score Impale
+  (`CalcOffence.lua` sets the chance to 0); Poison is scored. The lab shows lines PoB
+  cannot model (item mods it does not parse, unknown gems) next to the numbers.
+- Step 1 built 2026-12-18: page **Build lab** (Builds group). Each build is a folder in
+  `%APPDATA%\io.github.eduard-lt.openexile\builds\<id>`: `build.json` (history) and
+  `versions\<id>.xml` (one PoB build per version). History rules in `src/lab/history.ts`:
+  a version has a parent, a branch, a note and a summary (passives, skills, items by name,
+  PoB stats); "Make this the main build" adds the branch's build as a new version on main
+  (builds are not mixed line by line). Guide files become PoB builds in the engine
+  (`bridge.lua` `from_planner`: `.build` passive ids are PoB's `stringId`, ascendancy ids
+  such as `Warrior1` are PoB's `internalId`); one version per level the player lists.
+  Rare gear is not in guide files. Checklist: [BUILD-LAB-TEST.md](BUILD-LAB-TEST.md).
+- Step 3 built 2026-12-18 (before step 2; owner asked to go on): **Explorer** on the Build
+  lab page. Goal = one stat (main skill DPS, Full DPS, effective life, life) plus limits
+  (keep fire/cold/lightning at 75% or where they are; keep life). It uses PoB's own
+  "what if" calculator (`calcsTab:GetMiscCalculator`, the one behind PoB's passive power
+  heatmap and its gem list sorted by DPS). Passives: greedy plan, each round scores every
+  reachable passive up to 3 points away (whole path counted), takes the best gain per point,
+  repeats until the points are spent. Supports: every support that can support the main skill
+  (`calcLib.canGrantedEffectSupportActiveSkill`, one per gem family) in each support slot.
+  Results save as a new version on the branch or on a new "explorer" branch. Cloud timing
+  (PoB 0.26.0): a 40-point plan in about 5 s, 466 support swaps in about 2 s; a swap's
+  predicted DPS matched the build after applying it. Lineage supports are marked as rare.
+- Step 2 built 2026-12-18: **Edit** on the Build lab page: level, main skill, remove a gem,
+  add a support that fits (one per gem family), find a passive by name and take it (with
+  the points on the way) or remove it; live numbers; saved as one version. Items stay in
+  Path of Building (paste a new code). Explorer also plans the **ascendancy** points left and
+  **moves spent points** (takes back the weakest passives, spends the points again, keeps
+  the move only if the goal improves).
+- Step 4 built 2026-12-18: **Connect an AI** on the Build lab page. Off by default. An MCP
+  server ("Streamable HTTP", JSON replies only) on `127.0.0.1`, port 39217 by default,
+  with a random secret token; requests with an `Origin` header (web pages) or a Host other
+  than this PC are refused. Tools: list_builds, get_build, compare_versions, explore,
+  try_changes, fitting_supports, search_passives, save_proposal. The tools run in the main
+  window with the lab's own code (`src/lab/mcp-tools.ts`), one call at a time; they wait
+  while the player is editing a version. An AI can only add a version, by default on a new
+  "ai" branch, marked "proposed by an AI"; it cannot delete or switch the player's branch.
+  Setup snippets for Claude Code (`claude mcp add --transport http`), Claude Desktop
+  (`mcp-remote`) and other apps. Checked in the cloud with the official MCP TypeScript SDK
+  and mcp-remote against the protocol code.
+- Next: step 5 (AI chat inside the app with the player's own key), then step 6.
+
 ### Later (needs a server or more research)
 
 Community crafts (browse, search, rate, import, replay), service board, speedrun

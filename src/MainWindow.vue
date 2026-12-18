@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { listenForTools } from "./lab/mcp-tools.ts";
 import { label } from "./hotkeys";
 import { searchItems } from "./regex/items.ts";
 import type { Preset } from "./regex/presets.ts";
@@ -24,6 +25,8 @@ import MyListingsPage from "./pages/MyListingsPage.vue";
 import TemplePage from "./pages/TemplePage.vue";
 import RitualPage from "./pages/RitualPage.vue";
 import SkillTreePage from "./pages/SkillTreePage.vue";
+import BuildPage from "./pages/BuildPage.vue";
+import BuildLabPage from "./pages/BuildLabPage.vue";
 import AppShell, { type NavGroup } from "./ui/AppShell.vue";
 import type { IconName } from "./ui/Icon.vue";
 import Notice from "./ui/Notice.vue";
@@ -56,6 +59,7 @@ const groups: NavGroup[] = [
       { id: "economy", name: "Economy", icon: "chart" },
       { id: "exchange", name: "Exchange routes", icon: "trade" },
       { id: "listings", name: "My listings", icon: "vendor" },
+      { id: "build", name: "Build tracker", icon: "note" },
       { id: "temple", name: "Temple planner", icon: "temple" },
       { id: "ritual", name: "Ritual", icon: "star" },
       { id: "favorites", name: "Favorites", icon: "star" },
@@ -65,7 +69,10 @@ const groups: NavGroup[] = [
   },
   {
     title: "Builds",
-    pages: [{ id: "skilltree", name: "Skill tree", icon: "chart" }],
+    pages: [
+      { id: "lab", name: "Build lab", icon: "note" },
+      { id: "skilltree", name: "Skill tree", icon: "chart" },
+    ],
   },
   {
     title: "App",
@@ -122,6 +129,8 @@ function setNotes(notes: Note[], shownNote: number) {
 
 onMounted(async () => {
   await listen("status://changed", () => void load());
+  // The AI connection's tools run here, so they work while any page is open.
+  await listenForTools();
   version.value = await getVersion();
   await load();
 });
@@ -175,8 +184,10 @@ onMounted(async () => {
         :settings="settings"
         @save="patch({ trade: $event })"
       />
+      <BuildPage v-else-if="page === 'build'" />
       <TemplePage v-else-if="page === 'temple'" />
       <RitualPage v-else-if="page === 'ritual'" :settings="settings" @save="patch({ ritual: $event })" />
+      <BuildLabPage v-else-if="page === 'lab'" :settings="settings" @navigate="page = $event" @save-ai="patch({ ai: $event })" />
       <SkillTreePage v-else-if="page === 'skilltree'" :settings="settings" @save="patch({ planner: $event })" />
       <FavoritesPage
         v-else-if="page === 'favorites'"

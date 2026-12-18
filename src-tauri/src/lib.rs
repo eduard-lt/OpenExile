@@ -3,6 +3,11 @@
 #[cfg(not(windows))]
 compile_error!("OpenExile currently supports Windows only.");
 
+mod build_lab;
+mod build_lab_store;
+mod mcp_protocol;
+mod mcp_server;
+mod build_planner;
 mod clipboard;
 mod economy;
 mod economy_api;
@@ -118,6 +123,7 @@ fn save_settings(handle: AppHandle, settings: Settings) -> Result<(), String> {
     settings::save(&app.settings_path, &settings)
         .map_err(|error| format!("Could not save your settings: {error}"))?;
     scroll::configure(&settings.scroll);
+    mcp_server::configure(&handle, &settings.ai);
     *app.settings.lock().unwrap() = settings;
     overlay::refresh(&handle);
     notes::refresh(&handle);
@@ -199,7 +205,28 @@ pub fn run() {
             pob::pob_classes,
             pob::pob_load_code,
             pob::pob_export_code,
-            pob::pob_set_node
+            pob::pob_set_node,
+            pob::pob_load_xml,
+            pob::pob_save_xml,
+            pob::pob_from_planner,
+            pob::pob_explore,
+            pob::pob_edit,
+            pob::pob_apply_support,
+            build_lab::lab_list,
+            build_lab::lab_read,
+            build_lab::lab_write,
+            build_lab::lab_delete,
+            build_lab::lab_read_xml,
+            build_lab::lab_write_xml,
+            build_lab::lab_delete_xml,
+            build_lab::lab_folder,
+            build_lab::lab_resolve,
+            build_lab::lab_code,
+            mcp_server::mcp_reply,
+            mcp_server::mcp_status,
+            build_planner::build_planner_files,
+            build_planner::build_planner_install,
+            build_planner::build_open_guide
         ])
         .setup(|app| {
             let settings_path = app.path().app_config_dir()?.join("settings.json");
@@ -214,6 +241,7 @@ pub fn run() {
             }
             scroll::configure(&settings.scroll);
             let start_minimized = settings.start_minimized;
+            let ai = settings.ai.clone();
             app.manage(pob::PobState::default());
             app.manage(App {
                 settings: Mutex::new(settings),
@@ -246,6 +274,7 @@ pub fn run() {
             }
             overlay::follow_game(app.handle().clone());
             trade_helper::follow(app.handle().clone());
+            mcp_server::configure(app.handle(), &ai);
             Ok(())
         })
         .on_window_event(|window, event| {
