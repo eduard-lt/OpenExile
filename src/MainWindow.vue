@@ -26,6 +26,7 @@ import CraftPage from "./pages/CraftPage.vue";
 import RitualPage from "./pages/RitualPage.vue";
 import SkillTreePage from "./pages/SkillTreePage.vue";
 import BuildPage from "./pages/BuildPage.vue";
+import BuildLabPage from "./pages/BuildLabPage.vue";
 import AppShell, { type NavGroup } from "./ui/AppShell.vue";
 import type { IconName } from "./ui/Icon.vue";
 import Notice from "./ui/Notice.vue";
@@ -53,6 +54,7 @@ const groups: NavGroup[] = [
   {
     title: "Builds",
     pages: [
+      { id: "lab", name: "Build lab", icon: "note" },
       { id: "skilltree", name: "Skill tree", icon: "tree" },
       { id: "build", name: "Build tracker", icon: "guide" },
       { id: "craft", name: "Crafting", icon: "craft" },
@@ -197,6 +199,7 @@ onMounted(async () => {
       <TemplePage v-else-if="page === 'temple'" />
       <CraftPage v-else-if="page === 'craft'" />
       <RitualPage v-else-if="page === 'ritual'" :settings="settings" @save="patch({ ritual: $event })" />
+      <BuildLabPage v-else-if="page === 'lab'" @navigate="page = $event" />
       <SkillTreePage v-else-if="page === 'skilltree'" :settings="settings" @save="patch({ planner: $event })" />
       <FavoritesPage
         v-else-if="page === 'favorites'"

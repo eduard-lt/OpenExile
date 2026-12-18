@@ -74,6 +74,13 @@ Source: [GGG developer docs](https://www.pathofexile.com/developer/docs), read o
   when the player clicks "Look in the game's folder", and writes there only when the player
   clicks "Show in the game", never replacing another file. That folder is where GGG's
   developer docs tell third-party tools to put builds; it holds no game files.
+- **Build share links (proposed 2026-12-18, build lab; owner to confirm):** the app downloads
+  a build code only from a link the player pastes, one request per paste, from the same
+  address Path of Building itself uses for that site: pobb.in, pob.codes, Maxroll's
+  Path of Building links (`maxroll.gg/poe2/pob/...`) and poe2db. No other pages on those
+  sites are read, nothing is uploaded, and poe.ninja build links are not fetched (poe.ninja
+  asks other apps not to use its internal endpoints). Builds stay on the PC in the app data
+  folder.
 - From poe.ninja, use only the [documented economy endpoints](https://poe.ninja/docs/api).
   Cache results and send an identifiable app User-Agent.
 

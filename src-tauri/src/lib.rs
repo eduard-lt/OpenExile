@@ -3,6 +3,8 @@
 #[cfg(not(windows))]
 compile_error!("OpenExile currently supports Windows only.");
 
+mod build_lab;
+mod build_lab_store;
 mod build_planner;
 mod clipboard;
 mod economy;
@@ -208,6 +210,19 @@ pub fn run() {
             pob::pob_load_code,
             pob::pob_export_code,
             pob::pob_set_node,
+            pob::pob_load_xml,
+            pob::pob_save_xml,
+            pob::pob_from_planner,
+            build_lab::lab_list,
+            build_lab::lab_read,
+            build_lab::lab_write,
+            build_lab::lab_delete,
+            build_lab::lab_read_xml,
+            build_lab::lab_write_xml,
+            build_lab::lab_delete_xml,
+            build_lab::lab_folder,
+            build_lab::lab_resolve,
+            build_lab::lab_code,
             build_planner::build_planner_files,
             build_planner::build_planner_install,
             build_planner::build_open_guide
