@@ -36,9 +36,35 @@ const searchIcons: Record<string, IconName> = {
   relics: "relic",
 };
 
-// To add a page: add it to a group here and to the template below.
+// To add a page: add it to a group here and to the template below. Groups follow what a
+// player is doing: trading, planning a build, running league mechanics, writing in-game
+// search text, quick helpers while playing, then the app's own pages.
 const groups: NavGroup[] = [
-  { title: "Overview", pages: [{ id: "start", name: "Start", icon: "home" }] },
+  { title: "", pages: [{ id: "start", name: "Start", icon: "home" }] },
+  {
+    title: "Trade",
+    pages: [
+      { id: "trade", name: "Price check", icon: "tag" },
+      { id: "economy", name: "Economy", icon: "chart" },
+      { id: "exchange", name: "Exchange routes", icon: "trade" },
+      { id: "listings", name: "My listings", icon: "vendor" },
+    ],
+  },
+  {
+    title: "Builds",
+    pages: [
+      { id: "skilltree", name: "Skill tree", icon: "tree" },
+      { id: "build", name: "Build tracker", icon: "guide" },
+      { id: "craft", name: "Crafting", icon: "craft" },
+    ],
+  },
+  {
+    title: "League mechanics",
+    pages: [
+      { id: "temple", name: "Temple planner", icon: "temple" },
+      { id: "ritual", name: "Ritual", icon: "ritual" },
+    ],
+  },
   {
     title: "Search builders",
     pages: [
@@ -52,24 +78,12 @@ const groups: NavGroup[] = [
     ],
   },
   {
-    title: "In game",
+    title: "Quick tools",
     pages: [
-      { id: "trade", name: "Price check", icon: "trade" },
-      { id: "economy", name: "Economy", icon: "chart" },
-      { id: "exchange", name: "Exchange routes", icon: "trade" },
-      { id: "listings", name: "My listings", icon: "vendor" },
-      { id: "build", name: "Build tracker", icon: "note" },
-      { id: "temple", name: "Temple planner", icon: "temple" },
-      { id: "craft", name: "Crafting", icon: "craft" },
-      { id: "ritual", name: "Ritual", icon: "star" },
       { id: "favorites", name: "Favorites", icon: "star" },
       { id: "notes", name: "Notes", icon: "note" },
       { id: "scroll", name: "Scroll features", icon: "scroll" },
     ],
-  },
-  {
-    title: "Builds",
-    pages: [{ id: "skilltree", name: "Skill tree", icon: "chart" }],
   },
   {
     title: "App",
