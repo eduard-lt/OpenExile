@@ -849,6 +849,32 @@ layout overlay and hotkey editor, UI customization, tips.
 - Later, if wanted: PoB codes (both sites offer them; they carry full items), level read
   from the game log (needs a RULES.md decision), names for the other ascendancy ids.
 
+#### Build lab (owner asked 2026-12-18)
+
+- Goal (owner): plan **full builds**: import from Maxroll and Mobalytics, tweak them or start
+  from nothing, keep versions like git, use Path of Building's numbers, and let an optional
+  AI suggest and test better options. Plan:
+  [Build lab plan](https://claude.ai/artifact/8qMzzcxZheFXWqe2drJc6f).
+- Rule: **Path of Building does the maths, the app's explorer does the brute-force trying,
+  the AI picks what to try and explains.** The AI never guesses numbers.
+- Steps, each its own PR: (1) build library with versions, branches and compare, imports
+  from PoB codes, share links and guide files; (2) PoB scores and gem editing on every
+  version; (3) explorer: goal plus limits, ranks next passives, support gems, ascendancies;
+  (4) OpenExile as an MCP server for Claude Desktop, Claude Code, Codex, opencode, pi;
+  (5) AI chat in the app with the player's key; (6) own character, prices in the goal.
+- Known limit (checked 2026-12-18, PoB PoE2 commit 1871953): PoB does not score Impale
+  (`CalcOffence.lua` sets the chance to 0); Poison is scored. The lab shows lines PoB
+  cannot model (item mods it does not parse, unknown gems) next to the numbers.
+- Step 1 built 2026-12-18: page **Build lab** (Builds group). Each build is a folder in
+  `%APPDATA%\io.github.eduard-lt.openexile\builds\<id>`: `build.json` (history) and
+  `versions\<id>.xml` (one PoB build per version). History rules in `src/lab/history.ts`:
+  a version has a parent, a branch, a note and a summary (passives, skills, items by name,
+  PoB stats); "Make this the main build" adds the branch's build as a new version on main
+  (builds are not mixed line by line). Guide files become PoB builds in the engine
+  (`bridge.lua` `from_planner`: `.build` passive ids are PoB's `stringId`, ascendancy ids
+  such as `Warrior1` are PoB's `internalId`); one version per level the player lists.
+  Rare gear is not in guide files. Checklist: [BUILD-LAB-TEST.md](BUILD-LAB-TEST.md).
+
 ### Later (needs a server or more research)
 
 Community crafts (browse, search, rate, import, replay), service board, speedrun

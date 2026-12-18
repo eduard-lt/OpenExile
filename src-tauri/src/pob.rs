@@ -262,3 +262,26 @@ pub async fn pob_set_node(handle: AppHandle, node: u64, allocated: bool) -> Resu
     let cmd = if allocated { "alloc" } else { "dealloc" };
     engine_call(handle, cmd, json!({ "node": node })).await
 }
+
+/// Opens build XML (a stored version) in the engine. The reply carries the stats and a
+/// summary of passives, skills and items.
+#[tauri::command]
+pub async fn pob_load_xml(handle: AppHandle, xml: String) -> Result<Value, String> {
+    engine_call(handle, "load_xml", json!({ "xml": xml })).await
+}
+
+/// The open build as XML, to store as a version.
+#[tauri::command]
+pub async fn pob_save_xml(handle: AppHandle) -> Result<String, String> {
+    let reply = engine_call(handle, "save_xml", Value::Null).await?;
+    reply["xml"].as_str().map(str::to_string).ok_or_else(|| "Path of Building returned no build.".to_string())
+}
+
+/// Turns a guide's Build Planner file (as read by src/lab/import.ts) into a PoB build.
+#[tauri::command]
+pub async fn pob_from_planner(handle: AppHandle, request: Value) -> Result<Value, String> {
+    if !request.is_object() {
+        return Err("No guide was given.".into());
+    }
+    engine_call(handle, "from_planner", request).await
+}
