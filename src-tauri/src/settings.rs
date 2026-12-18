@@ -221,6 +221,20 @@ impl Default for Ritual {
     }
 }
 
+/// The skill tree planner's choices.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Planner {
+    /// Download new Path of Building releases by itself when the Skill tree page opens.
+    pub auto_update: bool,
+}
+
+impl Default for Planner {
+    fn default() -> Self {
+        Self { auto_update: true }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -238,6 +252,7 @@ pub struct Settings {
     pub trade: Trade,
     pub economy: Economy,
     pub ritual: Ritual,
+    pub planner: Planner,
     /// Which change of default keys this file has seen. Missing in files from before
     /// 2026-12-16 (0); see `migrate`.
     #[serde(default)]
@@ -358,6 +373,7 @@ impl Default for Settings {
             trade: Trade::default(),
             economy: Economy::default(),
             ritual: Ritual::default(),
+            planner: Planner::default(),
             keys_version: KEYS_VERSION,
         }
     }

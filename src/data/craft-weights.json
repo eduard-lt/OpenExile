@@ -1,0 +1,4 @@
+{
+  "notice": "Modifier weight sources for the crafting simulator. Each source: id, name, credit, url, weights (mod id -> weight), fallback (weight for mods it does not list; default the median). Real weights are kept on GGG's servers; the game files only say 1 (can roll) or 0. Empty until we have a source we may use; see docs/ROADMAP-ECONOMY-AI.md Part 5.",
+  "sources": []
+}

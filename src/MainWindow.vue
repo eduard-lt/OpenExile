@@ -22,7 +22,10 @@ import EconomyPage from "./pages/EconomyPage.vue";
 import ExchangePage from "./pages/ExchangePage.vue";
 import MyListingsPage from "./pages/MyListingsPage.vue";
 import TemplePage from "./pages/TemplePage.vue";
+import CraftPage from "./pages/CraftPage.vue";
 import RitualPage from "./pages/RitualPage.vue";
+import BuildPage from "./pages/BuildPage.vue";
+import SkillTreePage from "./pages/SkillTreePage.vue";
 import AppShell, { type NavGroup } from "./ui/AppShell.vue";
 import type { IconName } from "./ui/Icon.vue";
 import Notice from "./ui/Notice.vue";
@@ -33,9 +36,35 @@ const searchIcons: Record<string, IconName> = {
   relics: "relic",
 };
 
-// To add a page: add it to a group here and to the template below.
+// To add a page: add it to a group here and to the template below. Groups follow what a
+// player is doing: trading, planning a build, running league mechanics, writing in-game
+// search text, quick helpers while playing, then the app's own pages.
 const groups: NavGroup[] = [
-  { title: "Overview", pages: [{ id: "start", name: "Start", icon: "home" }] },
+  { title: "", pages: [{ id: "start", name: "Start", icon: "home" }] },
+  {
+    title: "Trade",
+    pages: [
+      { id: "trade", name: "Price check", icon: "tag" },
+      { id: "economy", name: "Economy", icon: "chart" },
+      { id: "exchange", name: "Exchange routes", icon: "trade" },
+      { id: "listings", name: "My listings", icon: "vendor" },
+    ],
+  },
+  {
+    title: "Builds",
+    pages: [
+      { id: "skilltree", name: "Skill tree", icon: "tree" },
+      { id: "build", name: "Build tracker", icon: "guide" },
+      { id: "craft", name: "Crafting", icon: "craft" },
+    ],
+  },
+  {
+    title: "League mechanics",
+    pages: [
+      { id: "temple", name: "Temple planner", icon: "temple" },
+      { id: "ritual", name: "Ritual", icon: "ritual" },
+    ],
+  },
   {
     title: "Search builders",
     pages: [
@@ -49,14 +78,8 @@ const groups: NavGroup[] = [
     ],
   },
   {
-    title: "In game",
+    title: "Quick tools",
     pages: [
-      { id: "trade", name: "Price check", icon: "trade" },
-      { id: "economy", name: "Economy", icon: "chart" },
-      { id: "exchange", name: "Exchange routes", icon: "trade" },
-      { id: "listings", name: "My listings", icon: "vendor" },
-      { id: "temple", name: "Temple planner", icon: "temple" },
-      { id: "ritual", name: "Ritual", icon: "star" },
       { id: "favorites", name: "Favorites", icon: "star" },
       { id: "notes", name: "Notes", icon: "note" },
       { id: "scroll", name: "Scroll features", icon: "scroll" },
@@ -170,8 +193,11 @@ onMounted(async () => {
         :settings="settings"
         @save="patch({ trade: $event })"
       />
+      <BuildPage v-else-if="page === 'build'" />
       <TemplePage v-else-if="page === 'temple'" />
+      <CraftPage v-else-if="page === 'craft'" />
       <RitualPage v-else-if="page === 'ritual'" :settings="settings" @save="patch({ ritual: $event })" />
+      <SkillTreePage v-else-if="page === 'skilltree'" :settings="settings" @save="patch({ planner: $event })" />
       <FavoritesPage
         v-else-if="page === 'favorites'"
         :favorites="settings.favorites"

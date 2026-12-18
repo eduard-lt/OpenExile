@@ -23,6 +23,10 @@ jobs:
       - run: npm test
       - run: cargo test
         working-directory: src-tauri
+      # The skill tree planner's Lua runtime (luajit.exe, lua-utf8.dll), bundled with the app.
+      - uses: ilammy/msvc-dev-cmd@v1
+      - run: ./scripts/build-luajit.ps1
+        shell: pwsh
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

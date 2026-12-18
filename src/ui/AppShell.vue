@@ -27,6 +27,45 @@ const currentPage = computed(() =>
   props.groups.flatMap((group) => group.pages).find((page) => page.id === props.current),
 );
 
+// Groups fold shut when their title is clicked, and stay that way on the next start. The
+// group holding the open page always shows, so the label never hides. A group with no
+// title (Start) never folds.
+const foldKey = "openexile.nav.folded.v1";
+const folded = ref<Set<string>>(readFolded());
+
+function readFolded(): Set<string> {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(foldKey) ?? "[]");
+    return new Set(Array.isArray(saved) ? saved.filter((x) => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function isOpen(group: NavGroup) {
+  return (
+    !group.title ||
+    !folded.value.has(group.title) ||
+    group.pages.some((page) => page.id === props.current)
+  );
+}
+
+function listId(group: NavGroup) {
+  return `nav-${group.title.toLowerCase().replace(/\W+/g, "-")}`;
+}
+
+function toggle(group: NavGroup) {
+  const next = new Set(folded.value);
+  if (isOpen(group)) next.add(group.title);
+  else next.delete(group.title);
+  folded.value = next;
+  try {
+    localStorage.setItem(foldKey, JSON.stringify([...next]));
+  } catch {
+    // Storage full or blocked: folding still works for this run.
+  }
+}
+
 function go(id: string) {
   menuOpen.value = false;
   emit("navigate", id);
@@ -69,8 +108,20 @@ function closeMenu(event: KeyboardEvent) {
 
     <nav id="app-nav" class="rail" :class="{ open: menuOpen }" aria-label="Pages">
       <div v-for="group in groups" :key="group.title" class="nav-group">
-        <h2 class="nav-title">{{ group.title }}</h2>
-        <ul>
+        <h2 v-if="group.title" class="nav-title">
+          <button
+            type="button"
+            class="nav-fold"
+            :aria-expanded="isOpen(group)"
+            :aria-controls="listId(group)"
+            :disabled="isOpen(group) && group.pages.some((page) => page.id === current)"
+            @click="toggle(group)"
+          >
+            <span>{{ group.title }}</span>
+            <Icon name="chevron" :size="12" class="fold-chevron" />
+          </button>
+        </h2>
+        <ul v-show="isOpen(group)" :id="listId(group)">
           <li v-for="page in group.pages" :key="page.id">
             <button
               type="button"
@@ -116,7 +167,7 @@ function closeMenu(event: KeyboardEvent) {
 .rail {
   display: flex;
   flex-direction: column;
-  gap: var(--s4);
+  gap: var(--s3);
   min-height: 0;
   padding: var(--s4) var(--s3);
   overflow-y: auto;
@@ -126,10 +177,46 @@ function closeMenu(event: KeyboardEvent) {
 
 .nav-title {
   margin: 0 0 var(--s1);
-  padding: 0 var(--s2);
-  color: var(--text-3);
   font-size: var(--text-xs);
   font-weight: 600;
+}
+
+.nav-fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 22px;
+  padding: 0 var(--s2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--fast) var(--ease);
+}
+
+.nav-fold:hover:not(:disabled) {
+  color: var(--text);
+}
+
+/* The group holding the open page can't fold, so it shows no arrow to click. */
+.nav-fold:disabled {
+  cursor: default;
+}
+
+.nav-fold:disabled .fold-chevron {
+  visibility: hidden;
+}
+
+.fold-chevron {
+  transition: transform var(--fast) var(--ease);
+}
+
+.nav-fold[aria-expanded="false"] .fold-chevron {
+  transform: rotate(-90deg);
 }
 
 ul {

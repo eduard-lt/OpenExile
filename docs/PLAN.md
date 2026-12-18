@@ -25,6 +25,7 @@ built in the open.
 | Closing the main window | Keeps the app in the tray (can be turned off) |
 | Main window size and place | Remembered: it reopens where it was left, maximized or not (`.window-state.json` next to the settings, 2026-12-17) |
 | Main window title bar | Drawn by the app in the walnut look, so Windows' accent colour never shows (owner, 2026-12-16) |
+| Main window pages | Grouped in the left rail by what the player is doing: Trade, Builds, League mechanics, Search builders, Quick tools, App, with Start on top. A group folds shut when its title is clicked and stays folded on the next start; the group of the open page always shows (owner asked for categories, 2026-12-18; group names are a proposal for him to change) |
 | Overlay at start | Hidden until its hotkey is pressed, so it costs no frame rate |
 | Check key | One key (default F2, away from WASD: Ctrl+D moved the character and closed menus, owner 2026-12-17) prices the hovered item, opens the price check you can click when pressed again on the same item, and reads the open Runeshape or Ritual Favours menu when no item is under the mouse. The same key again closes what it opened (owner, 2026-12-17: open and close with the left hand); on an item the second press opens the clickable check and the third closes it. At most one Ctrl+C and one picture per press. The separate keep-open, Runeshape and Favours keys stay in Settings, unset by default (owner asked for fewer keys, 2026-12-17; proposal, waiting for his pick) |
 | Overlay place | Next to what it is about: a price check beside the inventory (item on the right half) or the stash (left half), using the game's side panel width of 986 px per 1600 px of height; Runeshape and Favours beside the menu read from the screen; other messages in the top-left corner (owner, 2026-12-17). Runeshape prices are a column of price tags, each at its line's height. Overlay zoom follows the game height (1350 unscaled px = 100 %, 75-160 %). The key list shows only the check key and ` (all keys) |
@@ -32,6 +33,7 @@ built in the open.
 | Releases | A `v*` tag builds a draft GitHub release; the owner publishes it by hand |
 | Look of the app | "Specimen labels": dark walnut ground, chosen things become ivory labels (owner, 2026-12-16). Rules in [DESIGN.md](../DESIGN.md), product brief in [PRODUCT.md](../PRODUCT.md) |
 | Regex builder data | [RePoE PoE2 export](https://repoe-fork.github.io/poe2/), shipped with the app (owner, 2026-11-29). See [Regex builder data](#regex-builder-data) |
+| Crafting simulator data | Pools and tiers from the same RePoE export (`npm run craft-data`). Weights are not in the game files; until there is a source we may use, every tier counts as equally likely and the page says so. See [ROADMAP-ECONOMY-AI.md Part 5](ROADMAP-ECONOMY-AI.md#part-5-crafting-simulator) (2026-12-17) |
 
 ## Architecture
 
@@ -793,8 +795,65 @@ Rune rewards, ritual loot, Well of Souls. One screen capture per manual key pres
 
 ### 1.0 Builds and polish
 
-PoB import, GGG Build Planner, compare item, crafting simulator, whiteboard, keyboard
+PoB import, GGG Build Planner, compare item, crafting simulator (started early, owner
+2026-12-17: [ROADMAP-ECONOMY-AI.md Part 5](ROADMAP-ECONOMY-AI.md#part-5-crafting-simulator)), whiteboard, keyboard
 layout overlay and hotkey editor, UI customization, tips.
+
+#### Build tracker result (owner's to-do, 2026-12-17)
+
+- New page **Build tracker** (In game group). The player adds a guide's Build Planner file
+  (`*.build`), the format GGG documents for the in-game Build Planner. Mobalytics and Maxroll
+  both offer it as "Download Build File" on their PoE2 guides. Ways in: pick the file, paste
+  its text, or "Look in the game's folder" (`Documents\My Games\Path of Exile 2\BuildPlanner`).
+- Why the file and not the guide page: Mobalytics' terms forbid robots and data mining, both
+  sites build their pages for browsers, and the file is a public, documented format. The app
+  never fetches guide pages. A guide link (Mobalytics, Maxroll or poe.ninja only) can be
+  stored with a build and opens in the browser.
+- The page shows, for the level the player sets: skills and their supports, gear slots with
+  uniques and notes, how many passive points the guide marks, and what comes later or was
+  swapped out. Parts can be ticked off; builds, level and ticks are kept in localStorage
+  (`openexile.builds.v1`, at most 12 builds).
+- "Show in the game" copies the file into the game's Build Planner folder, so the game's own
+  planner highlights the tree and gems. It never replaces a different file (adds " (2)").
+- Not in the file, so not shown: full items (only unique names and notes), passive names
+  (the file has internal ids; the skill tree page will name them). Gem names come from the
+  ids ("SkillGemEarthquake" -> "Earthquake"). One number in `level_interval` is read as
+  "from this level on"; the docs do not say. Checklist:
+  [BUILD-TRACKER-TEST.md](BUILD-TRACKER-TEST.md).
+- Later, if wanted: PoB codes (both sites offer them; they carry full items), level read
+  from the game log (needs a RULES.md decision), names for the other ascendancy ids.
+
+#### Skill tree planner (owner's choice, 2026-12-17)
+
+- Owner picked: **Path of Building PoE2 as a hidden calculation engine, with our own tree
+  view** in Vue. Rejected: only handing codes to an installed PoB (no planner in the app),
+  our own calculator (years behind PoB), and PoB inside the Rust process (a PoB crash or
+  hang would take the app down).
+- The engine is PoB's own headless mode run by `luajit.exe` as a child process. Our bridge
+  script (`src-tauri/pob/bridge.lua`) talks JSON lines over stdin/stdout. Tested in the
+  cloud 2026-12-17 with PoB v0.26.0: starts in about 2 s, allocating a node and
+  recalculating takes about 50 ms.
+- PoB is **not bundled**. On first use the app downloads PoB's release files from PoB's
+  GitHub (`master` branch, the same files PoB's own updater uses) into
+  `%APPDATA%\io.github.eduard-lt.openexile\pob\<version>`. Only the newest passive tree is
+  fetched.
+- **Updates without an app update:** the app reads PoB's `manifest.xml` (version plus a
+  SHA-1 per file), downloads only changed files, checks every checksum, and starts the new
+  copy once (blank build, one calculation) before switching to it. The previous copy stays
+  as a fallback. Auto-update can be turned off on the page.
+- We ship only `luajit.exe`, `lua51.dll` (built in CI from the LuaJIT commit PoB pins, which
+  supports PoB's `+=`) and `lua-utf8.dll`. PoB's own Windows runtime is not used.
+- Licence: PoB is MIT (its LICENSE.md is downloaded with it; `base64.lua` inside it is LGPL
+  and stays a separate file). Tree art and data belong to GGG. The page credits "Path of
+  Building Community".
+- Step 1 built 2026-12-17: page **Skill tree** (Builds group) downloads PoB, updates it
+  (setting `planner.autoUpdate`, on by default; the first download waits for a click),
+  goes back to the previous copy, and tries the engine with a blank build or a pasted PoB
+  code. Rust: `pob.rs` (commands), `pob_manifest.rs`, `pob_install.rs`, `pob_engine.rs`,
+  `pob_code.rs`. Checklist: [SKILL-TREE-TEST.md](SKILL-TREE-TEST.md).
+- Steps, each its own PR: (1) PoB download, self-update and engine helper; (2) tree view;
+  (3) PoB code import and export; (4) optional AI helper tools. Study:
+  [Skill tree planner study](https://claude.ai/artifact/VejPVCSisHvYpou1ARPcQT).
 
 ### Later (needs a server or more research)
 
