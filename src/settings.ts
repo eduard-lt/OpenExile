@@ -18,6 +18,7 @@ export interface Settings {
     runeshapePrices: string;
     favoursHighlight: string;
     quit: string;
+    showKeys: string;
   };
   closeToTray: boolean;
   startMinimized: boolean;
@@ -103,6 +104,11 @@ export const actions: { id: ActionId; name: string; help: string; page?: string 
     help: "Optional: the check key does this when no item is under the mouse. With the Ritual Favours window open: takes one picture of the game, names the Omens and valuable uniques on the grid by their picture, frames the ones worth your highlight price (Ritual page) and lists them with today's price. Hover a favour first to also get its value per 1,000 Tribute. Nothing is sent to the game; the picture is never saved.",
     page: "ritual",
   },
+  {
+    id: "showKeys",
+    name: "Show all hotkeys",
+    help: "The overlay lists only the check key; this shows every hotkey in it, and closes the list again.",
+  },
   { id: "quit", name: "Quit OpenExile", help: "Same as Quit in the tray menu." },
 ];
 
@@ -118,4 +124,5 @@ export const defaultHotkeys: Settings["hotkeys"] = {
   runeshapePrices: "",
   favoursHighlight: "",
   quit: "Ctrl+Shift+F6",
+  showKeys: "Backquote",
 };

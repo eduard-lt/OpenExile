@@ -35,6 +35,9 @@ pub struct Hotkeys {
     /// default: the check key does it with no item hovered.
     pub favours_highlight: String,
     pub quit: String,
+    /// Shows every hotkey in the overlay; the overlay otherwise lists only the check key
+    /// (owner, 2026-12-17: "only show the most important ... press ` for the big list").
+    pub show_keys: String,
 }
 
 impl Default for Hotkeys {
@@ -53,6 +56,7 @@ impl Default for Hotkeys {
             runeshape_prices: String::new(),
             favours_highlight: String::new(),
             quit: "Ctrl+Shift+F6".into(),
+            show_keys: "Backquote".into(),
         }
     }
 }

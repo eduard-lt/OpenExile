@@ -68,6 +68,10 @@ pub struct App {
     wanted: AtomicBool,
     /// Stops a second copy from starting while one is running.
     copying: AtomicBool,
+    /// Whether the overlay lists every hotkey, not only the check key.
+    all_keys: AtomicBool,
+    /// The overlay's zoom for the game's size, last set.
+    overlay_zoom: Mutex<f64>,
     /// The shown price check result, while it may close by itself.
     price_watch: Mutex<Option<price_close::Watch>>,
     preset_list: preset_list::ListState,
@@ -151,6 +155,7 @@ pub fn run() {
                         }
                         Some(Action::RuneshapePrices) => runeshape::on_hotkey(handle.clone()),
                         Some(Action::FavoursHighlight) => favours::on_hotkey(handle.clone()),
+                        Some(Action::ShowKeys) => overlay::toggle_keys(handle),
                         Some(Action::Quit) => handle.exit(0),
                         None => {}
                     }
@@ -231,6 +236,8 @@ pub fn run() {
                 panel: Mutex::default(),
                 wanted: AtomicBool::new(false),
                 copying: AtomicBool::new(false),
+                all_keys: AtomicBool::new(false),
+                overlay_zoom: Mutex::new(1.0),
                 price_watch: Mutex::default(),
                 preset_list: Default::default(),
                 price_window: Default::default(),

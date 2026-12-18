@@ -8,6 +8,7 @@ const prices: RewardPrices = {
   divine: 350,
   rewards: [],
   fetchedAt: 1_000_000,
+  rows: [],
   note: null,
 };
 

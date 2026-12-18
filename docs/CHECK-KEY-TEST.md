@@ -44,3 +44,15 @@ the game panel it is about. Back up
 
 - [ ] The overlay header shows the app icon (your mask icon), not the old white shape.
 - [ ] The title bar, tray and taskbar show it too (this branch now includes PRs 14 and 17).
+
+## Size, price tags and key list (2026-12-17 round 2)
+
+- [ ] At 1080p the overlay is smaller than before (about 80 %); at 1440p about the same
+      size as before. Text stays readable.
+- [ ] Runeshape: the overlay is a slim column of prices right of the menu, each price at
+      the height of its reward line, the most valuable as an ivory label.
+- [ ] The overlay's key list shows only the check key (and your own Runeshape or Favours
+      key if set) plus **`** for all keys. Press **`**: every hotkey is listed. Press **`**
+      again: the short list.
+- [ ] Your check key is still Ctrl+Z if you set it yourself. To use F2 for everything,
+      set the check key to F2 on the Hotkeys page and clear the Runeshape key.

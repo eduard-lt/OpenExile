@@ -19,6 +19,7 @@ pub enum Action {
     PriceCheckPinned,
     RuneshapePrices,
     FavoursHighlight,
+    ShowKeys,
     Quit,
 }
 
@@ -34,6 +35,7 @@ pub fn label(keys: &str) -> String {
             "alt" => "Alt",
             "shift" => "Shift",
             "super" => "Super",
+            "Backquote" => "`",
             _ => part
                 .strip_prefix("Key")
                 .or_else(|| part.strip_prefix("Digit"))
@@ -65,6 +67,7 @@ pub fn parse(hotkeys: &Hotkeys) -> Result<Vec<Binding>, String> {
         (Action::PriceCheckPinned, &hotkeys.price_check_pinned),
         (Action::RuneshapePrices, &hotkeys.runeshape_prices),
         (Action::FavoursHighlight, &hotkeys.favours_highlight),
+        (Action::ShowKeys, &hotkeys.show_keys),
         (Action::Quit, &hotkeys.quit),
     ] {
         if keys.is_empty() {
@@ -173,6 +176,7 @@ mod tests {
             price_check_pinned: String::new(),
             runeshape_prices: String::new(),
             favours_highlight: String::new(),
+            show_keys: String::new(),
             quit: quit.into(),
         }
     }
@@ -181,7 +185,7 @@ mod tests {
     fn defaults_are_valid() {
         // Next note, keep-open, Runeshape and Favours have no key by default: the check
         // key does those three.
-        assert_eq!(parse(&Hotkeys::default()).unwrap().len(), 6);
+        assert_eq!(parse(&Hotkeys::default()).unwrap().len(), 7);
     }
 
     #[test]
