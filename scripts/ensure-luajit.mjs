@@ -1,6 +1,7 @@
 // Runs before `tauri build` and `tauri dev` (tauri.conf.json): builds the skill tree
 // planner's Lua runtime (src-tauri/pob/bin) once if it is missing, so every Windows build
-// can run Path of Building. The files are built, not committed; see build-luajit.ps1.
+// can run Path of Building, and stops the build if it cannot. The files are built, not
+// committed; see build-luajit.ps1.
 // Elsewhere (Linux, macOS) it does nothing: the app is Windows only.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -25,9 +26,12 @@ try {
     { stdio: "inherit" },
   );
 } catch {
-  console.error(
-    "Could not build the Lua runtime. The app still builds, but its Skill tree page cannot run Path of Building.\n" +
-      "Run scripts/build-luajit.ps1 by hand to see why.",
-  );
-  if (process.env.CI) process.exit(1);
+  // Fail the build: an installer without the runtime has a Skill tree page that cannot work.
+  console.error("Could not build the Lua runtime for the Skill tree page. See the output above.");
+  process.exit(1);
+}
+const missing = needed.filter((name) => !existsSync(join(bin, name)));
+if (missing.length) {
+  console.error(`The Lua runtime build finished without ${missing.join(", ")}.`);
+  process.exit(1);
 }
