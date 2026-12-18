@@ -346,8 +346,19 @@ gear. The owner also asked whether LAYA or the optional AI fits here.
 - Until there is a source we may use, `src/data/craft-weights.json` is empty and every tier
   counts as equally likely. The page says so in a warning. This makes top tiers look far
   more common than they are, so the odds are for comparing orbs, not exact.
-- Owner's choice (2026-12-17): ask Craft of Exile for permission; the owner sends the
-  email. Until they answer, equal weights and the warning stay.
+- Owner's choice (2026-12-17): ask Craft of Exile for permission; the owner talks to them.
+  If they say no, we remake the weights ourselves.
+- Built so either way plugs in (round 3, 2026-12-17): `src/craft/weights.ts` and a
+  Weights section on the page. Sources: shipped files in `src/data/craft-weights.json`
+  (`sources[]`: id, name, credit, url, weights by mod id, fallback; empty for now),
+  "Counted on this PC", and "Equal". The player picks one.
+- Our own weights ("remake"): switch on "Record real crafts", use an orb in the game and
+  pick what it gave. Each record stores the item before, the orb and the result. Weights are
+  estimated from all records with the Luce choice model (each roll picks from the
+  candidates the engine works out, with chance w / sum of w), solved by the
+  minorise-maximise update, with a small pull towards equal. Records can be copied as a
+  file and added from others; collected records can become a shipped "OpenExile community"
+  source. Tested: 1500 simulated records recover a 10x weight within the expected range.
 
 ### LAYA or the AI assistant?
 
@@ -366,9 +377,9 @@ gear. The owner also asked whether LAYA or the optional AI fits here.
 | Step | What | Done when |
 |---|---|---|
 | **C1** Simulator | Pools, wants, orbs, omens, odds, undo (this PR) | The owner checks the rules list on the page in the game |
-| **C2** Weights | The source the owner picks, loaded into `craft-weights.json` | Odds for 3 common crafts match Craft of Exile within a few percent |
+| **C2** Weights | Swappable sources and recorded crafts (done in PR 32); Craft of Exile's file if they agree, else a community file from records | Odds for 3 common crafts match real counts within a few percent |
 | **C3** More crafting | Essences, desecration and its omens, start from a copied item (done in PR 32); catalysts, Divine and Vaal (to do) | The owner's own crafts can all be replayed |
-| **C4** Plans | Run a step list many times: hit rate, average orbs, cost in exalts from the economy prices | A plan's cost is close to the owner's real attempts |
+| **C4** Plans | Run a step list many times: hit rate, average orbs (done in PR 32, 1000 tries, steps repeat once, until a wanted mod, or until done); cost in exalts from the economy prices (to do) | A plan's cost is close to the owner's real attempts |
 | **C5** AI planner | MCP tools above (needs A1) | The owner asks an AI for a plan and the numbers come from the engine |
 
 ## Phases after 0.1
