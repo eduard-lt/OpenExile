@@ -825,6 +825,30 @@ layout overlay and hotkey editor, UI customization, tips.
   (3) PoB code import and export; (4) optional AI helper tools. Study:
   [Skill tree planner study](https://claude.ai/artifact/VejPVCSisHvYpou1ARPcQT).
 
+#### Build tracker result (owner's to-do, 2026-12-17)
+
+- New page **Build tracker** (In game group). The player adds a guide's Build Planner file
+  (`*.build`), the format GGG documents for the in-game Build Planner. Mobalytics and Maxroll
+  both offer it as "Download Build File" on their PoE2 guides. Ways in: pick the file, paste
+  its text, or "Look in the game's folder" (`Documents\My Games\Path of Exile 2\BuildPlanner`).
+- Why the file and not the guide page: Mobalytics' terms forbid robots and data mining, both
+  sites build their pages for browsers, and the file is a public, documented format. The app
+  never fetches guide pages. A guide link (Mobalytics, Maxroll or poe.ninja only) can be
+  stored with a build and opens in the browser.
+- The page shows, for the level the player sets: skills and their supports, gear slots with
+  uniques and notes, how many passive points the guide marks, and what comes later or was
+  swapped out. Parts can be ticked off; builds, level and ticks are kept in localStorage
+  (`openexile.builds.v1`, at most 12 builds).
+- "Show in the game" copies the file into the game's Build Planner folder, so the game's own
+  planner highlights the tree and gems. It never replaces a different file (adds " (2)").
+- Not in the file, so not shown: full items (only unique names and notes), passive names
+  (the file has internal ids; the skill tree page will name them). Gem names come from the
+  ids ("SkillGemEarthquake" -> "Earthquake"). One number in `level_interval` is read as
+  "from this level on"; the docs do not say. Checklist:
+  [BUILD-TRACKER-TEST.md](BUILD-TRACKER-TEST.md).
+- Later, if wanted: PoB codes (both sites offer them; they carry full items), level read
+  from the game log (needs a RULES.md decision), names for the other ascendancy ids.
+
 ### Later (needs a server or more research)
 
 Community crafts (browse, search, rate, import, replay), service board, speedrun
