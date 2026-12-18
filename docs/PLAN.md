@@ -874,6 +874,19 @@ layout overlay and hotkey editor, UI customization, tips.
   (`bridge.lua` `from_planner`: `.build` passive ids are PoB's `stringId`, ascendancy ids
   such as `Warrior1` are PoB's `internalId`); one version per level the player lists.
   Rare gear is not in guide files. Checklist: [BUILD-LAB-TEST.md](BUILD-LAB-TEST.md).
+- Step 3 built 2026-12-18 (before step 2; owner asked to go on): **Explorer** on the Build
+  lab page. Goal = one stat (main skill DPS, Full DPS, effective life, life) plus limits
+  (keep fire/cold/lightning at 75% or where they are; keep life). It uses PoB's own
+  "what if" calculator (`calcsTab:GetMiscCalculator`, the one behind PoB's passive power
+  heatmap and its gem list sorted by DPS). Passives: greedy plan, each round scores every
+  reachable passive up to 3 points away (whole path counted), takes the best gain per point,
+  repeats until the points are spent. Supports: every support that can support the main skill
+  (`calcLib.canGrantedEffectSupportActiveSkill`, one per gem family) in each support slot.
+  Results save as a new version on the branch or on a new "explorer" branch. Cloud timing
+  (PoB 0.26.0): a 40-point plan in about 5 s, 466 support swaps in about 2 s; a swap's
+  predicted DPS matched the build after applying it. Lineage supports are marked as rare.
+- Next: step 2 (edit gems, items and level in the app; scores on every version are already
+  there), explorer for ascendancy and swaps of spent points, then step 4 (MCP server).
 
 ### Later (needs a server or more research)
 

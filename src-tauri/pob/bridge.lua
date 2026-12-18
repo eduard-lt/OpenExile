@@ -12,7 +12,9 @@
 -- loaded, or {"id": 0, "ok": false, "error": "..."} if it could not.
 --
 -- Commands: ping, new_build {class?, ascendancy? (an id from "classes")}, load_xml {xml, name?}, save_xml,
--- info, stats, alloc {node}, dealloc {node}, classes, summary, from_planner {...}.
+-- info, stats, alloc {node}, dealloc {node}, classes, summary, from_planner {...},
+-- explore_passives {goal, points?, depth?, seconds?}, explore_supports {goal, seconds?},
+-- apply_support {group, slot, gemId}.
 -- load_xml and from_planner also reply with `summary`: passives, skills and items by name,
 -- which the build lab keeps with each version to compare versions without the engine.
 --
@@ -358,6 +360,301 @@ local function fromPlanner(req)
 	return withSummary(reply)
 end
 
+-- ---- Explorer ----
+--
+-- Tries changes with PoB's own "what if" calculator (the one behind its passive power
+-- heatmap and the gem list sorted by DPS), which reuses the loaded build and is much
+-- faster than a full recalculation. A goal is a stat to raise plus limits to keep:
+--   { stat = "CombinedDPS", limits = { { stat = "Life", min = 3000 }, ... } }
+
+local GOAL_STATS = {
+	CombinedDPS = true, FullDPS = true, TotalEHP = true, Life = true, EnergyShield = true,
+	Mana = true, Armour = true, Evasion = true, MovementSpeedMod = true, BlockChance = true,
+	FireResist = true, ColdResist = true, LightningResist = true, ChaosResist = true,
+	Spirit = true, Str = true, Dex = true, Int = true,
+}
+
+local function readStat(output, stat)
+	local value = output[stat]
+	if stat == "CombinedDPS" and output.Minion and (not value or value == 0) then
+		value = output.Minion.CombinedDPS
+	end
+	if type(value) ~= "number" or value ~= value or value == math.huge or value == -math.huge then
+		return 0
+	end
+	return value
+end
+
+local function checkGoal(goal)
+	if type(goal) ~= "table" or not GOAL_STATS[goal.stat] then
+		error("Pick what to improve.", 0)
+	end
+	for _, limit in ipairs(goal.limits or { }) do
+		if not GOAL_STATS[limit.stat] or type(limit.min) ~= "number" then
+			error("A limit is not understood: " .. tostring(limit.stat), 0)
+		end
+	end
+	return goal
+end
+
+-- The goal's value and the limits this output breaks (by stat name).
+local function judge(output, goal)
+	local broken = { }
+	for _, limit in ipairs(goal.limits or { }) do
+		if readStat(output, limit.stat) + 1e-6 < limit.min then
+			broken[#broken + 1] = limit.stat
+		end
+	end
+	return readStat(output, goal.stat), broken
+end
+
+-- Ranks a candidate: first those that keep (or do not worsen) the limits, then by gain.
+local function better(a, b)
+	if (#a.broken == 0) ~= (#b.broken == 0) then
+		return #a.broken == 0
+	end
+	return a.perPoint > b.perPoint
+end
+
+local function calculator(goal)
+	local calcFunc, base = build.calcsTab:GetMiscCalculator()
+	local useFull = goal.stat == "FullDPS"
+	local needsEHP = goal.stat == "TotalEHP"
+	for _, limit in ipairs(goal.limits or { }) do
+		if limit.stat == "TotalEHP" then
+			needsEHP = true
+		end
+	end
+	return function(override, fast)
+		return calcFunc(override, useFull, fast, not needsEHP)
+	end, base, needsEHP
+end
+
+local function nodeName(node)
+	return node.dn or tostring(node.id)
+end
+
+-- PoB keeps a path from the passive back to the tree; the app shows it from the tree out.
+local function pathNames(path)
+	local names = { }
+	for i = #path, 1, -1 do
+		names[#names + 1] = nodeName(path[i])
+	end
+	return names
+end
+
+-- Best next passives, picked one path at a time ("greedy"): each round scores every
+-- reachable passive up to `depth` points away (the whole path counts), keeps the best gain
+-- per point, allocates it, and goes again until `points` are spent. The open build is put
+-- back afterwards; the reply carries the planned build as XML so the app can save it.
+local function explorePassives(req)
+	local goal = checkGoal(req.goal)
+	local points = math.max(1, math.min(40, math.floor(tonumber(req.points) or 5)))
+	local depth = math.max(1, math.min(6, math.floor(tonumber(req.depth) or 3)))
+	local deadline = os.clock() + math.max(2, math.min(300, tonumber(req.seconds) or 60))
+	local original = build:SaveDB("code")
+	local spec = build.spec
+	local startValue = judge(build.calcsTab.mainOutput, goal)
+	local firstRound
+	local plan = { }
+	local spent, tried, timedOut = 0, 0, false
+
+	while spent < points do
+		local calc, base = calculator(goal)
+		local baseValue, baseBroken = judge(base, goal)
+		local left = points - spent
+		local candidates = { }
+		for _, node in pairs(spec.nodes) do
+			if not node.alloc and node.path and node.modKey ~= "" and not node.ascendancyName
+				and #node.path <= math.min(depth, left) and node.type ~= "Mastery" then
+				local add = { }
+				for _, pathNode in ipairs(node.path) do
+					add[pathNode] = true
+				end
+				local output = calc({ addNodes = add })
+				tried = tried + 1
+				local value, broken = judge(output, goal)
+				local cost = #node.path
+				candidates[#candidates + 1] = {
+					node = node, cost = cost, value = value, broken = broken,
+					gain = value - baseValue, perPoint = (value - baseValue) / cost,
+				}
+				if os.clock() > deadline then
+					timedOut = true
+					break
+				end
+			end
+		end
+		table.sort(candidates, better)
+		if not firstRound then
+			firstRound = { }
+			for i = 1, math.min(15, #candidates) do
+				local c = candidates[i]
+				firstRound[#firstRound + 1] = {
+					id = c.node.id, name = nodeName(c.node), kind = c.node.type, path = pathNames(c.node.path),
+					cost = c.cost, value = c.value, gain = c.gain, perPoint = c.perPoint, broken = c.broken,
+				}
+			end
+		end
+		local best = candidates[1]
+		-- Stop when nothing helps, or when the best only breaks a limit the build kept.
+		if not best or best.gain <= 0 or (#best.broken > 0 and #baseBroken == 0) or timedOut then
+			break
+		end
+		local names = pathNames(best.node.path)
+		spec:AllocNode(best.node)
+		spec:AddUndoState()
+		recalc()
+		spent = spent + best.cost
+		plan[#plan + 1] = {
+			id = best.node.id, name = nodeName(best.node), path = names, cost = best.cost,
+			gain = best.gain, value = judge(build.calcsTab.mainOutput, goal), broken = best.broken,
+		}
+	end
+
+	local reply = { goal = goal.stat, start = startValue, plan = plan, firstRound = firstRound or { },
+		pointsSpent = spent, tried = tried, timedOut = timedOut }
+	if #plan > 0 then
+		reply.result = withSummary(info())
+		reply.result.xml = build:SaveDB("code")
+		newBuild(original)
+		recalc()
+	end
+	return reply
+end
+
+local function mainGroup()
+	local groups = build.skillsTab.socketGroupList
+	local group = groups[build.mainSocketGroup] or groups[1]
+	if not group then
+		error("This build has no skills.", 0)
+	end
+	return group, build.mainSocketGroup
+end
+
+-- Every support gem that can support the main skill, tried in each support slot of the
+-- main skill in turn. Nothing is kept; the best swaps are listed.
+local function exploreSupports(req)
+	local goal = checkGoal(req.goal)
+	local deadline = os.clock() + math.max(2, math.min(300, tonumber(req.seconds) or 60))
+	local group, groupIndex = mainGroup()
+	local active = group.displaySkillList and group.displaySkillList[1]
+	if not active then
+		error("The main skill has no active gem Path of Building can use.", 0)
+	end
+	local calc, base = calculator(goal)
+	local fast = { nodeAlloc = true, requirementsItems = true, requirementsGems = true, skipEHP = goal.stat ~= "TotalEHP" }
+	local baseValue = judge(base, goal)
+	local skillsTab = build.skillsTab
+	local inGroup = { }
+	for _, gem in ipairs(group.gemList) do
+		if gem.gemData then
+			inGroup[gem.gemData.id] = true
+		end
+	end
+	local supports = { }
+	for gemId, gemData in pairs(build.data.gems) do
+		local effect = gemData.grantedEffect
+		if effect and effect.support and not effect.legacy and not effect.fromItem and not inGroup[gemId]
+			and calcLib.canGrantedEffectSupportActiveSkill(effect, active) then
+			supports[#supports + 1] = gemData
+		end
+	end
+	local results, tried, timedOut = { }, 0, false
+	-- The game allows one support of each family per skill (gemFamily in PoB's data).
+	local function families(gemData)
+		local effect = gemData and gemData.grantedEffect
+		local family = (effect and effect.gemFamily) or (gemData and gemData.gemFamily)
+		if type(family) == "string" then
+			return { family }
+		end
+		return type(family) == "table" and family or { }
+	end
+	local function clashes(gemData, slot)
+		for otherSlot, other in ipairs(group.gemList) do
+			if otherSlot ~= slot and other.gemData then
+				for _, a in ipairs(families(gemData)) do
+					for _, b in ipairs(families(other.gemData)) do
+						if a == b then
+							return true
+						end
+					end
+				end
+			end
+		end
+		return false
+	end
+	for slot, gem in ipairs(group.gemList) do
+		if gem.gemData and gem.gemData.grantedEffect and gem.gemData.grantedEffect.support and gem.enabled ~= false then
+			local old = { gemData = gem.gemData, level = gem.level, gemId = gem.gemId, skillId = gem.skillId, nameSpec = gem.nameSpec }
+			for _, gemData in ipairs(supports) do
+				if clashes(gemData, slot) then
+					goto continue
+				end
+				gem.gemData = gemData
+				gem.gemId = gemData.id
+				gem.skillId = gemData.grantedEffectId
+				gem.nameSpec = gemData.name
+				gem.level = skillsTab:ProcessGemLevel(gemData) or 1
+				local ok, output = pcall(calc, nil, fast)
+				tried = tried + 1
+				if ok then
+					local value, broken = judge(output, goal)
+					results[#results + 1] = {
+						group = groupIndex, slot = slot, from = old.gemData.name, to = gemData.name, gemId = gemData.id,
+						value = value, gain = value - baseValue, perPoint = value - baseValue, broken = broken,
+						lineage = gemData.grantedEffect.isLineage and true or nil,
+					}
+				end
+				if os.clock() > deadline then
+					timedOut = true
+					break
+				end
+				::continue::
+			end
+			for k, v in pairs(old) do
+				gem[k] = v
+			end
+			if timedOut then
+				break
+			end
+		end
+	end
+	recalc()
+	table.sort(results, better)
+	local top = { }
+	for i = 1, math.min(20, #results) do
+		top[i] = results[i]
+	end
+	return { goal = goal.stat, start = baseValue, skill = active.activeEffect and active.activeEffect.grantedEffect.name or nil,
+		swaps = top, tried = tried, timedOut = timedOut }
+end
+
+local function applySupport(req)
+	local group = build.skillsTab.socketGroupList[tonumber(req.group) or 0]
+	local gem = group and group.gemList[tonumber(req.slot) or 0]
+	local gemData = build.data.gems[req.gemId]
+	if not gemData then
+		for _, variant in pairs(build.data.gemsByGameId[req.gemId] or { }) do
+			gemData = variant
+			break
+		end
+	end
+	if not gem or not gemData then
+		error("That gem change no longer fits this build.", 0)
+	end
+	gem.gemData = gemData
+	gem.gemId = gemData.id
+	gem.skillId = gemData.grantedEffectId
+	gem.nameSpec = gemData.name
+	gem.level = build.skillsTab:ProcessGemLevel(gemData) or 1
+	build.skillsTab:ProcessSocketGroup(group)
+	recalc()
+	local reply = withSummary(info())
+	reply.xml = build:SaveDB("code")
+	return reply
+end
+
 local handlers = { }
 
 function handlers.ping()
@@ -423,6 +720,9 @@ function handlers.summary()
 end
 
 handlers.from_planner = fromPlanner
+handlers.explore_passives = explorePassives
+handlers.explore_supports = exploreSupports
+handlers.apply_support = applySupport
 
 function handlers.classes()
 	local list = { }

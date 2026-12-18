@@ -34,6 +34,19 @@ import {
   type VersionSource,
 } from "../lab/history.ts";
 import { inputKind, parseLevels, plannerRequest } from "../lab/import.ts";
+import {
+  brokenText,
+  freeBranchName,
+  gainText,
+  GOALS,
+  makeGoal,
+  pathText,
+  planNote,
+  swapNote,
+  type PassiveCandidate,
+  type PassivePick,
+  type SupportSwap,
+} from "../lab/explore.ts";
 import type { PobStatus } from "../planner/engine.ts";
 import ConfirmButton from "../ui/ConfirmButton.vue";
 import EmptyState from "../ui/EmptyState.vue";
@@ -42,6 +55,7 @@ import Notice from "../ui/Notice.vue";
 import PageHeader from "../ui/PageHeader.vue";
 import Row from "../ui/Row.vue";
 import Select from "../ui/Select.vue";
+import Toggle from "../ui/Toggle.vue";
 
 const emit = defineEmits<{ navigate: [page: string] }>();
 
@@ -313,7 +327,112 @@ const SOURCE_TEXT: Record<VersionSource, string> = {
   blank: "blank",
   paste: "pasted",
   merge: "merged",
+  explorer: "explorer",
 };
+
+// ---- Explorer ----
+
+interface PassiveReply {
+  start: number;
+  plan: PassivePick[];
+  firstRound: PassiveCandidate[];
+  pointsSpent: number;
+  tried: number;
+  timedOut: boolean;
+  result?: EngineReply & { xml: string };
+}
+
+interface SupportReply {
+  start: number;
+  skill?: string;
+  swaps: SupportSwap[];
+  tried: number;
+  timedOut: boolean;
+}
+
+const goalStat = ref("CombinedDPS");
+const keepResists = ref(true);
+const keepLife = ref(true);
+const points = ref(5);
+const depth = ref(3);
+const passiveResult = ref<PassiveReply & { versionId: string }>();
+const supportResult = ref<SupportReply & { versionId: string }>();
+const goalLabel = computed(() => GOALS.find((g) => g.stat === goalStat.value)?.label ?? goalStat.value);
+
+watch(selectedId, () => {
+  passiveResult.value = undefined;
+  supportResult.value = undefined;
+});
+
+/** Opens the newest version of the current branch in the engine. */
+async function openHead(): Promise<Version> {
+  const b = build.value;
+  const v = head.value;
+  if (!b || !v) throw new Error("Pick a build first.");
+  const xml = await invoke<string>("lab_read_xml", { id: b.id, version: v.id });
+  await invoke("pob_load_xml", { xml });
+  return v;
+}
+
+function currentGoal(v: Version) {
+  return makeGoal(goalStat.value, { keepResists: keepResists.value, keepLife: keepLife.value }, v.stats);
+}
+
+function explorePassives() {
+  void run("Trying passives in Path of Building… (up to a minute)", async () => {
+    const v = await openHead();
+    const reply = await invoke<PassiveReply>("pob_explore_passives", {
+      goal: currentGoal(v),
+      points: Math.max(1, Math.min(40, Math.round(points.value))),
+      depth: Math.max(1, Math.min(6, Math.round(depth.value))),
+    });
+    passiveResult.value = { ...reply, versionId: v.id };
+  });
+}
+
+function exploreSupports() {
+  void run("Trying support gems in Path of Building…", async () => {
+    const v = await openHead();
+    const reply = await invoke<SupportReply>("pob_explore_supports", { goal: currentGoal(v) });
+    supportResult.value = { ...reply, versionId: v.id };
+  });
+}
+
+/** Saves an explorer result on the current branch, or on a new "explorer" branch. */
+async function saveResult(reply: EngineReply & { xml: string }, note: string, onBranch: boolean) {
+  let b = build.value;
+  if (!b) return;
+  if (onBranch) b = branchFrom(b, freeBranchName(Object.keys(b.branches)), undefined, Date.now());
+  const vid = newId();
+  await invoke("lab_write_xml", { id: b.id, version: vid, xml: reply.xml });
+  await save(commit(b, snapshot(reply), vid, Date.now(), note, "explorer"));
+}
+
+function savePlan(onBranch: boolean) {
+  const r = passiveResult.value;
+  if (!r?.result) return;
+  void run("Saving…", async () => {
+    await saveResult(r.result!, planNote(goalLabel.value, r.plan, r.start), onBranch);
+    passiveResult.value = undefined;
+  });
+}
+
+function useSwap(swap: SupportSwap, onBranch: boolean) {
+  const r = supportResult.value;
+  if (!r) return;
+  void run("Saving…", async () => {
+    await openHead();
+    const reply = await invoke<EngineReply & { xml: string }>("pob_apply_support", { group: swap.group, slot: swap.slot, gemId: swap.gemId });
+    await saveResult(reply, swapNote(swap, r.start), onBranch);
+    supportResult.value = undefined;
+  });
+}
+
+const staleResult = computed(
+  () =>
+    (passiveResult.value && passiveResult.value.versionId !== head.value?.id) ||
+    (supportResult.value && supportResult.value.versionId !== head.value?.id),
+);
 
 onMounted(async () => {
   try {
@@ -486,6 +605,91 @@ onMounted(async () => {
           </div>
         </li>
       </ol>
+    </Group>
+
+    <Group id="lab-explore" title="Explorer">
+      <template #help>
+        Path of Building tries changes on the newest version of "{{ build.current }}" and ranks them
+        by your goal. It only knows what Path of Building models, so check a result in game before
+        you spend currency on it.
+      </template>
+
+      <Row label="Improve" for="lab-goal">
+        <template #help>{{ GOALS.find((g) => g.stat === goalStat)?.help }}</template>
+        <Select id="lab-goal" :value="goalStat" @change="goalStat = ($event.target as HTMLSelectElement).value">
+          <option v-for="g in GOALS" :key="g.stat" :value="g.stat">{{ g.label }}</option>
+        </Select>
+      </Row>
+      <Row label="Keep resistances">
+        <template #help>Fire, cold and lightning stay at 75%, or where they are now if lower.</template>
+        <Toggle :checked="keepResists" label="Keep resistances" @change="keepResists = $event" />
+      </Row>
+      <Row label="Keep life">
+        <template #help>Life does not drop below what this version has.</template>
+        <Toggle :checked="keepLife" label="Keep life" @change="keepLife = $event" />
+      </Row>
+
+      <Row label="Next passive points" for="lab-points">
+        <template #help>
+          Picks the best passive one at a time, counting the points on the way to it (up to
+          {{ depth }} away), until the points are spent.
+        </template>
+        <input id="lab-points" v-model.number="points" class="input num" type="number" min="1" max="40" aria-label="Points to spend" />
+        <button type="button" class="btn btn-primary" :disabled="!!working || !engineReady" @click="explorePassives">Find passives</button>
+      </Row>
+      <Row label="Support gems">
+        <template #help>Tries every support that fits the main skill in each support slot.</template>
+        <button type="button" class="btn btn-primary" :disabled="!!working || !engineReady" @click="exploreSupports">Find supports</button>
+      </Row>
+
+      <div v-if="staleResult" class="pad"><Notice tone="warn">These results are for an older version. Run the explorer again.</Notice></div>
+
+      <div v-if="passiveResult" class="results">
+        <h3>
+          Passive plan: {{ passiveResult.pointsSpent }} point{{ passiveResult.pointsSpent === 1 ? "" : "s" }},
+          {{ goalLabel.toLowerCase() }}
+          {{ gainText(passiveResult.plan.reduce((n, p) => n + p.gain, 0), passiveResult.start) }}
+        </h3>
+        <p v-if="!passiveResult.plan.length" class="muted">
+          No passive within reach improves this goal<template v-if="keepResists || keepLife"> without breaking a limit</template>.
+        </p>
+        <ol v-else class="plan">
+          <li v-for="p in passiveResult.plan" :key="p.id">
+            <strong>{{ p.name }}</strong>
+            <span class="muted"> · {{ p.cost }} point{{ p.cost === 1 ? "" : "s" }}<template v-if="p.cost > 1">: {{ pathText(p.path) }}</template></span>
+            <span class="good gain">{{ gainText(p.gain, passiveResult.start) }}</span>
+          </li>
+        </ol>
+        <p class="muted small">
+          {{ passiveResult.tried.toLocaleString("en") }} tries<template v-if="passiveResult.timedOut">, stopped at the time limit</template>.
+        </p>
+        <div v-if="passiveResult.result" class="acts">
+          <button type="button" class="btn" :disabled="!!working" @click="savePlan(false)">Save on {{ build.current }}</button>
+          <button type="button" class="btn" :disabled="!!working" @click="savePlan(true)">Save on a new branch</button>
+        </div>
+      </div>
+
+      <div v-if="supportResult" class="results">
+        <h3>Supports for {{ supportResult.skill ?? "the main skill" }}</h3>
+        <p v-if="!supportResult.swaps.length" class="muted">No support fits the main skill.</p>
+        <ol v-else class="swaps">
+          <li v-for="s in supportResult.swaps.slice(0, 10)" :key="s.slot + s.gemId">
+            <span>
+              <strong>{{ s.to }}</strong> instead of {{ s.from }}
+              <span :class="{ good: s.gain > 0, bad: s.gain < 0 }"> {{ gainText(s.gain, supportResult.start) }}</span>
+              <span v-if="s.lineage" class="muted"> · lineage gem (rare)</span>
+              <span v-if="s.broken.length" class="bad"> · {{ brokenText(s.broken) }}</span>
+            </span>
+            <span class="acts">
+              <button type="button" class="btn btn-sm btn-quiet" :disabled="!!working" @click="useSwap(s, false)">Use</button>
+              <button type="button" class="btn btn-sm btn-quiet" :disabled="!!working" @click="useSwap(s, true)">Use on a branch</button>
+            </span>
+          </li>
+        </ol>
+        <p class="muted small">
+          {{ supportResult.tried.toLocaleString("en") }} tries<template v-if="supportResult.timedOut">, stopped at the time limit</template>.
+        </p>
+      </div>
     </Group>
 
     <Group id="lab-compare" title="Compare two versions">
@@ -743,6 +947,43 @@ onMounted(async () => {
 .sep + .sep::before {
   content: ", ";
   color: var(--text-2);
+}
+
+.num {
+  width: 80px;
+}
+
+.results {
+  padding: var(--s2) var(--s4) var(--s3);
+  border-top: 1px solid var(--grain);
+}
+
+.results h3 {
+  margin: 0 0 var(--s2);
+  font-size: var(--text-md);
+}
+
+.plan,
+.swaps {
+  margin: 0 0 var(--s2);
+  padding-left: var(--s4);
+  display: grid;
+  gap: var(--s1);
+}
+
+.swaps li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.gain {
+  margin-left: var(--s2);
+}
+
+.small {
+  font-size: var(--text-sm);
 }
 
 .warn-list {

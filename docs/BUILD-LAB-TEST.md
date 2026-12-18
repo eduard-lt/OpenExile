@@ -38,6 +38,21 @@ was checked in a browser with made-up data. Not tested on Windows or with a real
 - [ ] Delete a branch (two clicks). Rename and delete a build.
 - [ ] Close and reopen the app: everything is still there.
 
+## Explorer
+
+- [ ] Open a build with damage, leave **Improve** on "Damage of the main skill", **Find
+      supports**. Within a few seconds a list shows swaps such as "X instead of Y +12%".
+      Pick one, set the same gem in the real PoB: its DPS change should match.
+- [ ] **Use on a branch**: a branch "explorer" appears with a version "Explorer: X instead
+      of Y (+12%)".
+- [ ] Set **Next passive points** to 5, **Find passives**. A plan lists passives with the
+      points on the way. **Save on a new branch**, copy its code into PoB: the passives are
+      there and DPS matches.
+- [ ] With **Keep resistances** and **Keep life** on, nothing in the plan lowers them.
+- [ ] Try "Toughness" as the goal: the plan picks defensive passives.
+- [ ] A support or passive from the plan that sounds wrong in game: note it. PoB only knows
+      what it models.
+
 ## Honesty about the numbers
 
 - [ ] For a build with an item PoB cannot fully read, the compare panel lists the slot and

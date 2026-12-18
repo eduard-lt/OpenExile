@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -196,6 +196,10 @@ pub fn pob_roll_back(handle: AppHandle, state: State<'_, PobState>) -> Result<Po
 /// Runs one engine command, starting the engine if needed. A failed engine is dropped so
 /// the next request starts a fresh one.
 fn with_engine(handle: &AppHandle, cmd: &str, args: Value) -> Result<Value, String> {
+    with_engine_within(handle, cmd, args, None)
+}
+
+fn with_engine_within(handle: &AppHandle, cmd: &str, args: Value, timeout: Option<Duration>) -> Result<Value, String> {
     let state = handle.state::<PobState>();
     let mut slot = state.engine.lock().unwrap();
     if !slot.as_mut().is_some_and(Engine::alive) {
@@ -206,7 +210,11 @@ fn with_engine(handle: &AppHandle, cmd: &str, args: Value) -> Result<Value, Stri
         }
         *slot = Some(Engine::start(&paths(handle, pob)?)?);
     }
-    let result = slot.as_mut().unwrap().call(cmd, args);
+    let engine = slot.as_mut().unwrap();
+    let result = match timeout {
+        Some(timeout) => engine.call_within(cmd, args, timeout),
+        None => engine.call(cmd, args),
+    };
     if result.is_err() && !slot.as_mut().unwrap().alive() {
         *slot = None;
     }
@@ -284,4 +292,35 @@ pub async fn pob_from_planner(handle: AppHandle, request: Value) -> Result<Value
         return Err("No guide was given.".into());
     }
     engine_call(handle, "from_planner", request).await
+}
+
+/// How long the explorer may search, in seconds. The engine stops itself after this; the
+/// app waits a little longer for the reply.
+const EXPLORE_SECONDS: u64 = 60;
+
+async fn explore(handle: AppHandle, cmd: &'static str, mut args: Value) -> Result<Value, String> {
+    args["seconds"] = json!(EXPLORE_SECONDS);
+    let timeout = Duration::from_secs(EXPLORE_SECONDS + 60);
+    tauri::async_runtime::spawn_blocking(move || with_engine_within(&handle, cmd, args, Some(timeout)))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Build lab explorer: the best next passives for a goal, as a plan of picks. The open
+/// build is left as it was; the plan's build comes back as XML.
+#[tauri::command]
+pub async fn pob_explore_passives(handle: AppHandle, goal: Value, points: u32, depth: u32) -> Result<Value, String> {
+    explore(handle, "explore_passives", json!({ "goal": goal, "points": points, "depth": depth })).await
+}
+
+/// Build lab explorer: support gems that would do better on the main skill.
+#[tauri::command]
+pub async fn pob_explore_supports(handle: AppHandle, goal: Value) -> Result<Value, String> {
+    explore(handle, "explore_supports", json!({ "goal": goal })).await
+}
+
+/// Puts one support gem in place of another in the open build.
+#[tauri::command]
+pub async fn pob_apply_support(handle: AppHandle, group: u32, slot: u32, gem_id: String) -> Result<Value, String> {
+    engine_call(handle, "apply_support", json!({ "group": group, "slot": slot, "gemId": gem_id })).await
 }
