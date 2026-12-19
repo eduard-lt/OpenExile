@@ -119,7 +119,11 @@ function label(i: number): string {
         <span class="face">
           <template v-if="plan.has(i)">
             <span class="step">{{ plan.get(i)!.n }}</span>
-            <RoomIcon v-if="!isPath(plan.get(i)!.card)" :room="plan.get(i)!.card as RoomId" :size="15" />
+            <RoomIcon
+              v-if="!isPath(plan.get(i)!.card)"
+              :room="plan.get(i)!.card === 'sacrifice' ? 'sacrificial' : (plan.get(i)!.card as RoomId)"
+              :size="15"
+            />
           </template>
           <template v-else-if="tile.kind === 'room'">
             <RoomIcon :room="tile.room" :size="17" />

@@ -249,3 +249,19 @@ test("a straight Path card in hand is tried both ways round", () => {
   const spots = legalSpots(b, "path-line");
   assert.ok(spots.includes(index(1, 2)) && spots.includes(index(2, 1)));
 });
+
+test("the Sacrifice Room card removes a dead end hanging off the Sacrificial Chamber and raises it", () => {
+  const b = board([".....", "..p..", ".pR..", "..p..", "..E.."]);
+  b.tiles[index(2, 2)] = { kind: "room", room: "sacrificial", tier: 1 };
+  b.tiles[index(2, 3)] = { kind: "room", room: "generator" }; // joins only the Altar: a dead end
+  // (1,2) is a Path off the Altar too, (2,1) is joined to nothing else either.
+  const spots = legalSpots(b, "sacrifice");
+  assert.ok(spots.includes(index(2, 3)));
+  assert.ok(!spots.includes(index(3, 2))); // joins the Entrance's Path too: not a dead end
+  const after = place(b, index(2, 3), "sacrifice");
+  assert.equal(after.tiles[index(2, 3)].kind, "empty");
+  assert.equal(roomStates(after, options).get(index(2, 2))!.tier, 2);
+  const plan = planHand(b, ["sacrifice"], options);
+  assert.equal(plan.steps.length, 1);
+  assert.ok(plan.steps[0].reasons.some((r) => r.startsWith("Removes")));
+});

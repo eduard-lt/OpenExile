@@ -737,6 +737,11 @@ exact and the board is small). Nothing is read from the game or the screen.
   open only up and down, so it joins neither. Now: Path cards have shapes (crossing,
   straight ╱, straight ╲) and join only on open sides; Generator reach is counted in steps
   along joined tiles. The planner then gives Tier 2 and Tier 1 as the game does.
+- **Sacrifice Room card (2026-12-19):** the Sacrificial Chamber grants Sacrifice Room cards
+  ([fextralife](https://pathofexile2.wiki.fextralife.com/How_to_Build_Temples)): played on
+  a dead end joined only to the Chamber, it removes that room or Path and raises the
+  Chamber one tier. The planner offers it in the hand and plans where it can go. Not yet
+  checked in game. The hand's "Path, straight" card is tried both ways round.
 
 ### 0.3 Leveling and loot
 

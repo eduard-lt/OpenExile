@@ -8,8 +8,10 @@ import {
   bestSpots,
   cardName,
   HAND_PATHS,
+  SACRIFICE_NAME,
   PATH_CARDS,
   emptyBoard,
+  forms,
   isPath,
   place,
   shapeOf,
@@ -85,7 +87,7 @@ function restore(): Saved {
     const guide = saved.guide;
     return {
       board: saved.board ?? fresh.board,
-      hand: (saved.hand ?? []).filter((card) => isPath(card) || ROOM.has(card as RoomId)),
+      hand: (saved.hand ?? []).filter((card) => isPath(card) || card === "sacrifice" || ROOM.has(card as RoomId)),
       goal: GOALS.some((goal) => goal.id === saved.goal) ? saved.goal! : "balanced",
       tier4: !!saved.tier4,
       arteries: !!saved.arteries,
@@ -120,6 +122,9 @@ watch(found, (hit) => {
 const lookupText = computed(() => {
   const hit = found.value;
   if (!lookup.value.trim()) return "";
+  if (lookup.value.trim().toLowerCase() === "sacrifice room") {
+    return "Sacrifice Room is a card, not a room: add it under Your Room Cards. It removes a dead end next to the Sacrificial Chamber to raise the Chamber's tier.";
+  }
   if (!hit) return "No room has that name. Try the name on the card or in the room's tooltip.";
   const room = hit.room;
   const own =
@@ -160,6 +165,16 @@ const summary = computed(() => {
     unpowered: list.filter((s) => s.unpowered).length,
     cut: list.filter((s) => s.cut).length,
   };
+});
+
+/** Cards in hand that the plan could not place. */
+const unplaced = computed(() => {
+  const left = hand.value.slice();
+  for (const step of plan.value?.steps ?? []) {
+    const k = left.findIndex((card) => forms(card).includes(step.card));
+    if (k >= 0) left.splice(k, 1);
+  }
+  return plan.value ? left : [];
 });
 
 /** Other good tiles for each distinct card in hand, against today's board. */
@@ -459,7 +474,7 @@ const info = computed(() => {
               <option v-for="name in room.tiers" :key="name" :value="name" />
             </template>
           </datalist>
-          <p v-if="lookupText" class="small" :class="found ? 'faint' : 'warning'">{{ lookupText }}</p>
+          <p v-if="lookupText" class="small" :class="found || lookup.trim().toLowerCase() === 'sacrifice room' ? 'faint' : 'warning'">{{ lookupText }}</p>
           <label v-if="manualRoom" class="field">
             <span>{{ manualRoom.family }} tier (raised by {{ (manualRoom.upgrade as { how: string }).how }})</span>
             <Select :value="manualTier" @change="manualTier = Number(($event.target as HTMLSelectElement).value)">
@@ -480,6 +495,14 @@ const info = computed(() => {
               <PathGlyph :shape="p.shape" /> {{ p.name }}
             </button>
             <button
+              type="button"
+              class="chip wing-arcane"
+              title="Granted by the Sacrificial Chamber: removes a dead end next to it to raise its tier"
+              @click="addCard('sacrifice')"
+            >
+              <RoomIcon room="sacrificial" :size="14" class="tinted" /> {{ SACRIFICE_NAME }}
+            </button>
+            <button
               v-for="room in ROOMS.filter((r) => r.id !== 'other')"
               :key="room.id"
               type="button"
@@ -494,7 +517,7 @@ const info = computed(() => {
           <ul v-if="hand.length" class="hand" aria-label="Cards in hand">
             <li v-for="(card, k) in hand" :key="k">
               <PathGlyph v-if="isPath(card)" :shape="shapeOf(card)" />
-              <RoomIcon v-else :room="card" :size="14" />
+              <RoomIcon v-else :room="card === 'sacrifice' ? 'sacrificial' : card" :size="14" />
               {{ cardName(card) }}
               <button type="button" class="btn btn-quiet btn-icon btn-sm" :aria-label="`Remove ${cardName(card)}`" @click="removeCard(k)">
                 <Icon name="close" :size="12" />
@@ -530,7 +553,7 @@ const info = computed(() => {
                 <div>
                   <div class="plan-head">
                     <PathGlyph v-if="isPath(step.card)" :shape="shapeOf(step.card)" class="plan-icon" />
-                    <RoomIcon v-else :room="step.card" :size="14" class="plan-icon" />
+                    <RoomIcon v-else :room="step.card === 'sacrifice' ? 'sacrificial' : step.card" :size="14" class="plan-icon" />
                     <strong>{{ cardName(step.card) }}</strong>
                     <span class="faint small">{{ tileName(step.index) }}</span>
                     <span class="score">{{ gain(step.gain) }}</span>
@@ -541,8 +564,11 @@ const info = computed(() => {
                 </div>
               </li>
             </ol>
-            <p v-if="plan.steps.length < hand.length" class="warning small">
-              {{ hand.length - plan.steps.length }} card(s) have no legal tile after the others.
+            <p v-if="unplaced.length" class="warning small">
+              No legal tile after the others for: {{ unplaced.map(cardName).join(", ") }}.
+              <template v-if="unplaced.includes('sacrifice')">
+                Sacrifice Room needs a dead end (a room or Path joined to nothing else) next to the Sacrificial Chamber.
+              </template>
             </p>
             <button type="button" class="btn btn-sm btn-primary" :disabled="!plan.steps.length" @click="applyPlan">
               <Icon name="check" /> I placed them: put them on the board

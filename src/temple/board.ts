@@ -31,7 +31,7 @@ export type Tile =
   | { kind: "architect" };
 
 /** A card in hand: a room or a Path. */
-export type Card = RoomId | PathCard;
+export type Card = RoomId | PathCard | "sacrifice";
 
 /**
  * Path cards come in shapes (owner, 2026-12-19: "+ and - and |"). A Path only joins on its
@@ -259,6 +259,7 @@ export function openTiles(board: Board): number[] {
 
 /** Whether this card may hang off a neighbour of this kind (a Path only off a Path). */
 export function canJoin(card: Card, to: Link): boolean {
+  if (card === "sacrifice") return false;
   if (isPath(card)) return to === "path";
   return ROOM.get(card)!.connects.includes(to);
 }
@@ -537,8 +538,46 @@ function total(board: Board, options: Options): number {
 }
 
 export function place(board: Board, i: number, card: Card): Board {
+  if (card === "sacrifice") return sacrifice(board, i);
   const tiles = board.tiles.slice();
   tiles[i] = isPath(card) ? { kind: "path", shape: shapeOf(card) } : { kind: "room", room: card };
+  return { tiles, atziri: board.atziri };
+}
+
+/**
+ * The Sacrifice Room card (granted by the Sacrificial Chamber): it destroys the last room
+ * or Path at the end of a chain to raise the room it hangs off. Guides (fextralife,
+ * 2026-12-19): "destroys the final room in a chain to upgrade a connected room"; the
+ * Sacrificial Chamber "upgrades by sacrificing a dead-end room or path". The planner only
+ * uses it on a dead end that hangs off the Sacrificial Chamber, which then gains a tier.
+ */
+export const SACRIFICE_NAME = "Sacrifice Room";
+
+/** Dead ends whose only joined neighbour is the Sacrificial Chamber. */
+export function sacrificeSpots(board: Board): number[] {
+  const reach = joined(board);
+  const out: number[] = [];
+  board.tiles.forEach((tile, i) => {
+    if (!reach.has(i) || (tile.kind !== "path" && tile.kind !== "room")) return;
+    if (tile.kind === "room" && tile.room === "sacrificial") return;
+    const a = linkOf(tile)!;
+    const joinedTo = neighbours(i).filter((n) => {
+      const b = linkOf(board.tiles[n]);
+      return b && reach.has(n) && linked(a, b) && faces(board, i, n);
+    });
+    if (joinedTo.length === 1 && roomAt(board, joinedTo[0]) === "sacrificial") out.push(i);
+  });
+  return out;
+}
+
+function sacrifice(board: Board, i: number): Board {
+  const tiles = board.tiles.slice();
+  const altar = neighbours(i).find((n) => roomAt(board, n) === "sacrificial");
+  tiles[i] = { kind: "empty" };
+  if (altar !== undefined) {
+    const now = tiles[altar] as Extract<Tile, { kind: "room" }>;
+    tiles[altar] = { kind: "room", room: "sacrificial", tier: Math.min(MAX_TIER_ATLAS, (now.tier ?? 1) + 1) };
+  }
   return { tiles, atziri: board.atziri };
 }
 
@@ -553,6 +592,7 @@ export interface Spot {
 
 /** Tiles where the card may go: next to a joined tile it may join, and no rule broken. */
 export function legalSpots(board: Board, card: Card): number[] {
+  if (card === "sacrifice") return sacrificeSpots(board);
   if (card === "path-line") return [...new Set(forms(card).flatMap((form) => legalSpots(board, form)))];
   const from = new Set(roots(board));
   return openTiles(board).filter((i) => {
@@ -600,6 +640,7 @@ export function bestSpots(board: Board, card: Card, options: Options, count = 3)
 }
 
 export function cardName(card: Card): string {
+  if (card === "sacrifice") return SACRIFICE_NAME;
   if (isPath(card)) return [...PATH_CARDS, ...HAND_PATHS].find((p) => p.card === card)!.name;
   const type = ROOM.get(card)!;
   return type.tiers[0] === type.family ? type.family : `${type.tiers[0]} (${type.family})`;
@@ -614,6 +655,7 @@ function explain(
   options: Options,
 ): string[] {
   const reasons: string[] = [];
+  if (card === "sacrifice") reasons.push(`Removes ${before.get(i)?.name ?? "the Path"} at the end of the chain.`);
   const self = after.get(i);
   if (self) {
     reasons.push(self.tier > 1 ? `Starts at Tier ${self.tier} as ${self.name}.` : `Starts at Tier 1 as ${self.name}.`);
@@ -651,6 +693,7 @@ function explain(
     );
     if (full.length) reasons.push("Gives a room four room neighbours (Efficient Arteries).");
   }
+  if (card === "sacrifice") return reasons.length ? reasons : ["Removes this dead end to raise the Sacrificial Chamber."];
   if (!reasons.length || (!isPath(card) && reasons.length === 1)) {
     const free = neighbours(i).filter((n) => next.tiles[n].kind === "empty").length;
     if (free) reasons.push(`Leaves ${free} free ${free === 1 ? "side" : "sides"} for rooms that upgrade it.`);
