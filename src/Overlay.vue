@@ -51,7 +51,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <OverlayPanel size-command="panel_size" :width="aligned ? 240 : 440">
+  <OverlayPanel size-command="panel_size" :width="aligned ? 200 : 440" :bare="aligned">
     <template v-if="!aligned" #head>
       <AppMark :size="16" />
       <span class="brand">OpenExile</span>
@@ -67,7 +67,7 @@ onMounted(async () => {
     <RewardList v-if="report.rewards" :prices="report.rewards" :aligned="aligned" :class="{ prices: !aligned }" />
     <RitualList v-if="report.favours" :scan="report.favours" class="prices" />
 
-    <template v-if="keys.length" #foot>
+    <template v-if="keys.length && !aligned" #foot>
       <ul class="keys">
         <li v-for="key in keys" :key="key.keys">
           <span class="combo"><Keys :keys="key.keys" size="sm" /></span>
