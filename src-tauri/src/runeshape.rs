@@ -56,15 +56,23 @@ pub fn price(
     let (message, mut prices) = price_lines(handle, lines);
     let near = match (&mut prices, near) {
         (Some(prices), Near::Beside(menu)) => {
+            // The window starts a little above the first line, so the first price tag,
+            // centred on its line, is not cut off or pushed down out of line.
+            let lead = (area.height / 24).max(24);
+            let menu = Rect {
+                y: menu.y - lead as i32,
+                height: menu.height + lead,
+                ..menu
+            };
             prices.rows = rows(area, lines, &menu);
-            near
+            Near::Beside(menu)
         }
         _ => Near::Corner,
     };
     (message, prices, near)
 }
 
-/// How far below the top of the reward lines' box each reward line's middle is, in
+/// How far below the top of the overlay window each reward line's middle is, in
 /// physical pixels, in the order `rewards::rewards` lists them (top to bottom). The
 /// overlay puts each price at the height of its line (owner, 2026-12-17).
 fn rows(area: &game::Area, lines: &[TextLine], menu: &Rect) -> Vec<f64> {
