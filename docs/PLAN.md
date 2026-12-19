@@ -676,6 +676,98 @@ the app never notices the box by itself and never types into it (GGG rules,
   libraries); to check on the owner's PC.
 - Checklist: [LIST-AT-TEST.md](LIST-AT-TEST.md).
 
+#### Temple planner result (roadmap 4a)
+
+**Status: built, waiting for the owner's test.** Asked by the owner (2026-12-16): help
+place Temple Console Room Cards. Rule-based, no AI (decided in the roadmap: the rules are
+exact and the board is small). Nothing is read from the game or the screen.
+
+- New page **Temple planner** (In game group): a 9 by 9 diamond the player copies from
+  the Console (Path, rooms, Entrance, tiles that are not on the board), the Room Cards in
+  hand, and a goal (loot and currency, experience, crafting benches, balanced).
+- **Where to place them:** every legal tile is tried for every card, the whole board is
+  scored again, and a small beam search finds the best tiles for the whole hand together,
+  in an order that stays legal (a Dynamo before the Smithy it powers where possible).
+  Each step says why: "Raises Guardhouse to Tier 2 (Barracks)", "No Generator in range
+  yet". Other good tiles per card are listed under it.
+- **Room names:** the cards show each room family's Tier 1 name (Guardhouse = Garrison,
+  Bronzeworks = Smithy, Dynamo = Generator, Altar of Sacrifice = Sacrificial Chamber), so
+  the owner's screenshot and the launch guides agree. The page uses the card names.
+- All rules sit in one data file, `src/temple/rules.ts`: tier names, what upgrades what
+  and how many neighbours each tier needs, Generator reach (3/4/5 tiles), forbidden
+  neighbours, one Sacrificial Chamber, the goal values. Sources disagree in places, so
+  every rule is listed on the page under **Rules to check in the game**.
+- Temple Atlas switches: Tier 4 rooms (Transcendent Progress; Tier 4 needs are guessed
+  as one more neighbour) and Efficient Arteries (+20% for rooms with four room
+  neighbours).
+- The board, hand and goal are kept between visits (in the app's own web storage, not in
+  settings.json).
+- Not yet: destabilisation risk, Medallions, vaults and reward rooms (marked as "Other
+  room"), reading the Console from a screenshot on a key press (later, owner's go-ahead
+  needed).
+- Checked on 2026-12-16: unit tests (`src/temple/board.test.ts`), the page in a browser.
+  Rules not yet checked in the game.
+- Checklist: [TEMPLE-TEST.md](TEMPLE-TEST.md).
+
+**Round 2 (owner feedback 2026-12-17: "needs more work, looks ugly, should teach us").**
+- **Connections:** a card may only go next to a joined tile it connects to (a Path only
+  next to a Path; a Commander only next to a Garrison or a Path; a Dynamo only next to a
+  Path; and so on). Rooms that touch only rooms they do not connect to are shown as "not
+  joined". Upgrade rules corrected: Garrison, Armoury and Generator need both upgrader
+  kinds for Tier 3; Flesh Surgeon is one tier above its Synthflesh Lab; Thaumaturge counts
+  Sacrificial Chambers. More "not allowed" pairs (Garrison with a Spymaster and a
+  Commander, Armoury with 2 Alchemy Labs, Garrison with 2 Synthflesh Labs). Source: a
+  community planner's rule list (facts only, no code or texts copied), written for 0.4;
+  PoE2 1.0 may differ.
+- **Rush to Atziri goal:** Atziri's door (an edge tile, movable) and the Architect can be
+  marked. The goal rewards a three-wide straight road from the Entrance to the door,
+  fewer tiles to go, reaching the Architect, and spare rooms on the edges.
+- **Guide:** a step-by-step tutorial on the page (how the temple works, Medallions and
+  losing rooms, rushing Atziri in two runs, using the planner), in our own words from the
+  two videos the owner picked (Scorpius on mechanics, GhazzyTV on the rush). The videos
+  open in the browser through a fixed command (`open_guide`), which only knows those two
+  links. A **Room guide** lists every card: what it joins and what raises it.
+- **Look:** the board is drawn like the Console (stone wall, Entrance lower-left, Atziri's
+  door upper-right, as on the owner's screenshot); rooms are coloured by wing (Barracks,
+  Forge, Flesh, Arcane, Power, Special), the plan is ivory labels with step numbers, and
+  pointing at a tile explains it. Wing colours are used only on the temple page.
+- **Names and icons (owner, 2026-12-19):** rooms change name with their tier (Bronzeworks
+  becomes Chamber of Iron at Tier 2), so the page now uses the game's own format
+  everywhere: the tier's name, then "Smithy Tier 2" under it, and the card name. Each room
+  family has its own line icon (drawn for OpenExile, not the game's art) and the tier as
+  I, II, III, as in the game. A name field finds a room by any tier's name. Paths are drawn
+  with a corridor toward each built neighbour, so they show as +, -, |, corners and Ts.
+- **Tier in the game (owner bug, 2026-12-19):** on the owner's board one Dynamo sits two
+  tiles from two Bronzeworks, yet the game shows one at Tier 2 and one at Tier 1; the
+  planner said both Tier 2. Why is not known yet (no source says how a Generator picks the
+  rooms it powers). Fix for now: point at a room and set **Tier in the game**; the planner
+  then uses that tier. Generator power now counts at most once for a Smithy or Synthflesh
+  Lab and twice for Golem Works (exiledb's 1.0 sheet).
+- **Cause found (owner's video, 2026-12-19):** holding Alt shows power as a red line along
+  the corridors, and the Path between the Dynamo and the Tier 1 Bronzeworks is straight,
+  open only up and down, so it joins neither. Now: Path cards have shapes (crossing,
+  straight ╱, straight ╲) and join only on open sides; Generator reach is counted in steps
+  along joined tiles. The planner then gives Tier 2 and Tier 1 as the game does.
+- **Sacrifice Room card (2026-12-19):** the Sacrificial Chamber grants Sacrifice Room cards
+  ([fextralife](https://pathofexile2.wiki.fextralife.com/How_to_Build_Temples)): played on
+  any dead end of the temple (the game lights them green; owner's screenshot), it removes
+  that room or Path and raises the
+  Chamber one tier. The planner offers it in the hand and plans where it can go. Not yet
+  checked in game. The hand's "Path, straight" card is tried both ways round.
+- **Tile details stay open (owner bug, 2026-12-19):** the details under the board followed
+  the pointer, so moving down to the **Tier in the game** list picked other tiles on the
+  way. Now a click keeps a tile's details open (brass ring, "Kept open ×"); the **Look**
+  tool does that without changing the tile.
+- **Where to place them (owner, 2026-12-19):** the steps sat far down the right column,
+  so the second card of a kind looked missing. The steps now sit right under the board,
+  each says what it goes next to ("Next to Dynamo and step 1"), and pointing at a step
+  lights its tile.
+- **Next move box (owner, 2026-12-19, "still confusing"):** above the board, one card at a
+  time: "Place Chamber of Souls on the glowing tile" or "Play Sacrifice Room on the
+  Guardhouse marked ✕". The tile glows on the board; **Done in the game, next card** puts
+  it on the board, takes it from the hand and plans the rest again. The full list stays
+  below as "All steps".
+
 ### 0.3 Leveling and loot
 
 Campaign overlay, speedrun timer (local), class and ascendancy picker, selection wheel,
