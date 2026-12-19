@@ -17,6 +17,8 @@ const props = defineProps<{
   showRoad: boolean;
   picked: number | null;
   pinned: number | null;
+  /** The tile of the card to play now. */
+  current: number | null;
 }>();
 const emit = defineEmits<{ draw: [i: number]; clear: [i: number]; point: [i: number | null] }>();
 
@@ -47,6 +49,7 @@ function label(i: number): string {
   const tile = props.board.tiles[i];
   const where = tileName(i);
   const plan = props.plan.get(i);
+  if (plan?.card === "sacrifice") return `${where}: step ${plan.n}, sacrifice this with the Sacrifice Room card`;
   if (plan) return `${where}: step ${plan.n}, place ${cardName(plan.card)}`;
   // Name first, then the line the game shows under it: "Chamber of Iron, Smithy Tier 2".
   switch (tile.kind) {
@@ -92,7 +95,10 @@ function label(i: number): string {
             doorstep: i === board.atziri,
             broken: states.get(i)?.broken,
             cut: states.get(i)?.cut,
-            planned: plan.has(i),
+            planned: plan.has(i) && plan.get(i)!.card !== 'sacrifice',
+            doomed: plan.get(i)?.card === 'sacrifice',
+            now: current === i,
+            later: plan.has(i) && current !== i,
             picked: picked === i,
             pinned: pinned === i,
           },
@@ -119,7 +125,14 @@ function label(i: number): string {
           />
         </span>
         <span class="face">
-          <template v-if="plan.has(i)">
+          <template v-if="plan.get(i)?.card === 'sacrifice' && tile.kind === 'room'">
+            <span class="step doom">✕ {{ plan.get(i)!.n }}</span>
+            <RoomIcon :room="tile.room" :size="15" />
+          </template>
+          <template v-else-if="plan.get(i)?.card === 'sacrifice'">
+            <span class="step doom">✕ {{ plan.get(i)!.n }}</span>
+          </template>
+          <template v-else-if="plan.has(i)">
             <span class="step">{{ plan.get(i)!.n }}</span>
             <RoomIcon
               v-if="!isPath(plan.get(i)!.card)"
@@ -313,6 +326,42 @@ function label(i: number): string {
   border: 1px solid var(--label-edge);
   background: var(--label);
   color: var(--ink);
+}
+.tile.later {
+  opacity: 0.55;
+}
+.tile.now {
+  z-index: 2;
+  opacity: 1;
+  box-shadow:
+    0 0 0 2px var(--brass),
+    0 0 18px 4px color-mix(in srgb, var(--brass) 60%, transparent);
+  animation: glow 1.4s ease-in-out infinite alternate;
+}
+@keyframes glow {
+  from {
+    box-shadow:
+      0 0 0 2px var(--brass),
+      0 0 6px 1px color-mix(in srgb, var(--brass) 40%, transparent);
+  }
+  to {
+    box-shadow:
+      0 0 0 2px var(--brass),
+      0 0 20px 6px color-mix(in srgb, var(--brass) 70%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile.now {
+    animation: none;
+  }
+}
+.tile.doomed {
+  border: 2px solid var(--avoid);
+}
+.step.doom {
+  padding: 0 3px;
+  background: var(--avoid);
+  color: var(--wood-0, #111);
 }
 .tier.fixed {
   text-decoration: underline;

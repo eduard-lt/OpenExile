@@ -242,7 +242,7 @@ export const ROOMS: RoomType[] = [
     family: "Sacrificial Chamber",
     tiers: ["Altar of Sacrifice", "Hall of Offerings", "Apex of Oblation", "Empyrean of Blood"],
     effect: "Rare chests and a unique item; grants Sacrifice Room cards",
-    upgrade: { kind: "manual", how: "the Sacrifice Room card: it removes a dead end next to it" },
+    upgrade: { kind: "manual", how: "the Sacrifice Room card: it removes a dead end anywhere in the temple" },
     limit: 1,
     value: v(3, 0.5, 1.5),
     checked: false,
@@ -446,7 +446,7 @@ export const TO_CHECK: string[] = [
   "Thaumaturge gains a tier per Sacrificial Chamber next to it, though only one Sacrificial Chamber is allowed.",
   "Generator reach is 3, 4 and 5 tiles at Tier 1, 2 and 3, counted along joined tiles (power follows the corridors).",
   "Not allowed next to one room: a Garrison with 2 Armouries, 2 Synthflesh Labs, 2 Spymasters, or a Spymaster and a Commander; an Armoury with 2 Alchemy Labs; a Corruption Chamber with 2 Thaumaturges. Only one Sacrificial Chamber.",
-  "Sacrifice Room card (from the Sacrificial Chamber): the planner uses it only on a dead end (room or Path) that hangs off the Sacrificial Chamber, which then gains one tier. Can it also sacrifice dead ends elsewhere, and what do they upgrade?",
+  "Sacrifice Room card (from the Sacrificial Chamber): the planner lets it take any dead end (room or Path joined to one tile), as the game lit them green on the owner's Console, and raises the Sacrificial Chamber one tier. Check the tier really goes up by one.",
   "Where Atziri and the Architect sit on your console, and whether the Royal Access Chamber joins only a Path.",
   "What is needed for Tier 4 after the Temple Atlas passive (the planner guesses one more neighbour).",
 ];

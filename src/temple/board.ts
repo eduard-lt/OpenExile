@@ -548,13 +548,17 @@ export function place(board: Board, i: number, card: Card): Board {
  * The Sacrifice Room card (granted by the Sacrificial Chamber): it destroys the last room
  * or Path at the end of a chain to raise the room it hangs off. Guides (fextralife,
  * 2026-12-19): "destroys the final room in a chain to upgrade a connected room"; the
- * Sacrificial Chamber "upgrades by sacrificing a dead-end room or path". The planner only
- * uses it on a dead end that hangs off the Sacrificial Chamber, which then gains a tier.
+ * Sacrificial Chamber "upgrades by sacrificing a dead-end room or path". The game card says
+ * "Sacrifice a Room to Upgrade Sacrificial Chamber" and, on the owner's Console
+ * (2026-12-19), lights every dead end of the temple in green, not only those next to the
+ * Chamber. So: any room or Path joined to exactly one other tile may go, and the
+ * Sacrificial Chamber, wherever it is, gains a tier.
  */
 export const SACRIFICE_NAME = "Sacrifice Room";
 
-/** Dead ends whose only joined neighbour is the Sacrificial Chamber. */
+/** The temple's dead ends (rooms or Paths joined to one tile only), when it has a Sacrificial Chamber. */
 export function sacrificeSpots(board: Board): number[] {
+  if (!board.tiles.some((tile) => tile.kind === "room" && tile.room === "sacrificial")) return [];
   const reach = joined(board);
   const out: number[] = [];
   board.tiles.forEach((tile, i) => {
@@ -565,16 +569,16 @@ export function sacrificeSpots(board: Board): number[] {
       const b = linkOf(board.tiles[n]);
       return b && reach.has(n) && linked(a, b) && faces(board, i, n);
     });
-    if (joinedTo.length === 1 && roomAt(board, joinedTo[0]) === "sacrificial") out.push(i);
+    if (joinedTo.length === 1) out.push(i);
   });
   return out;
 }
 
 function sacrifice(board: Board, i: number): Board {
   const tiles = board.tiles.slice();
-  const altar = neighbours(i).find((n) => roomAt(board, n) === "sacrificial");
+  const altar = board.tiles.findIndex((tile) => tile.kind === "room" && tile.room === "sacrificial");
   tiles[i] = { kind: "empty" };
-  if (altar !== undefined) {
+  if (altar >= 0 && altar !== i) {
     const now = tiles[altar] as Extract<Tile, { kind: "room" }>;
     tiles[altar] = { kind: "room", room: "sacrificial", tier: Math.min(MAX_TIER_ATLAS, (now.tier ?? 1) + 1) };
   }

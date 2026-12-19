@@ -127,7 +127,7 @@ const lookupText = computed(() => {
   const hit = found.value;
   if (!lookup.value.trim()) return "";
   if (lookup.value.trim().toLowerCase() === "sacrifice room") {
-    return "Sacrifice Room is a card, not a room: add it under Your Room Cards. It removes a dead end next to the Sacrificial Chamber to raise the Chamber's tier.";
+    return "Sacrifice Room is a card, not a room: add it under Your Room Cards. It removes a dead end anywhere in the temple to raise the Sacrificial Chamber's tier.";
   }
   if (!hit) return "No room has that name. Try the name on the card or in the room's tooltip.";
   const room = hit.room;
@@ -154,7 +154,12 @@ const open = computed(() => new Set(openTiles(board.value)));
 const road = computed(() => roadTiles(board.value));
 const rush = computed(() => rushScore(board.value));
 const plan = computed(() => (hand.value.length ? planHand(board.value, hand.value, { ...options }) : null));
-const planAt = computed(() => new Map((plan.value?.steps ?? []).map((step, n) => [step.index, { n: n + 1, card: step.card }])));
+/** Step number and card per tile. A tile freed by a Sacrifice Room and filled later shows the earlier step. */
+const planAt = computed(() => {
+  const at = new Map<number, { n: number; card: Card }>();
+  (plan.value?.steps ?? []).forEach((step, n) => at.has(step.index) || at.set(step.index, { n: n + 1, card: step.card }));
+  return at;
+});
 const hasEntrance = computed(() => board.value.tiles.some((tile) => tile.kind === "entrance"));
 const broken = computed(() => [...states.value.values()].filter((state) => state.broken));
 const goal = computed(() => GOALS.find((g) => g.id === options.goal)!);
@@ -180,6 +185,31 @@ const unplaced = computed(() => {
   }
   return plan.value ? left : [];
 });
+
+/** The one card to play now: always the first step of the plan, worked out again after each. */
+const next = computed(() => plan.value?.steps[0] ?? null);
+
+/** For a Sacrifice Room step: what goes, and what the Altar of Sacrifice becomes. */
+const sacrificeInfo = computed(() => {
+  const step = next.value;
+  if (!step || step.card !== "sacrifice") return null;
+  const tile = board.value.tiles[step.index];
+  const victim = tile.kind === "room" ? (states.value.get(step.index)?.name ?? ROOM.get(tile.room)!.tiers[0]) : "Path";
+  const altar = board.value.tiles.findIndex((t) => t.kind === "room" && t.room === "sacrificial");
+  const room = ROOM.get("sacrificial")!;
+  const tier = Math.min(room.tiers.length, (states.value.get(altar)?.tier ?? 1) + 1);
+  return { victim, tier, name: room.tiers[tier - 1] };
+});
+
+/** The player played the card in the game: put it on the board, take it from the hand. */
+function doNext() {
+  const step = next.value;
+  if (!step) return;
+  board.value = place(board.value, step.index, step.card);
+  const k = hand.value.findIndex((card) => forms(card).includes(step.card));
+  if (k >= 0) hand.value = hand.value.filter((_, j) => j !== k);
+  pinned.value = null;
+}
 
 /** What a planned tile touches, as the game shows it: rooms by name, earlier steps by number. */
 function nextTo(n: number): string {
@@ -407,6 +437,43 @@ const info = computed(() => {
             <span v-if="summary.cut" class="warning"><strong>{{ summary.cut }}</strong> not joined</span>
           </p>
         </header>
+        <div class="next" :class="{ idle: !next }" aria-live="polite">
+          <template v-if="next">
+            <p class="next-kicker">Your next move · {{ plan!.steps.length === 1 ? "last card" : `1 of ${plan!.steps.length}` }}</p>
+            <p class="next-what">
+              <PathGlyph v-if="isPath(next.card)" :shape="shapeOf(next.card)" class="next-icon" />
+              <RoomIcon v-else :room="next.card === 'sacrifice' ? 'sacrificial' : next.card" :size="20" class="next-icon" />
+              <span v-if="sacrificeInfo">
+                Play <strong>Sacrifice Room</strong> on the <strong>{{ sacrificeInfo.victim }}</strong> marked
+                <span class="doom-mark">✕</span> on the board.
+              </span>
+              <span v-else>
+                Place <strong>{{ cardName(next.card) }}</strong> on the glowing tile<template v-if="next.card === 'path-ns'">, turned ╱</template
+                ><template v-else-if="next.card === 'path-ew'">, turned ╲</template>.
+              </span>
+            </p>
+            <p v-if="sacrificeInfo" class="next-why">
+              It is removed, and your Altar of Sacrifice goes to Tier {{ sacrificeInfo.tier }} ({{ sacrificeInfo.name }}). The game
+              lights the rooms it may take in green: this is the one you miss least.
+            </p>
+            <p v-else-if="nextTo(0)" class="next-why">Next to {{ nextTo(0) }}.</p>
+            <p v-if="next.reasons[0] && !sacrificeInfo" class="next-why faint">{{ next.reasons.slice(0, 2).join(" ") }}</p>
+            <div class="next-actions">
+              <button type="button" class="btn btn-primary" @click="doNext"><Icon name="check" /> Done in the game, next card</button>
+              <a class="btn btn-quiet btn-sm" href="#temple-plan">All steps</a>
+            </div>
+          </template>
+          <p v-else-if="hand.length && plan && !plan.steps.length" class="warning">
+            None of your cards fits this board yet. Check that the Entrance and the rooms match the game.
+          </p>
+          <p v-else-if="hand.length && unplaced.length" class="warning">
+            No tile left for: {{ unplaced.map(cardName).join(", ") }}.
+          </p>
+          <p v-else class="faint">
+            <strong>How it works:</strong> copy your Console (1, on the right), add the Room Cards you hold (2). This box then
+            tells you which card to play next and lights its tile. Play it in the game, press Done, and it moves on.
+          </p>
+        </div>
         <div class="board-scroll">
           <TempleBoard
             :board="board"
@@ -417,6 +484,7 @@ const info = computed(() => {
             :show-road="options.goal === 'rush'"
             :picked="picked"
             :pinned="pinned"
+            :current="next?.index ?? null"
             @draw="clickTile"
             @clear="clearTile"
             @point="hovered = $event"
@@ -497,7 +565,7 @@ const info = computed(() => {
               <p v-if="unplaced.length" class="warning small">
                 No legal tile after the others for: {{ unplaced.map(cardName).join(", ") }}.
                 <template v-if="unplaced.includes('sacrifice')">
-                  Sacrifice Room needs a dead end (a room or Path joined to nothing else) next to the Sacrificial Chamber.
+                  Sacrifice Room needs an Altar of Sacrifice on the board and a dead end (a room or Path joined to one tile only).
                 </template>
               </p>
               <button type="button" class="btn btn-sm btn-primary" :disabled="!plan.steps.length" @click="applyPlan">
@@ -602,7 +670,7 @@ const info = computed(() => {
             <button
               type="button"
               class="chip wing-arcane"
-              title="Granted by the Sacrificial Chamber: removes a dead end next to it to raise its tier"
+              title="Granted by the Sacrificial Chamber: removes a dead end of the temple to raise the Chamber's tier"
               @click="addCard('sacrifice')"
             >
               <RoomIcon room="sacrificial" :size="14" class="tinted" /> {{ SACRIFICE_NAME }}
@@ -697,6 +765,46 @@ const info = computed(() => {
   .work {
     grid-template-columns: auto minmax(340px, 1fr);
   }
+}
+.next {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s3);
+  border: 1px solid var(--label-edge);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--label) 8%, var(--wood-1));
+}
+.next.idle {
+  border-color: var(--grain);
+  background: var(--wood-1);
+}
+.next p {
+  margin: 0;
+}
+.next-kicker {
+  color: var(--text-faint, var(--text));
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.next-what {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 16px;
+}
+.next-icon {
+  flex: none;
+}
+.doom-mark {
+  color: var(--avoid);
+  font-weight: 700;
+}
+.next-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s1);
 }
 .main-col {
   display: grid;

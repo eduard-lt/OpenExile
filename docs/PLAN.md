@@ -756,7 +756,8 @@ exact and the board is small). Nothing is read from the game or the screen.
   along joined tiles. The planner then gives Tier 2 and Tier 1 as the game does.
 - **Sacrifice Room card (2026-12-19):** the Sacrificial Chamber grants Sacrifice Room cards
   ([fextralife](https://pathofexile2.wiki.fextralife.com/How_to_Build_Temples)): played on
-  a dead end joined only to the Chamber, it removes that room or Path and raises the
+  any dead end of the temple (the game lights them green; owner's screenshot), it removes
+  that room or Path and raises the
   Chamber one tier. The planner offers it in the hand and plans where it can go. Not yet
   checked in game. The hand's "Path, straight" card is tried both ways round.
 - **Tile details stay open (owner bug, 2026-12-19):** the details under the board followed
@@ -767,6 +768,11 @@ exact and the board is small). Nothing is read from the game or the screen.
   so the second card of a kind looked missing. The steps now sit right under the board,
   each says what it goes next to ("Next to Dynamo and step 1"), and pointing at a step
   lights its tile.
+- **Next move box (owner, 2026-12-19, "still confusing"):** above the board, one card at a
+  time: "Place Chamber of Souls on the glowing tile" or "Play Sacrifice Room on the
+  Guardhouse marked ✕". The tile glows on the board; **Done in the game, next card** puts
+  it on the board, takes it from the hand and plans the rest again. The full list stays
+  below as "All steps".
 
 #### My listings result (roadmap 4c)
 
