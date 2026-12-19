@@ -240,3 +240,12 @@ test("a tier set by hand wins over the rules, and Generator power counts once fo
   // Two Generators in reach still give a Smithy only one tier from power.
   assert.equal(roomStates(board(["DpSpD"]), options).get(index(0, 2))!.tier, 2);
 });
+
+test("a straight Path card in hand is tried both ways round", () => {
+  const b = board([".....", ".....", "..p..", "..E.."]);
+  const plan = planHand(b, ["path-line"], options);
+  assert.equal(plan.steps.length, 1);
+  assert.ok(["path-ns", "path-ew"].includes(plan.steps[0].card));
+  const spots = legalSpots(b, "path-line");
+  assert.ok(spots.includes(index(1, 2)) && spots.includes(index(2, 1)));
+});

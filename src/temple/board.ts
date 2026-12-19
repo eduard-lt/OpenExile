@@ -40,7 +40,7 @@ export type Card = RoomId | PathCard;
  * up-right and down-left), "ew" opens left and right (up-left and down-right).
  */
 export type PathShape = "cross" | "ns" | "ew";
-export type PathCard = "path" | "path-ns" | "path-ew";
+export type PathCard = "path" | "path-ns" | "path-ew" | "path-line";
 
 export const PATH_CARDS: { card: PathCard; shape: PathShape; name: string }[] = [
   { card: "path", shape: "cross", name: "Path, crossing" },
@@ -48,12 +48,27 @@ export const PATH_CARDS: { card: PathCard; shape: PathShape; name: string }[] = 
   { card: "path-ew", shape: "ew", name: "Path, straight ╲" },
 ];
 
+/**
+ * Path cards as they come in hand (owner's Room Cards, 2026-12-19): a crossing, and a
+ * straight Path. The straight card is placed either way round (the owner's board has
+ * both), so the planner tries both and says which.
+ */
+export const HAND_PATHS: { card: PathCard; shape: PathShape; name: string }[] = [
+  { card: "path", shape: "cross", name: "Path, crossing" },
+  { card: "path-line", shape: "ew", name: "Path, straight" },
+];
+
+/** The ways a card can be placed: a straight Path either way round, anything else as it is. */
+export function forms(card: Card): Card[] {
+  return card === "path-line" ? ["path-ns", "path-ew"] : [card];
+}
+
 export function isPath(card: Card | string): card is PathCard {
-  return card === "path" || card === "path-ns" || card === "path-ew";
+  return card === "path" || card === "path-ns" || card === "path-ew" || card === "path-line";
 }
 
 export function shapeOf(card: PathCard): PathShape {
-  return PATH_CARDS.find((p) => p.card === card)!.shape;
+  return card === "path-line" ? "ew" : PATH_CARDS.find((p) => p.card === card)!.shape;
 }
 
 export type Side = "up" | "right" | "down" | "left";
@@ -538,6 +553,7 @@ export interface Spot {
 
 /** Tiles where the card may go: next to a joined tile it may join, and no rule broken. */
 export function legalSpots(board: Board, card: Card): number[] {
+  if (card === "path-line") return [...new Set(forms(card).flatMap((form) => legalSpots(board, form)))];
   const from = new Set(roots(board));
   return openTiles(board).filter((i) => {
     const self: Tile = isPath(card) ? { kind: "path", shape: shapeOf(card) } : { kind: "room", room: card };
@@ -565,15 +581,17 @@ export function bestSpots(board: Board, card: Card, options: Options, count = 3)
   const before = roomStates(board, options);
   const base = total(board, options);
   const spots: Spot[] = [];
-  for (const i of legalSpots(board, card)) {
-    const next = place(board, i, card);
-    const after = roomStates(next, options);
-    spots.push({
-      index: i,
-      card,
-      gain: total(next, options) - base,
-      reasons: explain(next, i, card, before, after, options),
-    });
+  for (const form of forms(card)) {
+    for (const i of legalSpots(board, form)) {
+      const next = place(board, i, form);
+      const after = roomStates(next, options);
+      spots.push({
+        index: i,
+        card: form,
+        gain: total(next, options) - base,
+        reasons: explain(next, i, form, before, after, options),
+      });
+    }
   }
   // Ties go to the tile nearer the Entrance, so the temple stays compact.
   const entrance = board.tiles.findIndex((tile) => tile.kind === "entrance");
@@ -582,7 +600,7 @@ export function bestSpots(board: Board, card: Card, options: Options, count = 3)
 }
 
 export function cardName(card: Card): string {
-  if (isPath(card)) return PATH_CARDS.find((p) => p.card === card)!.name;
+  if (isPath(card)) return [...PATH_CARDS, ...HAND_PATHS].find((p) => p.card === card)!.name;
   const type = ROOM.get(card)!;
   return type.tiers[0] === type.family ? type.family : `${type.tiers[0]} (${type.family})`;
 }
@@ -662,18 +680,20 @@ export function planHand(board: Board, hand: Card[], options: Options, width = 2
         if (tried.has(card)) return;
         tried.add(card);
         const left = state.left.filter((_, j) => j !== k);
-        for (const i of legalSpots(state.board, card)) {
-          const placed = place(state.board, i, card);
-          const key = placed.tiles.map(tileKey).join("") + "|" + left.join(",");
-          if (seen.has(key)) continue;
-          seen.add(key);
-          const value = total(placed, options);
-          next.push({
-            board: placed,
-            left,
-            steps: [...state.steps, { index: i, card, gain: value - state.value }],
-            value,
-          });
+        for (const form of forms(card)) {
+          for (const i of legalSpots(state.board, form)) {
+            const placed = place(state.board, i, form);
+            const key = placed.tiles.map(tileKey).join("") + "|" + left.join(",");
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const value = total(placed, options);
+            next.push({
+              board: placed,
+              left,
+              steps: [...state.steps, { index: i, card: form, gain: value - state.value }],
+              value,
+            });
+          }
         }
       });
     }

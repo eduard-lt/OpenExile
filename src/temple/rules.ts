@@ -433,7 +433,7 @@ export const TIER_WORTH = [1, 2.2, 3.6, 4.5];
 export const TO_CHECK: string[] = [
   "Room Cards show the Tier 1 name (Guardhouse is a Garrison, Bronzeworks a Smithy, Dynamo a Generator, Altar of Sacrifice a Sacrificial Chamber).",
   "A Path may only go next to a Path or the Entrance.",
-  "Path cards come as a crossing and as straight Paths one way or the other, and a Path joins only on its open sides. Are there corner or T-shaped Path cards too?",
+  "Path cards come as a crossing and as straight Paths one way or the other, and a Path joins only on its open sides. The owner's cards show a crossing and a straight Path (2026-12-19). Can the straight one be turned when placed?",
   "A room may only go next to a joined room it connects to, or a Path. For example a Commander's Chamber joins only a Garrison or a Path, a Dynamo only a Path.",
   "Garrison: Tier 2 with a Commander or an Armoury next to it, Tier 3 with both.",
   "Commander needs 2 Garrisons next to it for Tier 2 and 3 for Tier 3.",

@@ -7,6 +7,7 @@ import { computed, reactive, ref, watch } from "vue";
 import {
   bestSpots,
   cardName,
+  HAND_PATHS,
   PATH_CARDS,
   emptyBoard,
   isPath,
@@ -475,7 +476,7 @@ const info = computed(() => {
         <Group title="2. Your Room Cards" id="temple-hand" :class="{ spot: shows === 'cards' || shows === 'goal' }">
           <template #help>Add each card you hold, by the name on the card.</template>
           <div class="chips add" role="toolbar" aria-label="Add a card">
-            <button v-for="p in PATH_CARDS" :key="p.card" type="button" class="chip" @click="addCard(p.card)">
+            <button v-for="p in HAND_PATHS" :key="p.card" type="button" class="chip" @click="addCard(p.card)">
               <PathGlyph :shape="p.shape" /> {{ p.name }}
             </button>
             <button
