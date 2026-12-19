@@ -77,13 +77,13 @@ test("a Commander gains tiers from Garrisons next to it: 2 for Tier 2, 3 for Tie
   assert.equal(three.get(index(1, 2))!.tier, 3);
 });
 
-test("a Smithy counts Generators in range, and a Generator's reach grows with its tier", () => {
-  // Generator 4 steps away: out of Tier 1 reach (3), in reach once a Thaumaturge lifts it.
-  const far = roomStates(board(["S...D"]), options);
+test("a Smithy counts Generators in reach along joined tiles, and a Generator's reach grows with its tier", () => {
+  // Generator 4 steps away along the Paths: out of Tier 1 reach (3), in reach at Tier 2.
+  const far = roomStates(board(["SpppD"]), options);
   assert.equal(far.get(index(0, 0))!.tier, 1);
   assert.equal(far.get(index(0, 0))!.unpowered, true);
-  const lifted = roomStates(board(["S...DT", ".....R"]), options);
-  assert.equal(lifted.get(index(0, 3 + 1))!.tier, 2); // one Thaumaturge next to it
+  const lifted = roomStates(board(["SpppDT", ".....R"]), options);
+  assert.equal(lifted.get(index(0, 4))!.tier, 2); // one Thaumaturge next to it
   assert.equal(lifted.get(index(0, 5))!.tier, 2); // one Altar next to the Thaumaturge
   assert.equal(lifted.get(index(0, 0))!.tier, 2);
   assert.equal(lifted.get(index(0, 0))!.unpowered, false);
@@ -196,23 +196,47 @@ test("any tier name from the game finds its room and tier", () => {
   assert.equal(findRoom("nothing like this"), undefined);
 });
 
-test("a Path is drawn with an arm toward each built neighbour (+, -, |, corners)", () => {
+test("Paths have shapes: a straight Path joins only along its line", () => {
   const b = board([".....", "..G..", ".pp..", "..p..", "..E.."]);
-  assert.deepEqual(pathArms(b, index(2, 2)), { up: true, right: false, down: true, left: true }); // a T
-  assert.deepEqual(pathArms(b, index(3, 2)), { up: true, right: false, down: true, left: false }); // a |
-  assert.deepEqual(pathArms(b, index(2, 1)), { up: false, right: true, down: false, left: false }); // a dead end
+  b.tiles[index(2, 2)] = { kind: "path", shape: "ns" }; // up and down only
+  assert.deepEqual(pathArms(b, index(2, 2)), { up: true, right: false, down: true, left: false });
+  // The cross Path at (2,1) touches only the straight Path's closed side: not joined.
+  assert.equal(roomStates(b, options).get(index(1, 2))!.cut, false);
+  assert.ok(!legalSpots(b, "path").includes(index(2, 3))); // closed side of the straight Path
+  assert.ok(!legalSpots(b, "commander").includes(index(2, 3))); // nothing to join there
+  assert.ok(legalSpots(b, "path-ew").includes(index(3, 3))); // off the crossing's open side
+  assert.ok(!legalSpots(b, "path-ns").includes(index(3, 3))); // its own sides face away
+});
+
+test("owner's board: power follows the corridors, so the Smithy behind a straight Path stays Tier 1", () => {
+  // Dynamo at (5,3) joins the crossing Path below-left of it; the straight Path at (5,4)
+  // runs up-down and does not open to the Dynamo or to the Smithy at (5,5).
+  const b = board([
+    ".........",
+    ".........",
+    ".........",
+    ".........",
+    ".........",
+    "...Dp....",
+    "..GppR...",
+    "...Sp....",
+    "....Ep...",
+  ]);
+  b.tiles[index(5, 5)] = { kind: "room", room: "smithy" };
+  b.tiles[index(5, 4)] = { kind: "path", shape: "ns" };
+  b.tiles[index(6, 5)] = { kind: "room", room: "sacrificial", tier: 2 };
+  const states = roomStates(b, options);
+  assert.equal(states.get(index(7, 3))!.tier, 2); // two steps along the corridor
+  assert.equal(states.get(index(5, 5))!.tier, 1); // not reached by the power
 });
 
 test("a tier set by hand wins over the rules, and Generator power counts once for a Smithy", () => {
-  // Owner's board: one Dynamo two steps from two Bronzeworks; the game showed one at Tier 1.
-  const b = board(["....", ".SDS", "...."]);
-  const auto = roomStates(b, options);
-  assert.equal(auto.get(index(1, 1))!.tier, 2);
-  b.tiles[index(1, 3)] = { kind: "room", room: "smithy", tier: 1 };
+  const b = board(["SpDpS"]);
+  assert.equal(roomStates(b, options).get(index(0, 0))!.tier, 2);
+  b.tiles[index(0, 4)] = { kind: "room", room: "smithy", tier: 1 };
   const set = roomStates(b, options);
-  assert.equal(set.get(index(1, 3))!.tier, 1);
-  assert.equal(set.get(index(1, 3))!.fixed, true);
-  // Two Generators in range still give a Smithy only one tier from power.
-  const two = roomStates(board(["D...", ".S..", "..D."]), options);
-  assert.equal(two.get(index(1, 1))!.tier, 2);
+  assert.equal(set.get(index(0, 4))!.tier, 1);
+  assert.equal(set.get(index(0, 4))!.fixed, true);
+  // Two Generators in reach still give a Smithy only one tier from power.
+  assert.equal(roomStates(board(["DpSpD"]), options).get(index(0, 2))!.tier, 2);
 });

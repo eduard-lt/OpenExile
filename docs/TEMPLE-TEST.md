@@ -18,7 +18,8 @@ Write down anything that looks wrong, with a screenshot of the game and of the p
 - [ ] Type a name from a room's tooltip (for example Chamber of Iron) in **Or type a
       name from the game**: it picks the right room. Point at a room on the page: the
       name and "Smithy Tier 2" line should match the game's tooltip.
-- [ ] Do the Paths look like the game's (+, -, |, corners)?
+- [ ] Draw each Path with its shape (crossing, straight ╱, straight ╲). Do they look like
+      the game's? Are there corner or T-shaped Path cards too?
 - [ ] Draw your Paths and rooms. Each room shows its tier as I, II, III. Do the tiers
       match the game (the room name in the game changes with the tier)? Note every room
       where they differ.

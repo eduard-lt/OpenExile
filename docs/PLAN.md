@@ -732,6 +732,11 @@ exact and the board is small). Nothing is read from the game or the screen.
   rooms it powers). Fix for now: point at a room and set **Tier in the game**; the planner
   then uses that tier. Generator power now counts at most once for a Smithy or Synthflesh
   Lab and twice for Golem Works (exiledb's 1.0 sheet).
+- **Cause found (owner's video, 2026-12-19):** holding Alt shows power as a red line along
+  the corridors, and the Path between the Dynamo and the Tier 1 Bronzeworks is straight,
+  open only up and down, so it joins neither. Now: Path cards have shapes (crossing,
+  straight ╱, straight ╲) and join only on open sides; Generator reach is counted in steps
+  along joined tiles. The planner then gives Tier 2 and Tier 1 as the game does.
 
 ### 0.3 Leveling and loot
 

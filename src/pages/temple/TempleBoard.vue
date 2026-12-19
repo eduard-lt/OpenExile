@@ -4,7 +4,7 @@
 // their wing's colour; the planned cards are ivory labels with their step number (the
 // Label Rule: what to take into the game).
 import { computed } from "vue";
-import { colOf, pathArms, rowOf, tileName, type Board, type Card, type RoomState } from "../../temple/board.ts";
+import { cardName, colOf, isPath, pathArms, place, rowOf, tileName, type Board, type Card, type RoomState } from "../../temple/board.ts";
 import { ROMAN, ROOM, SIZE, tierTitle, type RoomId } from "../../temple/rules.ts";
 import RoomIcon from "./RoomIcon.vue";
 
@@ -46,7 +46,7 @@ function label(i: number): string {
   const tile = props.board.tiles[i];
   const where = tileName(i);
   const plan = props.plan.get(i);
-  if (plan) return `${where}: step ${plan.n}, place ${plan.card === "path" ? "a Path" : ROOM.get(plan.card)!.tiers[0]}`;
+  if (plan) return `${where}: step ${plan.n}, place ${cardName(plan.card)}`;
   // Name first, then the line the game shows under it: "Chamber of Iron, Smithy Tier 2".
   switch (tile.kind) {
     case "empty":
@@ -103,15 +103,23 @@ function label(i: number): string {
         @focus="emit('point', i)"
         @mouseenter="emit('point', i)"
       >
-        <span v-if="(tile.kind === 'path' || tile.kind === 'entrance') && !plan.has(i)" class="arms" aria-hidden="true">
+        <span v-if="tile.kind === 'path' || tile.kind === 'entrance'" class="arms" aria-hidden="true">
           <i class="hub" />
           <i v-for="(on, side) in pathArms(board, i)" v-show="on" :key="side" :class="['arm', side]" />
+        </span>
+        <span v-else-if="plan.has(i) && isPath(plan.get(i)!.card)" class="arms planned-arms" aria-hidden="true">
+          <i class="hub" />
+          <i
+            v-for="(on, side) in pathArms(place(board, i, plan.get(i)!.card), i)"
+            v-show="on"
+            :key="side"
+            :class="['arm', side]"
+          />
         </span>
         <span class="face">
           <template v-if="plan.has(i)">
             <span class="step">{{ plan.get(i)!.n }}</span>
-            <span v-if="plan.get(i)!.card === 'path'" class="name small">Path</span>
-            <RoomIcon v-else :room="plan.get(i)!.card as RoomId" :size="15" />
+            <RoomIcon v-if="!isPath(plan.get(i)!.card)" :room="plan.get(i)!.card as RoomId" :size="15" />
           </template>
           <template v-else-if="tile.kind === 'room'">
             <RoomIcon :room="tile.room" :size="17" />
@@ -259,6 +267,9 @@ function label(i: number): string {
 .arm.right {
   left: 50%;
   right: -2px;
+}
+.planned-arms i {
+  background: var(--label-edge);
 }
 .entrance-mark {
   position: relative;

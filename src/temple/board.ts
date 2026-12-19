@@ -25,13 +25,56 @@ export type Tile =
   | { kind: "empty" }
   | { kind: "off" }
   | { kind: "entrance" }
-  | { kind: "path" }
+  | { kind: "path"; shape?: PathShape }
   | { kind: "room"; room: RoomId; tier?: number }
   /** Where the Architect waits this run. Moves after each kill. */
   | { kind: "architect" };
 
 /** A card in hand: a room or a Path. */
-export type Card = RoomId | "path";
+export type Card = RoomId | PathCard;
+
+/**
+ * Path cards come in shapes (owner, 2026-12-19: "+ and - and |"). A Path only joins on its
+ * open sides: the owner's video showed a straight Path next to a Dynamo and a Smithy that
+ * joined neither, and Generator power did not cross it. "ns" opens up and down (on screen:
+ * up-right and down-left), "ew" opens left and right (up-left and down-right).
+ */
+export type PathShape = "cross" | "ns" | "ew";
+export type PathCard = "path" | "path-ns" | "path-ew";
+
+export const PATH_CARDS: { card: PathCard; shape: PathShape; name: string }[] = [
+  { card: "path", shape: "cross", name: "Path, crossing" },
+  { card: "path-ns", shape: "ns", name: "Path, straight ╱" },
+  { card: "path-ew", shape: "ew", name: "Path, straight ╲" },
+];
+
+export function isPath(card: Card | string): card is PathCard {
+  return card === "path" || card === "path-ns" || card === "path-ew";
+}
+
+export function shapeOf(card: PathCard): PathShape {
+  return PATH_CARDS.find((p) => p.card === card)!.shape;
+}
+
+export type Side = "up" | "right" | "down" | "left";
+const SIDES: Record<PathShape, Side[]> = {
+  cross: ["up", "right", "down", "left"],
+  ns: ["up", "down"],
+  ew: ["left", "right"],
+};
+const OPPOSITE: Record<Side, Side> = { up: "down", down: "up", left: "right", right: "left" };
+
+/** The side of tile i that faces its neighbour j. */
+function sideTo(i: number, j: number): Side {
+  if (j === i - SIZE) return "up";
+  if (j === i + SIZE) return "down";
+  return j === i - 1 ? "left" : "right";
+}
+
+/** Whether a tile is open on a side. Only Paths have closed sides. */
+export function opens(tile: Tile, side: Side): boolean {
+  return tile.kind !== "path" || SIDES[tile.shape ?? "cross"].includes(side);
+}
 
 export interface Board {
   /** SIZE * SIZE tiles, row by row. Row 0 is the upper-right edge of the diamond. */
@@ -144,11 +187,11 @@ export function joined(board: Board): Set<number> {
       if (seen.has(n)) continue;
       const tile = board.tiles[n];
       if (target(tile)) {
-        seen.add(n);
+        if (opens(board.tiles[i], sideTo(i, n))) seen.add(n);
         continue; // reached, but the road does not go on through it
       }
       const to = linkOf(tile);
-      if (to && linked(from, to)) {
+      if (to && linked(from, to) && faces(board, i, n)) {
         seen.add(n);
         queue.push(n);
       }
@@ -157,26 +200,34 @@ export function joined(board: Board): Set<number> {
   return seen;
 }
 
+/** Two neighbours open toward each other. */
+function faces(board: Board, i: number, j: number): boolean {
+  return opens(board.tiles[i], sideTo(i, j)) && opens(board.tiles[j], sideTo(j, i));
+}
+
 /** Joined built tiles: the ones a new card can hang off. */
 function roots(board: Board, reach = joined(board)): number[] {
   return [...reach].filter((i) => built(board.tiles[i]));
 }
 
 /**
- * Which sides of a Path (or the Entrance) have a corridor, the way the game draws it: one
- * arm toward each built neighbour, so a Path shows as +, -, |, a corner or a T. Up is the
- * row above (up-right on screen), right the next column (down-right on screen).
+ * Which sides of a Path (or the Entrance) have a corridor, as the game draws it: a Path's
+ * own shape (+, or straight one way or the other), the Entrance toward each built
+ * neighbour and the wall. Up is the row above (up-right on screen), right the next column
+ * (down-right on screen).
  */
-export function pathArms(board: Board, i: number): { up: boolean; right: boolean; down: boolean; left: boolean } {
+export function pathArms(board: Board, i: number): Record<Side, boolean> {
+  const tile = board.tiles[i];
+  if (tile.kind === "path") {
+    const open = SIDES[tile.shape ?? "cross"];
+    return { up: open.includes("up"), right: open.includes("right"), down: open.includes("down"), left: open.includes("left") };
+  }
   const r = rowOf(i);
   const c = colOf(i);
   const arm = (rr: number, cc: number) => {
-    // Atziri's door and the Entrance sit in the wall, outside the board.
-    if (rr < 0 || cc < 0 || rr >= SIZE || cc >= SIZE) {
-      return i === board.atziri || board.tiles[i].kind === "entrance";
-    }
-    const tile = board.tiles[index(rr, cc)];
-    return built(tile) || target(tile);
+    if (rr < 0 || cc < 0 || rr >= SIZE || cc >= SIZE) return true; // the Entrance's wall side
+    const n = index(rr, cc);
+    return (built(board.tiles[n]) || target(board.tiles[n])) && opens(board.tiles[n], sideTo(n, i));
   };
   return { up: arm(r - 1, c), right: arm(r, c + 1), down: arm(r + 1, c), left: arm(r, c - 1) };
 }
@@ -186,14 +237,14 @@ export function openTiles(board: Board): number[] {
   const from = new Set(roots(board));
   const out: number[] = [];
   board.tiles.forEach((tile, i) => {
-    if (tile.kind === "empty" && neighbours(i).some((n) => from.has(n))) out.push(i);
+    if (tile.kind === "empty" && neighbours(i).some((n) => from.has(n) && opens(board.tiles[n], sideTo(n, i)))) out.push(i);
   });
   return out;
 }
 
 /** Whether this card may hang off a neighbour of this kind (a Path only off a Path). */
 export function canJoin(card: Card, to: Link): boolean {
-  if (card === "path") return to === "path";
+  if (isPath(card)) return to === "path";
   return ROOM.get(card)!.connects.includes(to);
 }
 
@@ -214,8 +265,11 @@ export function roomStates(board: Board, options: Pick<Options, "tier4">): Map<n
     return Math.min(top, Math.max(1, tile.tier ?? 1));
   };
   const generators = rooms.filter((i) => roomAt(board, i) === "generator");
+  // Power travels along the corridors (owner's video, 2026-12-19: the red power line
+  // follows the joined tiles), so reach is counted in steps along joined tiles.
+  const reachOf = new Map(generators.map((g) => [g, stepsFrom(board, g)]));
   const powerAt = (i: number) =>
-    generators.filter((g) => g !== i && distance(g, i) <= GENERATOR_RANGE[(tier.get(g) ?? 1) - 1]).length;
+    generators.filter((g) => g !== i && (reachOf.get(g)!.get(i) ?? Infinity) <= GENERATOR_RANGE[(tier.get(g) ?? 1) - 1]).length;
 
   // Tiers feed each other (a Generator's tier sets its reach, a Surgeon follows its Lab), so
   // repeat until nothing changes. Tiers only go up, so this ends within a few rounds.
@@ -281,6 +335,26 @@ export function roomStates(board: Board, options: Pick<Options, "tier4">): Map<n
     out.set(i, state);
   }
   return out;
+}
+
+/** Steps from tile `from` to every tile joined to it, walking only between joined tiles. */
+export function stepsFrom(board: Board, from: number): Map<number, number> {
+  const dist = new Map<number, number>([[from, 0]]);
+  const queue = [from];
+  for (let q = 0; q < queue.length; q++) {
+    const i = queue[q];
+    const a = linkOf(board.tiles[i]);
+    if (!a) continue;
+    for (const n of neighbours(i)) {
+      if (dist.has(n)) continue;
+      const b = linkOf(board.tiles[n]);
+      if (b && linked(a, b) && faces(board, i, n)) {
+        dist.set(n, dist.get(i)! + 1);
+        queue.push(n);
+      }
+    }
+  }
+  return dist;
 }
 
 /** The rule a room breaks where it stands, if any, in plain words. */
@@ -449,7 +523,7 @@ function total(board: Board, options: Options): number {
 
 export function place(board: Board, i: number, card: Card): Board {
   const tiles = board.tiles.slice();
-  tiles[i] = card === "path" ? { kind: "path" } : { kind: "room", room: card };
+  tiles[i] = isPath(card) ? { kind: "path", shape: shapeOf(card) } : { kind: "room", room: card };
   return { tiles, atziri: board.atziri };
 }
 
@@ -466,9 +540,16 @@ export interface Spot {
 export function legalSpots(board: Board, card: Card): number[] {
   const from = new Set(roots(board));
   return openTiles(board).filter((i) => {
-    const ok = neighbours(i).some((n) => from.has(n) && canJoin(card, linkOf(board.tiles[n])!));
+    const self: Tile = isPath(card) ? { kind: "path", shape: shapeOf(card) } : { kind: "room", room: card };
+    const ok = neighbours(i).some(
+      (n) =>
+        from.has(n) &&
+        canJoin(card, linkOf(board.tiles[n])!) &&
+        opens(board.tiles[n], sideTo(n, i)) &&
+        opens(self, sideTo(i, n)),
+    );
     if (!ok) return false;
-    if (card === "path") return true;
+    if (isPath(card)) return true;
     if (ROOM.get(card)!.limit) {
       const count = board.tiles.filter((tile) => tile.kind === "room" && tile.room === card).length;
       if (count >= ROOM.get(card)!.limit!) return false;
@@ -501,7 +582,7 @@ export function bestSpots(board: Board, card: Card, options: Options, count = 3)
 }
 
 export function cardName(card: Card): string {
-  if (card === "path") return "Path";
+  if (isPath(card)) return PATH_CARDS.find((p) => p.card === card)!.name;
   const type = ROOM.get(card)!;
   return type.tiers[0] === type.family ? type.family : `${type.tiers[0]} (${type.family})`;
 }
@@ -530,7 +611,7 @@ function explain(
       reasons.push(`Turns ${old.name} into ${state.becomes}.`);
     }
   }
-  if (card === "path") {
+  if (isPath(card)) {
     const opened = openTiles(next).filter((t) => neighbours(t).includes(i)).length;
     reasons.push(opened ? `Opens ${opened} new ${opened === 1 ? "tile" : "tiles"} for later cards.` : "Joins the temple here.");
   }
@@ -552,7 +633,7 @@ function explain(
     );
     if (full.length) reasons.push("Gives a room four room neighbours (Efficient Arteries).");
   }
-  if (!reasons.length || (card !== "path" && reasons.length === 1)) {
+  if (!reasons.length || (!isPath(card) && reasons.length === 1)) {
     const free = neighbours(i).filter((n) => next.tiles[n].kind === "empty").length;
     if (free) reasons.push(`Leaves ${free} free ${free === 1 ? "side" : "sides"} for rooms that upgrade it.`);
   }
@@ -644,7 +725,7 @@ function tileKey(tile: Tile): string {
     case "entrance":
       return "E";
     case "path":
-      return "p";
+      return `p${tile.shape ?? "cross"}`;
     case "room":
       return `${tile.room}${tile.tier ?? ""};`;
     case "architect":
@@ -671,7 +752,10 @@ export function loadBoard(text: string | null): Board {
     const door = Array.isArray(saved) ? undefined : saved.atziri;
     return {
       tiles: tiles.map((tile) => {
-        if (tile && (tile.kind === "off" || tile.kind === "entrance" || tile.kind === "path" || tile.kind === "architect")) {
+        if (tile && tile.kind === "path") {
+          return tile.shape === "ns" || tile.shape === "ew" ? { kind: "path", shape: tile.shape } : { kind: "path" };
+        }
+        if (tile && (tile.kind === "off" || tile.kind === "entrance" || tile.kind === "architect")) {
           return { kind: tile.kind };
         }
         if (tile && tile.kind === "room" && ROOM.has(tile.room)) {

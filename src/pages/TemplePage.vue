@@ -7,7 +7,11 @@ import { computed, reactive, ref, watch } from "vue";
 import {
   bestSpots,
   cardName,
+  PATH_CARDS,
   emptyBoard,
+  isPath,
+  place,
+  shapeOf,
   isEdge,
   legalSpots,
   loadBoard,
@@ -21,6 +25,7 @@ import {
   type Board,
   type Card,
   type Options,
+  type PathCard,
   type Tile,
 } from "../temple/board.ts";
 import { CHAPTERS } from "../temple/guide.ts";
@@ -44,14 +49,15 @@ import PageHeader from "../ui/PageHeader.vue";
 import Select from "../ui/Select.vue";
 import Toggle from "../ui/Toggle.vue";
 import RoomGuide from "./temple/RoomGuide.vue";
+import PathGlyph from "./temple/PathGlyph.vue";
 import RoomIcon from "./temple/RoomIcon.vue";
 import TempleBoard from "./temple/TempleBoard.vue";
 import TempleGuide from "./temple/TempleGuide.vue";
 
 const STORE = "openexile.temple.v1";
 
-type Marker = "path" | "entrance" | "door" | "architect" | "off" | "empty";
-type Tool = Marker | RoomId;
+type Marker = "entrance" | "door" | "architect" | "off" | "empty";
+type Tool = Marker | RoomId | PathCard;
 
 interface Saved {
   board: string;
@@ -78,7 +84,7 @@ function restore(): Saved {
     const guide = saved.guide;
     return {
       board: saved.board ?? fresh.board,
-      hand: (saved.hand ?? []).filter((card) => card === "path" || ROOM.has(card as RoomId)),
+      hand: (saved.hand ?? []).filter((card) => isPath(card) || ROOM.has(card as RoomId)),
       goal: GOALS.some((goal) => goal.id === saved.goal) ? saved.goal! : "balanced",
       tier4: !!saved.tier4,
       arteries: !!saved.arteries,
@@ -192,7 +198,10 @@ function setTile(i: number) {
   const now = tiles[i];
   let next: Tile;
   if (t === "empty") next = { kind: "empty" };
-  else if (t === "path" || t === "off") next = now.kind === t ? { kind: "empty" } : { kind: t };
+  else if (isPath(t)) {
+    const shape = shapeOf(t);
+    next = now.kind === "path" && (now.shape ?? "cross") === shape ? { kind: "empty" } : shape === "cross" ? { kind: "path" } : { kind: "path", shape };
+  } else if (t === "off") next = now.kind === t ? { kind: "empty" } : { kind: t };
   else if (t === "entrance" || t === "architect") {
     for (let k = 0; k < tiles.length; k++) if (tiles[k].kind === t) tiles[k] = { kind: "empty" };
     next = { kind: t };
@@ -219,11 +228,9 @@ function removeCard(k: number) {
 /** Put the planned cards on the board, after the player placed them in the game. */
 function applyPlan() {
   if (!plan.value) return;
-  const tiles = board.value.tiles.slice();
-  for (const step of plan.value.steps) {
-    tiles[step.index] = step.card === "path" ? { kind: "path" } : { kind: "room", room: step.card };
-  }
-  board.value = { ...board.value, tiles };
+  let next = board.value;
+  for (const step of plan.value.steps) next = place(next, step.index, step.card);
+  board.value = next;
   hand.value = [];
 }
 
@@ -416,7 +423,17 @@ const info = computed(() => {
             <div class="wing-row">
               <span class="wing-name">Board</span>
               <div class="chips" role="toolbar" aria-label="Paths and markers">
-                <button type="button" class="chip" :class="{ on: tool === 'path' }" :aria-pressed="tool === 'path'" @click="tool = 'path'">Path</button>
+                <button
+                  v-for="p in PATH_CARDS"
+                  :key="p.card"
+                  type="button"
+                  class="chip"
+                  :class="{ on: tool === p.card }"
+                  :aria-pressed="tool === p.card"
+                  @click="tool = p.card"
+                >
+                  <PathGlyph :shape="p.shape" /> {{ p.name }}
+                </button>
                 <button
                   v-for="marker in MARKERS"
                   :key="marker.id"
@@ -458,7 +475,9 @@ const info = computed(() => {
         <Group title="2. Your Room Cards" id="temple-hand" :class="{ spot: shows === 'cards' || shows === 'goal' }">
           <template #help>Add each card you hold, by the name on the card.</template>
           <div class="chips add" role="toolbar" aria-label="Add a card">
-            <button type="button" class="chip" @click="addCard('path')"><Icon name="plus" :size="12" /> Path</button>
+            <button v-for="p in PATH_CARDS" :key="p.card" type="button" class="chip" @click="addCard(p.card)">
+              <PathGlyph :shape="p.shape" /> {{ p.name }}
+            </button>
             <button
               v-for="room in ROOMS.filter((r) => r.id !== 'other')"
               :key="room.id"
@@ -473,7 +492,8 @@ const info = computed(() => {
           </div>
           <ul v-if="hand.length" class="hand" aria-label="Cards in hand">
             <li v-for="(card, k) in hand" :key="k">
-              <RoomIcon v-if="card !== 'path'" :room="card" :size="14" />
+              <PathGlyph v-if="isPath(card)" :shape="shapeOf(card)" />
+              <RoomIcon v-else :room="card" :size="14" />
               {{ cardName(card) }}
               <button type="button" class="btn btn-quiet btn-icon btn-sm" :aria-label="`Remove ${cardName(card)}`" @click="removeCard(k)">
                 <Icon name="close" :size="12" />
@@ -508,7 +528,8 @@ const info = computed(() => {
                 <span class="step-num">{{ n + 1 }}</span>
                 <div>
                   <div class="plan-head">
-                    <RoomIcon v-if="step.card !== 'path'" :room="step.card" :size="14" class="plan-icon" />
+                    <PathGlyph v-if="isPath(step.card)" :shape="shapeOf(step.card)" class="plan-icon" />
+                    <RoomIcon v-else :room="step.card" :size="14" class="plan-icon" />
                     <strong>{{ cardName(step.card) }}</strong>
                     <span class="faint small">{{ tileName(step.index) }}</span>
                     <span class="score">{{ gain(step.gain) }}</span>
