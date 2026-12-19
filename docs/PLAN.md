@@ -746,6 +746,10 @@ exact and the board is small). Nothing is read from the game or the screen.
   the pointer, so moving down to the **Tier in the game** list picked other tiles on the
   way. Now a click keeps a tile's details open (brass ring, "Kept open ×"); the **Look**
   tool does that without changing the tile.
+- **Where to place them (owner, 2026-12-19):** the steps sat far down the right column,
+  so the second card of a kind looked missing. The steps now sit right under the board,
+  each says what it goes next to ("Next to Dynamo and step 1"), and pointing at a step
+  lights its tile.
 
 ### 0.3 Leveling and loot
 

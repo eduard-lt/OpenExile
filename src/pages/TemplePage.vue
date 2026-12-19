@@ -30,6 +30,7 @@ import {
   type Options,
   type PathCard,
   type Tile,
+  neighbours,
 } from "../temple/board.ts";
 import { CHAPTERS } from "../temple/guide.ts";
 import {
@@ -179,6 +180,25 @@ const unplaced = computed(() => {
   }
   return plan.value ? left : [];
 });
+
+/** What a planned tile touches, as the game shows it: rooms by name, earlier steps by number. */
+function nextTo(n: number): string {
+  const steps = plan.value?.steps ?? [];
+  const names: string[] = [];
+  let paths = 0;
+  for (const j of neighbours(steps[n].index)) {
+    const k = steps.findIndex((s, m) => m < n && s.index === j);
+    const tile = board.value.tiles[j];
+    if (k >= 0) names.push(`step ${k + 1}`);
+    else if (tile.kind === "room") names.push(states.value.get(j)?.name ?? ROOM.get(tile.room)!.tiers[0]);
+    else if (tile.kind === "entrance") names.push("the Entrance");
+    else if (tile.kind === "architect") names.push("the Architect");
+    else if (tile.kind === "path") paths++;
+  }
+  if (paths) names.push(paths === 1 ? "a Path" : `${paths} Paths`);
+  if (!names.length) return "";
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
 
 /** Other good tiles for each distinct card in hand, against today's board. */
 const perCard = computed(() => {
@@ -331,7 +351,10 @@ const info = computed(() => {
     where,
     title: kinds[tile.kind],
     sub: tile.kind === "empty" ? (open.value.has(i) ? "A card can go here." : "Not next to the temple yet.") : "",
-    lines: fits.length ? [`From your hand: ${fits.join(", ")}.`] : [],
+    lines: [
+      ...(planAt.value.has(i) ? [`Step ${planAt.value.get(i)!.n} of the plan: ${cardName(planAt.value.get(i)!.card)} goes here.`] : []),
+      ...(fits.length ? [`From your hand: ${fits.join(", ")}.`] : []),
+    ],
     warn: "",
     wing: "",
     room: undefined as RoomId | undefined,
@@ -366,6 +389,7 @@ const info = computed(() => {
     />
 
     <div class="work">
+      <div class="main-col">
       <section class="board-panel" :class="{ spot: shows === 'board' }" aria-labelledby="temple-board-title">
         <header class="strip">
           <h2 id="temple-board-title">Your Console</h2>
@@ -441,6 +465,59 @@ const info = computed(() => {
           <li v-if="options.goal === 'rush'"><span class="key road" aria-hidden="true" />The road</li>
         </ul>
       </section>
+          <Group title="3. Where to place them" id="temple-plan" :class="{ spot: shows === 'plan' }">
+            <template #help>Place them in the game in this order. Each number on the board is a step; point at a step to light its tile. Ranked for: {{ goal.name }}.</template>
+            <p v-if="!plan" class="faint small empty">Add your Room Cards and the plan shows up here.</p>
+            <template v-else>
+              <p v-if="!plan.steps.length" class="warning small">No legal tile for these cards. Check the Entrance and the board.</p>
+              <ol class="plan">
+                <li
+                  v-for="(step, n) in plan.steps"
+                  :key="n"
+                  :class="{ lit: picked === step.index }"
+                  @mouseenter="hovered = step.index"
+                  @mouseleave="hovered = null"
+                >
+                  <span class="step-num">{{ n + 1 }}</span>
+                  <div>
+                    <div class="plan-head">
+                      <PathGlyph v-if="isPath(step.card)" :shape="shapeOf(step.card)" class="plan-icon" />
+                      <RoomIcon v-else :room="step.card === 'sacrifice' ? 'sacrificial' : step.card" :size="14" class="plan-icon" />
+                      <strong>{{ cardName(step.card) }}</strong>
+                      <span class="faint small">{{ tileName(step.index) }}</span>
+                      <span class="score">{{ gain(step.gain) }}</span>
+                    </div>
+                    <p v-if="nextTo(n)" class="next-to small">Next to {{ nextTo(n) }}.</p>
+                    <ul class="reasons small">
+                      <li v-for="reason in step.reasons" :key="reason">{{ reason }}</li>
+                    </ul>
+                  </div>
+                </li>
+              </ol>
+              <p v-if="unplaced.length" class="warning small">
+                No legal tile after the others for: {{ unplaced.map(cardName).join(", ") }}.
+                <template v-if="unplaced.includes('sacrifice')">
+                  Sacrifice Room needs a dead end (a room or Path joined to nothing else) next to the Sacrificial Chamber.
+                </template>
+              </p>
+              <button type="button" class="btn btn-sm btn-primary" :disabled="!plan.steps.length" @click="applyPlan">
+                <Icon name="check" /> I placed them: put them on the board
+              </button>
+              <details class="alts">
+                <summary>Other good tiles for each card, one at a time</summary>
+                <div v-for="entry in perCard" :key="entry.card" class="alt">
+                  <strong>{{ cardName(entry.card) }}</strong>
+                  <ol>
+                    <li v-for="spot in entry.spots" :key="spot.index" class="small">
+                      {{ tileName(spot.index) }} <span class="score">{{ gain(spot.gain) }}</span>:
+                      {{ spot.reasons.join(" ") }}
+                    </li>
+                  </ol>
+                </div>
+              </details>
+            </template>
+          </Group>
+      </div>
 
       <div class="side">
         <Group title="1. Copy the board" id="temple-mark">
@@ -570,51 +647,6 @@ const info = computed(() => {
           </div>
         </Group>
 
-        <Group title="3. Where to place them" id="temple-plan" :class="{ spot: shows === 'plan' }">
-          <template #help>Place them in the game in this order; the numbers on the board show the tiles. Ranked for {{ goal.name.toLowerCase() }}.</template>
-          <p v-if="!plan" class="faint small empty">Add your Room Cards and the plan shows up here.</p>
-          <template v-else>
-            <p v-if="!plan.steps.length" class="warning small">No legal tile for these cards. Check the Entrance and the board.</p>
-            <ol class="plan">
-              <li v-for="(step, n) in plan.steps" :key="n">
-                <span class="step-num">{{ n + 1 }}</span>
-                <div>
-                  <div class="plan-head">
-                    <PathGlyph v-if="isPath(step.card)" :shape="shapeOf(step.card)" class="plan-icon" />
-                    <RoomIcon v-else :room="step.card === 'sacrifice' ? 'sacrificial' : step.card" :size="14" class="plan-icon" />
-                    <strong>{{ cardName(step.card) }}</strong>
-                    <span class="faint small">{{ tileName(step.index) }}</span>
-                    <span class="score">{{ gain(step.gain) }}</span>
-                  </div>
-                  <ul class="reasons small">
-                    <li v-for="reason in step.reasons" :key="reason">{{ reason }}</li>
-                  </ul>
-                </div>
-              </li>
-            </ol>
-            <p v-if="unplaced.length" class="warning small">
-              No legal tile after the others for: {{ unplaced.map(cardName).join(", ") }}.
-              <template v-if="unplaced.includes('sacrifice')">
-                Sacrifice Room needs a dead end (a room or Path joined to nothing else) next to the Sacrificial Chamber.
-              </template>
-            </p>
-            <button type="button" class="btn btn-sm btn-primary" :disabled="!plan.steps.length" @click="applyPlan">
-              <Icon name="check" /> I placed them: put them on the board
-            </button>
-            <details class="alts">
-              <summary>Other good tiles for each card, one at a time</summary>
-              <div v-for="entry in perCard" :key="entry.card" class="alt">
-                <strong>{{ cardName(entry.card) }}</strong>
-                <ol>
-                  <li v-for="spot in entry.spots" :key="spot.index" class="small">
-                    {{ tileName(spot.index) }} <span class="score">{{ gain(spot.gain) }}</span>:
-                    {{ spot.reasons.join(" ") }}
-                  </li>
-                </ol>
-              </div>
-            </details>
-          </template>
-        </Group>
       </div>
     </div>
 
@@ -665,6 +697,18 @@ const info = computed(() => {
   .work {
     grid-template-columns: auto minmax(340px, 1fr);
   }
+}
+.main-col {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+.plan li.lit .step-num {
+  outline: 2px solid var(--brass);
+}
+.next-to {
+  margin: 2px 0 0;
+  color: var(--text);
 }
 .board-panel {
   display: grid;
