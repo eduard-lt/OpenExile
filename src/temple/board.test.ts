@@ -265,3 +265,17 @@ test("the Sacrifice Room card removes a dead end hanging off the Sacrificial Cha
   assert.equal(plan.steps.length, 1);
   assert.ok(plan.steps[0].reasons.some((r) => r.startsWith("Removes")));
 });
+
+test("the Sacrifice Room card may take any dead end of the temple, not only one next to the Chamber", () => {
+  // Entrance at the bottom, a Path up, the Altar on the left of it, a Garrison far up the corridor.
+  const b = board([".....", "..g..", "..p..", ".Rp..", "..E.."]);
+  b.tiles[index(3, 1)] = { kind: "room", room: "sacrificial", tier: 1 };
+  b.tiles[index(1, 2)] = { kind: "room", room: "garrison" };
+  const spots = legalSpots(b, "sacrifice");
+  assert.ok(spots.includes(index(1, 2)), "the Garrison at the end of the corridor");
+  assert.ok(spots.includes(index(3, 1)) === false, "never the Chamber itself");
+  const after = place(b, index(1, 2), "sacrifice");
+  assert.equal(after.tiles[index(1, 2)].kind, "empty");
+  assert.equal(roomStates(after, options).get(index(3, 1))!.tier, 2);
+  assert.deepEqual(legalSpots(board(["..p..", "..E.."]), "sacrifice"), [], "no Chamber, no card");
+});

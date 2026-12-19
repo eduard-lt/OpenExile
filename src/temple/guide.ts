@@ -103,7 +103,7 @@ export const CHAPTERS: GuideChapter[] = [
         title: "Medallions",
         text: [
           "Medallions drop in the temple. They can reroll your cards, raise a room's tier, or lock a room so it is not removed.",
-          "The Sacrificial Chamber grants Sacrifice Room cards. One removes a dead end (the last room or Path of a chain) next to the Chamber and raises the Chamber's tier.",
+          "The Sacrificial Chamber grants Sacrifice Room cards. Play it on any dead end of the temple (a room or Path joined to one tile only; the game lights them green): that tile is removed and the Chamber gains a tier. Pick the dead end you miss least.",
           "Save a lock for the room that matters most, for example the one that joins your road to Atziri, or a Tier 3 Corruption Chamber.",
         ],
       },
