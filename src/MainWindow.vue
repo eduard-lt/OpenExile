@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { listenForTools } from "./lab/mcp-tools.ts";
 import { label } from "./hotkeys";
 import { searchItems } from "./regex/items.ts";
 import type { Preset } from "./regex/presets.ts";
@@ -142,6 +143,8 @@ function setNotes(notes: Note[], shownNote: number) {
 
 onMounted(async () => {
   await listen("status://changed", () => void load());
+  // The AI connection's tools run here, so they work while any page is open.
+  await listenForTools();
   version.value = await getVersion();
   await load();
 });
@@ -199,7 +202,7 @@ onMounted(async () => {
       <TemplePage v-else-if="page === 'temple'" />
       <CraftPage v-else-if="page === 'craft'" />
       <RitualPage v-else-if="page === 'ritual'" :settings="settings" @save="patch({ ritual: $event })" />
-      <BuildLabPage v-else-if="page === 'lab'" @navigate="page = $event" />
+      <BuildLabPage v-else-if="page === 'lab'" :settings="settings" @navigate="page = $event" @save-ai="patch({ ai: $event })" />
       <SkillTreePage v-else-if="page === 'skilltree'" :settings="settings" @save="patch({ planner: $event })" />
       <FavoritesPage
         v-else-if="page === 'favorites'"

@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -196,6 +196,10 @@ pub fn pob_roll_back(handle: AppHandle, state: State<'_, PobState>) -> Result<Po
 /// Runs one engine command, starting the engine if needed. A failed engine is dropped so
 /// the next request starts a fresh one.
 fn with_engine(handle: &AppHandle, cmd: &str, args: Value) -> Result<Value, String> {
+    with_engine_within(handle, cmd, args, None)
+}
+
+fn with_engine_within(handle: &AppHandle, cmd: &str, args: Value, timeout: Option<Duration>) -> Result<Value, String> {
     let state = handle.state::<PobState>();
     let mut slot = state.engine.lock().unwrap();
     if !slot.as_mut().is_some_and(Engine::alive) {
@@ -206,7 +210,11 @@ fn with_engine(handle: &AppHandle, cmd: &str, args: Value) -> Result<Value, Stri
         }
         *slot = Some(Engine::start(&paths(handle, pob)?)?);
     }
-    let result = slot.as_mut().unwrap().call(cmd, args);
+    let engine = slot.as_mut().unwrap();
+    let result = match timeout {
+        Some(timeout) => engine.call_within(cmd, args, timeout),
+        None => engine.call(cmd, args),
+    };
     if result.is_err() && !slot.as_mut().unwrap().alive() {
         *slot = None;
     }
@@ -284,4 +292,58 @@ pub async fn pob_from_planner(handle: AppHandle, request: Value) -> Result<Value
         return Err("No guide was given.".into());
     }
     engine_call(handle, "from_planner", request).await
+}
+
+/// How long the explorer may search, in seconds. The engine stops itself after this; the
+/// app waits a little longer for the reply.
+const EXPLORE_SECONDS: u64 = 60;
+
+async fn explore(handle: AppHandle, cmd: &'static str, mut args: Value) -> Result<Value, String> {
+    args["seconds"] = json!(EXPLORE_SECONDS);
+    let timeout = Duration::from_secs(EXPLORE_SECONDS + 60);
+    tauri::async_runtime::spawn_blocking(move || with_engine_within(&handle, cmd, args, Some(timeout)))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Build lab explorer. `kind`: "passives" (next points), "supports" (swaps on the main
+/// skill), "ascendancy" (ascendancy points left) or "respec" (move spent points). Plans
+/// leave the open build as it was and carry the planned build as XML.
+#[tauri::command]
+pub async fn pob_explore(handle: AppHandle, kind: String, goal: Value, points: Option<u32>, depth: Option<u32>) -> Result<Value, String> {
+    let cmd = match kind.as_str() {
+        "passives" => "explore_passives",
+        "supports" => "explore_supports",
+        "ascendancy" => "explore_ascendancy",
+        "respec" => "explore_respec",
+        _ => return Err(format!("Unknown kind of search: {kind}")),
+    };
+    explore(handle, cmd, json!({ "goal": goal, "points": points, "depth": depth })).await
+}
+
+/// Small edits to the open build (build lab step 2). Each reply carries the new stats and
+/// summary; `pob_save_xml` stores the result.
+#[tauri::command]
+pub async fn pob_edit(handle: AppHandle, action: String, args: Value) -> Result<Value, String> {
+    let cmd = match action.as_str() {
+        "set_level" => "set_level",
+        "set_main" => "set_main",
+        "remove_gem" => "remove_gem",
+        "list_supports" => "list_supports",
+        "add_support" => "add_support",
+        "search_passives" => "search_passives",
+        "alloc" => "alloc",
+        "dealloc" => "dealloc",
+        _ => return Err(format!("Unknown edit: {action}")),
+    };
+    if !args.is_object() {
+        return Err("Edits need their details.".into());
+    }
+    engine_call(handle, cmd, args).await
+}
+
+/// Puts one support gem in place of another in the open build.
+#[tauri::command]
+pub async fn pob_apply_support(handle: AppHandle, group: u32, slot: u32, gem_id: String) -> Result<Value, String> {
+    engine_call(handle, "apply_support", json!({ "group": group, "slot": slot, "gemId": gem_id })).await
 }

@@ -239,6 +239,24 @@ impl Default for Planner {
     }
 }
 
+/// The local AI connection (Build lab step 4): an MCP server on this PC only.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Ai {
+    /// Let AI apps on this PC (Claude Desktop, Claude Code, ...) use the Build lab tools.
+    pub mcp: bool,
+    /// Port on 127.0.0.1.
+    pub port: u16,
+    /// Secret the AI app must send; made by the app when the connection is turned on.
+    pub token: String,
+}
+
+impl Default for Ai {
+    fn default() -> Self {
+        Self { mcp: false, port: 39217, token: String::new() }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -257,6 +275,7 @@ pub struct Settings {
     pub economy: Economy,
     pub ritual: Ritual,
     pub planner: Planner,
+    pub ai: Ai,
     /// Which change of default keys this file has seen. Missing in files from before
     /// 2026-12-16 (0); see `migrate`.
     #[serde(default)]
@@ -378,6 +397,7 @@ impl Default for Settings {
             economy: Economy::default(),
             ritual: Ritual::default(),
             planner: Planner::default(),
+            ai: Ai::default(),
             keys_version: KEYS_VERSION,
         }
     }

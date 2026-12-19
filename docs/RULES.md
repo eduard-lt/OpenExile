@@ -81,6 +81,13 @@ Source: [GGG developer docs](https://www.pathofexile.com/developer/docs), read o
   sites are read, nothing is uploaded, and poe.ninja build links are not fetched (poe.ninja
   asks other apps not to use its internal endpoints). Builds stay on the PC in the app data
   folder.
+- **Local AI connection (proposed 2026-12-18, build lab step 4; owner to confirm):** off by
+  default. When the player turns it on, OpenExile listens on 127.0.0.1 only, asks for a
+  secret token, and refuses web pages (any Origin header) and foreign Host names. The tools
+  read builds and try changes in Path of Building; the only write is adding a version
+  (on a new branch by default). They never delete, never touch the game, the screen, the
+  clipboard or the network. What the AI app does with the replies is up to the AI app the
+  player chose.
 - From poe.ninja, use only the [documented economy endpoints](https://poe.ninja/docs/api).
   Cache results and send an identifiable app User-Agent.
 

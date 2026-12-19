@@ -154,6 +154,11 @@ impl Engine {
 
     /// Sends one command and waits for its reply. `args` must be a JSON object.
     pub fn call(&mut self, cmd: &str, args: Value) -> Result<Value, String> {
+        self.call_within(cmd, args, CALL_TIMEOUT)
+    }
+
+    /// Like `call`, for long requests such as the build lab's explorer.
+    pub fn call_within(&mut self, cmd: &str, args: Value, timeout: Duration) -> Result<Value, String> {
         let id = self.next_id;
         self.next_id += 1;
         let mut request = match args {
@@ -167,7 +172,7 @@ impl Engine {
         writeln!(self.stdin, "{line}")
             .and_then(|_| self.stdin.flush())
             .map_err(|_| "Path of Building is no longer running.".to_string())?;
-        self.read_reply(id, CALL_TIMEOUT)
+        self.read_reply(id, timeout)
     }
 
     /// Whether the process is still there.
