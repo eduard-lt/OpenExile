@@ -720,6 +720,12 @@ exact and the board is small). Nothing is read from the game or the screen.
   door upper-right, as on the owner's screenshot); rooms are coloured by wing (Barracks,
   Forge, Flesh, Arcane, Power, Special), the plan is ivory labels with step numbers, and
   pointing at a tile explains it. Wing colours are used only on the temple page.
+- **Names and icons (owner, 2026-12-19):** rooms change name with their tier (Bronzeworks
+  becomes Chamber of Iron at Tier 2), so the page now uses the game's own format
+  everywhere: the tier's name, then "Smithy Tier 2" under it, and the card name. Each room
+  family has its own line icon (drawn for OpenExile, not the game's art) and the tier as
+  I, II, III, as in the game. A name field finds a room by any tier's name. Paths are drawn
+  with a corridor toward each built neighbour, so they show as +, -, |, corners and Ts.
 
 ### 0.3 Leveling and loot
 

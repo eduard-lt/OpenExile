@@ -7,6 +7,7 @@ import {
   legalSpots,
   loadBoard,
   openTiles,
+  pathArms,
   place,
   planHand,
   roomStates,
@@ -15,7 +16,7 @@ import {
   type Board,
   type Options,
 } from "./board.ts";
-import { roomByName } from "./rules.ts";
+import { findRoom, roomByName, tierTitle } from "./rules.ts";
 
 const options: Options = { goal: "loot", tier4: false, arteries: false };
 const rush: Options = { goal: "rush", tier4: false, arteries: false };
@@ -182,4 +183,22 @@ test("rushing: the road counts tiles still to go to Atziri, and the planner head
   assert.ok(plan.steps.some((step) => step.reasons.some((r) => r.includes("closer to Atziri"))));
   const near = board(["....p....", "....p....", "....p....", "....p....", "....p....", "....p....", "....p....", "....p....", "....E...."]);
   assert.equal(rushScore(near).reached, true);
+});
+
+test("any tier name from the game finds its room and tier", () => {
+  const iron = findRoom("Chamber of Iron")!;
+  assert.equal(iron.room.id, "smithy");
+  assert.equal(iron.tier, 2);
+  assert.equal(tierTitle(iron.room, iron.tier), "Smithy Tier 2");
+  assert.equal(findRoom("hall of  offerings")?.room.id, "sacrificial");
+  assert.equal(findRoom("Hall of Offerings")?.tier, 2);
+  assert.equal(findRoom("Bronzeworks")?.tier, 1);
+  assert.equal(findRoom("nothing like this"), undefined);
+});
+
+test("a Path is drawn with an arm toward each built neighbour (+, -, |, corners)", () => {
+  const b = board([".....", "..G..", ".pp..", "..p..", "..E.."]);
+  assert.deepEqual(pathArms(b, index(2, 2)), { up: true, right: false, down: true, left: true }); // a T
+  assert.deepEqual(pathArms(b, index(3, 2)), { up: true, right: false, down: true, left: false }); // a |
+  assert.deepEqual(pathArms(b, index(2, 1)), { up: false, right: true, down: false, left: false }); // a dead end
 });

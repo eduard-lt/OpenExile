@@ -2,7 +2,8 @@
 // Every room family by wing: the name on its card, what it does, what it may be placed
 // next to, and what raises its tier. Read straight from rules.ts, so it always matches
 // what the planner uses.
-import { ROOMS, WINGS, joinsText, upgradeText } from "../../temple/rules.ts";
+import { ROMAN, ROOMS, WINGS, joinsText, upgradeText } from "../../temple/rules.ts";
+import RoomIcon from "./RoomIcon.vue";
 
 const wings = WINGS.map((wing) => ({ ...wing, rooms: ROOMS.filter((room) => room.wing === wing.id) }));
 </script>
@@ -13,6 +14,7 @@ const wings = WINGS.map((wing) => ({ ...wing, rooms: ROOMS.filter((room) => room
       <h3><span class="swatch" aria-hidden="true" />{{ wing.name }}</h3>
       <div v-for="room in wing.rooms" :key="room.id" class="room">
         <p class="title">
+          <RoomIcon :room="room.id" :size="15" class="icon" />
           <strong>{{ room.tiers[0] }}</strong>
           <span v-if="room.tiers[0] !== room.family" class="faint">{{ room.family }}</span>
           <span v-if="room.limit" class="tag">only {{ room.limit }}</span>
@@ -27,7 +29,13 @@ const wings = WINGS.map((wing) => ({ ...wing, rooms: ROOMS.filter((room) => room
           <dd>{{ upgradeText(room) }}</dd>
           <template v-if="room.tiers.length > 1">
             <dt>Names</dt>
-            <dd class="faint">{{ room.tiers.slice(0, 3).join(" → ") }}</dd>
+            <dd>
+              <ol class="ladder">
+                <li v-for="(name, k) in room.tiers" :key="name">
+                  <span class="roman">{{ ROMAN[k] }}</span> {{ name }}
+                </li>
+              </ol>
+            </dd>
           </template>
         </dl>
       </div>
@@ -78,6 +86,24 @@ h3 {
   align-items: baseline;
   gap: var(--s1) var(--s2);
   margin: 0;
+}
+.icon {
+  align-self: center;
+  color: var(--wing);
+}
+.ladder {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-2);
+}
+.roman {
+  display: inline-block;
+  min-width: 22px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--text-3);
 }
 .does {
   margin: 2px 0 var(--s1);

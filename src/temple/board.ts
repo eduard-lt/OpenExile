@@ -160,6 +160,25 @@ function roots(board: Board, reach = joined(board)): number[] {
   return [...reach].filter((i) => built(board.tiles[i]));
 }
 
+/**
+ * Which sides of a Path (or the Entrance) have a corridor, the way the game draws it: one
+ * arm toward each built neighbour, so a Path shows as +, -, |, a corner or a T. Up is the
+ * row above (up-right on screen), right the next column (down-right on screen).
+ */
+export function pathArms(board: Board, i: number): { up: boolean; right: boolean; down: boolean; left: boolean } {
+  const r = rowOf(i);
+  const c = colOf(i);
+  const arm = (rr: number, cc: number) => {
+    // Atziri's door and the Entrance sit in the wall, outside the board.
+    if (rr < 0 || cc < 0 || rr >= SIZE || cc >= SIZE) {
+      return i === board.atziri || board.tiles[i].kind === "entrance";
+    }
+    const tile = board.tiles[index(rr, cc)];
+    return built(tile) || target(tile);
+  };
+  return { up: arm(r - 1, c), right: arm(r, c + 1), down: arm(r + 1, c), left: arm(r, c - 1) };
+}
+
 /** Empty tiles next to the joined part of the temple: where some card may go. */
 export function openTiles(board: Board): number[] {
   const from = new Set(roots(board));

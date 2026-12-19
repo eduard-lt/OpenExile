@@ -328,6 +328,29 @@ export function joinsText(room: RoomType): string {
   return names.join(", ");
 }
 
+/** Tier as the game writes it on the board: I, II, III, IV. */
+export const ROMAN = ["I", "II", "III", "IV"];
+
+/** The line under a room's name in the game's tooltip, for example "Smithy Tier 2". */
+export function tierTitle(room: RoomType, tier: number): string {
+  return room.tiers.length > 1 ? `${room.family} Tier ${tier}` : room.family;
+}
+
+/**
+ * Any name the game shows (a card's Tier 1 name, a higher tier's name such as "Chamber
+ * of Iron", or the family) to the room and the tier that name stands for.
+ */
+export function findRoom(name: string): { room: RoomType; tier: number } | undefined {
+  const wanted = name.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!wanted) return undefined;
+  for (const room of ROOMS) {
+    const k = room.tiers.findIndex((tier) => tier.toLowerCase() === wanted);
+    if (k >= 0) return { room, tier: k + 1 };
+    if (room.family.toLowerCase() === wanted) return { room, tier: 1 };
+  }
+  return undefined;
+}
+
 /** Room Card name (Tier 1 name) or family name to a room, case and spaces ignored. */
 export function roomByName(name: string): RoomType | undefined {
   const wanted = name.trim().toLowerCase();

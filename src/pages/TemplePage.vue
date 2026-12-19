@@ -24,13 +24,26 @@ import {
   type Tile,
 } from "../temple/board.ts";
 import { CHAPTERS } from "../temple/guide.ts";
-import { GOALS, ROOM, ROOMS, TO_CHECK, WINGS, joinsText, upgradeText, type GoalId, type RoomId } from "../temple/rules.ts";
+import {
+  GOALS,
+  ROOM,
+  ROOMS,
+  TO_CHECK,
+  WINGS,
+  findRoom,
+  joinsText,
+  tierTitle,
+  upgradeText,
+  type GoalId,
+  type RoomId,
+} from "../temple/rules.ts";
 import Group from "../ui/Group.vue";
 import Icon from "../ui/Icon.vue";
 import PageHeader from "../ui/PageHeader.vue";
 import Select from "../ui/Select.vue";
 import Toggle from "../ui/Toggle.vue";
 import RoomGuide from "./temple/RoomGuide.vue";
+import RoomIcon from "./temple/RoomIcon.vue";
 import TempleBoard from "./temple/TempleBoard.vue";
 import TempleGuide from "./temple/TempleGuide.vue";
 
@@ -87,6 +100,28 @@ const tool = ref<Tool>("path");
 const manualTier = ref(1);
 const picked = ref<number | null>(null);
 const note = ref("");
+const lookup = ref("");
+
+/** A name typed as the game shows it ("Chamber of Iron") picks that room to draw. */
+const found = computed(() => findRoom(lookup.value));
+watch(found, (hit) => {
+  if (!hit) return;
+  tool.value = hit.room.id;
+  if (hit.room.upgrade.kind === "manual") manualTier.value = hit.tier;
+});
+const lookupText = computed(() => {
+  const hit = found.value;
+  if (!lookup.value.trim()) return "";
+  if (!hit) return "No room has that name. Try the name on the card or in the room's tooltip.";
+  const room = hit.room;
+  const own =
+    room.upgrade.kind === "manual"
+      ? "Drawing it at that tier."
+      : room.tiers.length > 1
+        ? "Its tier on this board comes from its neighbours."
+        : "";
+  return `${room.tiers[hit.tier - 1]} is ${tierTitle(room, hit.tier)} (card: ${room.tiers[0]}). ${own}`;
+});
 
 watch(
   [board, hand, options, guide],
@@ -205,9 +240,6 @@ function goGuide(chapter: number, step: number) {
 function gain(value: number): string {
   return value >= 0.05 ? `+${value.toFixed(1)}` : value <= -0.05 ? value.toFixed(1) : "±0";
 }
-function wingOf(card: Card): string {
-  return card === "path" ? "path" : ROOM.get(card)!.wing;
-}
 
 /** What the tile under the pointer holds, and for an empty tile, which cards in hand fit. */
 const info = computed(() => {
@@ -220,8 +252,9 @@ const info = computed(() => {
     const state = states.value.get(i);
     return {
       where,
-      title: state?.name ?? room.family,
-      sub: `${room.family}, Tier ${state?.tier ?? 1}${state?.becomes ? `, becomes ${state.becomes}` : ""}`,
+      title: state?.name ?? room.tiers[0],
+      sub: `${tierTitle(room, state?.tier ?? 1)}${state?.becomes ? `, becomes ${state.becomes}` : ""}${state?.tier !== 1 ? ` · card: ${room.tiers[0]}` : ""}`,
+      room: room.id,
       lines: [`Joins: ${joinsText(room)}.`, upgradeText(room), room.needsPower ? `Generators in range: ${state?.power ?? 0}.` : ""].filter(Boolean),
       warn: state?.broken ?? (state?.cut ? "Not joined to the Entrance: nothing here can be reached." : state?.unpowered ? "No Generator in range." : ""),
       wing: room.wing,
@@ -245,6 +278,7 @@ const info = computed(() => {
     lines: fits.length ? [`From your hand: ${fits.join(", ")}.`] : [],
     warn: "",
     wing: "",
+    room: undefined as RoomId | undefined,
   };
 });
 </script>
@@ -305,7 +339,7 @@ const info = computed(() => {
         <div class="info" aria-live="polite">
           <template v-if="info">
             <p class="info-title">
-              <span v-if="info.wing" class="swatch" :class="`wing-${info.wing}`" aria-hidden="true" />
+              <span v-if="info.room" class="info-icon" :class="`wing-${info.wing}`"><RoomIcon :room="info.room" /></span>
               <strong>{{ info.title }}</strong> <span class="faint">{{ info.where }}</span>
             </p>
             <p v-if="info.sub" class="faint">{{ info.sub }}</p>
@@ -339,9 +373,10 @@ const info = computed(() => {
                   class="chip"
                   :class="{ on: tool === room.id }"
                   :aria-pressed="tool === room.id"
-                  :title="room.family"
+                  :title="`${room.family}: ${room.tiers.join(', ')}`"
                   @click="tool = room.id"
                 >
+                  <RoomIcon :room="room.id" :size="14" />
                   {{ room.id === "other" ? "Other room" : room.tiers[0] }}
                 </button>
               </div>
@@ -365,6 +400,16 @@ const info = computed(() => {
               </div>
             </div>
           </div>
+          <label class="field">
+            <span>Or type a name from the game, any tier</span>
+            <input v-model="lookup" class="input" type="search" placeholder="Chamber of Iron" list="temple-names" />
+          </label>
+          <datalist id="temple-names">
+            <template v-for="room in ROOMS" :key="room.id">
+              <option v-for="name in room.tiers" :key="name" :value="name" />
+            </template>
+          </datalist>
+          <p v-if="lookupText" class="small" :class="found ? 'faint' : 'warning'">{{ lookupText }}</p>
           <label v-if="manualRoom" class="field">
             <span>{{ manualRoom.family }} tier (raised by {{ (manualRoom.upgrade as { how: string }).how }})</span>
             <Select :value="manualTier" @change="manualTier = Number(($event.target as HTMLSelectElement).value)">
@@ -388,14 +433,15 @@ const info = computed(() => {
               type="button"
               class="chip"
               :title="room.family"
+              :class="`wing-${room.wing}`"
               @click="addCard(room.id)"
             >
-              <span class="swatch" :class="`wing-${room.wing}`" aria-hidden="true" />{{ room.tiers[0] }}
+              <RoomIcon :room="room.id" :size="14" class="tinted" />{{ room.tiers[0] }}
             </button>
           </div>
           <ul v-if="hand.length" class="hand" aria-label="Cards in hand">
             <li v-for="(card, k) in hand" :key="k">
-              <span class="swatch" :class="`wing-${wingOf(card)}`" aria-hidden="true" />
+              <RoomIcon v-if="card !== 'path'" :room="card" :size="14" />
               {{ cardName(card) }}
               <button type="button" class="btn btn-quiet btn-icon btn-sm" :aria-label="`Remove ${cardName(card)}`" @click="removeCard(k)">
                 <Icon name="close" :size="12" />
@@ -430,6 +476,7 @@ const info = computed(() => {
                 <span class="step-num">{{ n + 1 }}</span>
                 <div>
                   <div class="plan-head">
+                    <RoomIcon v-if="step.card !== 'path'" :room="step.card" :size="14" class="plan-icon" />
                     <strong>{{ cardName(step.card) }}</strong>
                     <span class="faint small">{{ tileName(step.index) }}</span>
                     <span class="score">{{ gain(step.gain) }}</span>
@@ -566,6 +613,21 @@ const info = computed(() => {
 .info p + p {
   margin-top: 2px;
 }
+.info-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--wing) 30%, var(--wood-2));
+  border: 1px solid color-mix(in srgb, var(--wing) 75%, var(--wood-2));
+}
+.tinted {
+  color: var(--wing);
+}
+.plan-icon {
+  align-self: center;
+}
 .info-title {
   display: flex;
   align-items: center;
@@ -696,6 +758,9 @@ const info = computed(() => {
   background: var(--label);
   border-color: var(--label-edge);
   color: var(--ink);
+}
+.field .input {
+  width: min(100%, 320px);
 }
 .field {
   display: grid;
