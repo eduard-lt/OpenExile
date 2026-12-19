@@ -16,6 +16,7 @@ const props = defineProps<{
   road: Set<number>;
   showRoad: boolean;
   picked: number | null;
+  pinned: number | null;
 }>();
 const emit = defineEmits<{ draw: [i: number]; clear: [i: number]; point: [i: number | null] }>();
 
@@ -69,7 +70,7 @@ function label(i: number): string {
 </script>
 
 <template>
-  <div class="console" :style="{ width: `${W}px`, height: `${W}px` }">
+  <div class="console" :style="{ width: `${W}px`, height: `${W}px` }" @mouseleave="emit('point', null)">
     <svg class="wall" :width="W" :height="W" :viewBox="`0 0 ${W} ${W}`" aria-hidden="true">
       <polygon :points="`${W / 2},-12 ${W + 12},${W / 2} ${W / 2},${W + 12} -12,${W / 2}`" />
     </svg>
@@ -93,6 +94,7 @@ function label(i: number): string {
             cut: states.get(i)?.cut,
             planned: plan.has(i),
             picked: picked === i,
+            pinned: pinned === i,
           },
         ]"
         :style="at(rowOf(i), colOf(i))"
@@ -193,6 +195,10 @@ function label(i: number): string {
 .tile:hover,
 .tile.picked {
   border-color: var(--brass);
+}
+.tile.pinned {
+  border-color: var(--brass);
+  box-shadow: inset 0 0 0 2px var(--brass);
 }
 .tile:focus-visible {
   outline: 2px solid var(--brass);
