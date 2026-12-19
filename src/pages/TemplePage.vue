@@ -30,6 +30,7 @@ import {
   ROOMS,
   TO_CHECK,
   WINGS,
+  ROMAN,
   findRoom,
   joinsText,
   tierTitle,
@@ -226,6 +227,15 @@ function applyPlan() {
   hand.value = [];
 }
 
+/** Set a room's tier to what the game shows, or back to Auto (worked out by the planner). */
+function setTier(i: number, value: string) {
+  const tile = board.value.tiles[i];
+  if (tile.kind !== "room") return;
+  const tiles = board.value.tiles.slice();
+  tiles[i] = value === "auto" ? { kind: "room", room: tile.room } : { kind: "room", room: tile.room, tier: Number(value) };
+  board.value = { ...board.value, tiles };
+}
+
 function resetBoard() {
   board.value = emptyBoard();
   hand.value = [];
@@ -255,6 +265,11 @@ const info = computed(() => {
       title: state?.name ?? room.tiers[0],
       sub: `${tierTitle(room, state?.tier ?? 1)}${state?.becomes ? `, becomes ${state.becomes}` : ""}${state?.tier !== 1 ? ` · card: ${room.tiers[0]}` : ""}`,
       room: room.id,
+      index: i,
+      fixed: !!state?.fixed,
+      manual: room.upgrade.kind === "manual",
+      tier: state?.tier ?? 1,
+      top: room.tiers.length,
       lines: [`Joins: ${joinsText(room)}.`, upgradeText(room), room.needsPower ? `Generators in range: ${state?.power ?? 0}.` : ""].filter(Boolean),
       warn: state?.broken ?? (state?.cut ? "Not joined to the Entrance: nothing here can be reached." : state?.unpowered ? "No Generator in range." : ""),
       wing: room.wing,
@@ -279,6 +294,11 @@ const info = computed(() => {
     warn: "",
     wing: "",
     room: undefined as RoomId | undefined,
+    index: i,
+    fixed: false,
+    manual: false,
+    tier: 0,
+    top: 0,
   };
 });
 </script>
@@ -345,6 +365,18 @@ const info = computed(() => {
             <p v-if="info.sub" class="faint">{{ info.sub }}</p>
             <p v-for="line in info.lines" :key="line">{{ line }}</p>
             <p v-if="info.warn" class="warning">{{ info.warn }}</p>
+            <label v-if="info.room && !info.manual && info.top > 1" class="tier-set">
+              <span>Tier in the game</span>
+              <select
+                class="input input-sm"
+                :value="info.fixed ? String(info.tier) : 'auto'"
+                @change="setTier(info.index, ($event.target as HTMLSelectElement).value)"
+              >
+                <option value="auto">Auto (from neighbours)</option>
+                <option v-for="t in Math.min(info.top, options.tier4 ? 4 : 3)" :key="t" :value="String(t)">{{ ROMAN[t - 1] }}, set by you</option>
+              </select>
+            </label>
+            <p v-if="info.fixed" class="faint">Set by you: the planner uses this tier instead of its own rules.</p>
           </template>
           <p v-else class="faint">Point at a tile to see what it is, what it joins and what raises it.</p>
         </div>
@@ -627,6 +659,18 @@ const info = computed(() => {
 }
 .plan-icon {
   align-self: center;
+}
+.tier-set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s2);
+  color: var(--text-2);
+}
+.tier-set .input {
+  width: auto;
+  height: 28px;
 }
 .info-title {
   display: flex;

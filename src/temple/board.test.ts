@@ -202,3 +202,17 @@ test("a Path is drawn with an arm toward each built neighbour (+, -, |, corners)
   assert.deepEqual(pathArms(b, index(3, 2)), { up: true, right: false, down: true, left: false }); // a |
   assert.deepEqual(pathArms(b, index(2, 1)), { up: false, right: true, down: false, left: false }); // a dead end
 });
+
+test("a tier set by hand wins over the rules, and Generator power counts once for a Smithy", () => {
+  // Owner's board: one Dynamo two steps from two Bronzeworks; the game showed one at Tier 1.
+  const b = board(["....", ".SDS", "...."]);
+  const auto = roomStates(b, options);
+  assert.equal(auto.get(index(1, 1))!.tier, 2);
+  b.tiles[index(1, 3)] = { kind: "room", room: "smithy", tier: 1 };
+  const set = roomStates(b, options);
+  assert.equal(set.get(index(1, 3))!.tier, 1);
+  assert.equal(set.get(index(1, 3))!.fixed, true);
+  // Two Generators in range still give a Smithy only one tier from power.
+  const two = roomStates(board(["D...", ".S..", "..D."]), options);
+  assert.equal(two.get(index(1, 1))!.tier, 2);
+});

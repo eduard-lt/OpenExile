@@ -62,6 +62,8 @@ export interface RoomState {
   power: number;
   /** The room needs power and has none. */
   unpowered: boolean;
+  /** The tier was set by hand (as seen in the game), not worked out from neighbours. */
+  fixed: boolean;
   /** Rule broken here, in plain words. */
   broken?: string;
   /** Not joined to the Entrance: monsters and rewards cannot be reached. */
@@ -223,7 +225,9 @@ export function roomStates(board: Board, options: Pick<Options, "tier4">): Map<n
       const type = ROOM.get(roomAt(board, i)!)!;
       const up = type.upgrade;
       let next = 1;
-      if (up.kind === "manual") next = manual(i);
+      // A tier the player set by hand (manual rooms, or "Tier in the game") wins.
+      const fixed = (board.tiles[i] as Extract<Tile, { kind: "room" }>).tier !== undefined;
+      if (up.kind === "manual" || fixed) next = manual(i);
       else if (up.kind === "follow") {
         const best = Math.max(
           0,
@@ -240,7 +244,7 @@ export function roomStates(board: Board, options: Pick<Options, "tier4">): Map<n
         next = 1 + kinds + (kinds === up.by.length && near.length > up.by.length ? 1 : 0);
       } else if (up.kind === "count") {
         let count = neighbours(i).filter((n) => up.by.includes(roomAt(board, n) as RoomId)).length;
-        if (up.power) count += powerAt(i);
+        if (up.power) count += Math.min(up.power, powerAt(i));
         next = 1 + up.steps.filter((step) => count >= step).length;
       }
       next = Math.min(top, next, type.tiers.length);
@@ -267,6 +271,7 @@ export function roomStates(board: Board, options: Pick<Options, "tier4">): Map<n
       power,
       unpowered: !!type.needsPower && power === 0,
       cut: !reach.has(i),
+      fixed: (board.tiles[i] as Extract<Tile, { kind: "room" }>).tier !== undefined && type.upgrade.kind !== "manual",
     };
     if (id === "garrison") {
       const turn = GARRISON_TURNS.find((turn) => neighbours(i).some((n) => roomAt(board, n) === turn.near));

@@ -726,6 +726,12 @@ exact and the board is small). Nothing is read from the game or the screen.
   family has its own line icon (drawn for OpenExile, not the game's art) and the tier as
   I, II, III, as in the game. A name field finds a room by any tier's name. Paths are drawn
   with a corridor toward each built neighbour, so they show as +, -, |, corners and Ts.
+- **Tier in the game (owner bug, 2026-12-19):** on the owner's board one Dynamo sits two
+  tiles from two Bronzeworks, yet the game shows one at Tier 2 and one at Tier 1; the
+  planner said both Tier 2. Why is not known yet (no source says how a Generator picks the
+  rooms it powers). Fix for now: point at a room and set **Tier in the game**; the planner
+  then uses that tier. Generator power now counts at most once for a Smithy or Synthflesh
+  Lab and twice for Golem Works (exiledb's 1.0 sheet).
 
 ### 0.3 Leveling and loot
 

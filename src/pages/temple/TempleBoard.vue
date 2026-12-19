@@ -69,7 +69,7 @@ function label(i: number): string {
 </script>
 
 <template>
-  <div class="console" :style="{ width: `${W}px`, height: `${W}px` }" @mouseleave="emit('point', null)">
+  <div class="console" :style="{ width: `${W}px`, height: `${W}px` }">
     <svg class="wall" :width="W" :height="W" :viewBox="`0 0 ${W} ${W}`" aria-hidden="true">
       <polygon :points="`${W / 2},-12 ${W + 12},${W / 2} ${W / 2},${W + 12} -12,${W / 2}`" />
     </svg>
@@ -115,7 +115,7 @@ function label(i: number): string {
           </template>
           <template v-else-if="tile.kind === 'room'">
             <RoomIcon :room="tile.room" :size="17" />
-            <span class="tier">{{ ROMAN[(states.get(i)?.tier ?? 1) - 1] }}</span>
+            <span class="tier" :class="{ fixed: states.get(i)?.fixed }">{{ ROMAN[(states.get(i)?.tier ?? 1) - 1] }}</span>
           </template>
           <span v-else-if="tile.kind === 'entrance'" class="name small entrance-mark">In</span>
           <span v-else-if="tile.kind === 'architect'" class="name small">Arch</span>
@@ -292,6 +292,10 @@ function label(i: number): string {
   border: 1px solid var(--label-edge);
   background: var(--label);
   color: var(--ink);
+}
+.tier.fixed {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .tier {
   font-family: Georgia, "Times New Roman", serif;
