@@ -11,56 +11,89 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
 use crate::overlay::RewardPrices;
+use crate::placement::{self, Near, Rect};
 use crate::rewards::{self, TextLine};
 use crate::{economy, economy_api, game, overlay, screen, App};
 
 /// Time for Windows to take our overlay off the screen before the picture.
-const HIDE_WAIT: Duration = Duration::from_millis(150);
+pub const HIDE_WAIT: Duration = Duration::from_millis(150);
 
-/// Some of the text that was read, to show why no reward line was found.
-fn seen(lines: &[TextLine]) -> String {
-    let mut text = String::new();
-    for line in lines.iter().filter(|line| line.text.trim().len() > 2) {
-        if text.chars().count() > 140 {
-            text.push_str(" ...");
-            break;
-        }
-        if !text.is_empty() {
-            text.push_str(" | ");
-        }
-        text.push_str(line.text.trim());
+/// One reading: picture, text, prices. The message, what the overlay lists and where.
+fn run(handle: &AppHandle) -> (String, Option<RewardPrices>, Near) {
+    match screen::read_game() {
+        Ok(reading) => price(handle, &reading.area, &reading.lines),
+        Err(reason) => (reason, None, Near::Corner),
     }
-    text
 }
 
-/// One reading: picture, text, prices. The message and what the overlay lists.
-fn run(handle: &AppHandle) -> (String, Option<RewardPrices>) {
-    let Some(area) = game::area() else {
-        return ("Path of Exile 2 is minimised; nothing was read.".into(), None);
+/// Whether the text read from the game has reward lines ("3x Regal Orb"), so the
+/// Runeshape Combinations menu is open.
+pub fn has_rewards(lines: &[TextLine]) -> bool {
+    lines.iter().any(|line| rewards::parse_line(&line.text).is_some())
+}
+
+/// The box around the reward lines on screen, for the overlay to sit next to the menu.
+fn menu(area: &game::Area, lines: &[TextLine]) -> Near {
+    let boxes = lines
+        .iter()
+        .filter(|line| rewards::parse_line(&line.text).is_some())
+        .map(|line| Rect {
+            x: area.x + line.x as i32,
+            y: area.y + line.y as i32,
+            width: line.width.max(0.0) as u32,
+            height: line.height.max(0.0) as u32,
+        });
+    placement::around(boxes).map_or(Near::Corner, Near::Beside)
+}
+
+/// Prices the reward lines in text already read from the game.
+pub fn price(
+    handle: &AppHandle,
+    area: &game::Area,
+    lines: &[TextLine],
+) -> (String, Option<RewardPrices>, Near) {
+    let near = menu(area, lines);
+    let (message, mut prices) = price_lines(handle, lines);
+    let near = match (&mut prices, near) {
+        (Some(prices), Near::Beside(menu)) => {
+            // The window starts a little above the first line, so the first price tag,
+            // centred on its line, is not cut off or pushed down out of line.
+            let lead = (area.height / 24).max(24);
+            let menu = Rect {
+                y: menu.y - lead as i32,
+                height: menu.height + lead,
+                ..menu
+            };
+            prices.rows = rows(area, lines, &menu);
+            Near::Beside(menu)
+        }
+        _ => Near::Corner,
     };
-    let shot = match screen::capture(&area) {
-        Ok(shot) => shot,
-        Err(reason) => return (reason, None),
-    };
-    if shot.is_black() {
-        return (
-            "The picture of the game came out black. Set the game to Windowed or Windowed \
-             Fullscreen in its graphics options, then press again."
-                .into(),
-            None,
-        );
-    }
-    let lines = match screen::read_text(&shot) {
-        Ok(lines) => lines,
-        Err(reason) => return (reason, None),
-    };
-    // The picture is no longer needed.
-    drop(shot);
+    (message, prices, near)
+}
+
+/// How far below the top of the overlay window each reward line's middle is, in
+/// physical pixels, in the order `rewards::rewards` lists them (top to bottom). The
+/// overlay puts each price at the height of its line (owner, 2026-12-17).
+fn rows(area: &game::Area, lines: &[TextLine], menu: &Rect) -> Vec<f64> {
+    let mut middles: Vec<f64> = lines
+        .iter()
+        .filter(|line| rewards::parse_line(&line.text).is_some())
+        .map(|line| {
+            f64::from(area.y) + f64::from(line.y) + f64::from(line.height) / 2.0
+                - f64::from(menu.y)
+        })
+        .collect();
+    middles.sort_by(f64::total_cmp);
+    middles
+}
+
+fn price_lines(handle: &AppHandle, lines: &[TextLine]) -> (String, Option<RewardPrices>) {
     let (league, items) = match economy_api::price_list(handle) {
         Ok(found) => found,
         Err(reason) => {
             // Still list what was read, without prices.
-            let found = rewards::rewards(&lines, &[]);
+            let found = rewards::rewards(lines, &[]);
             if found.is_empty() {
                 return (format!("No prices: {reason}"), None);
             }
@@ -71,23 +104,16 @@ fn run(handle: &AppHandle) -> (String, Option<RewardPrices>) {
                 rewards: found,
                 fetched_at: None,
                 note: Some(reason.clone()),
+                rows: Vec::new(),
             };
             return (format!("Rewards read, but no prices: {reason}"), Some(prices));
         }
     };
-    let mut found = rewards::rewards(&lines, &items.data);
+    let mut found = rewards::rewards(lines, &items.data);
     if found.is_empty() {
-        let text = seen(&lines);
-        let message = if text.is_empty() {
-            "No text found on the screen. Open the Runeshape Combinations menu, then press \
-             again."
-                .to_string()
-        } else {
-            format!(
-                "No reward lines (like \"3x Regal Orb\") found. Is the Runeshape \
-                 Combinations menu open? Text seen: {text}"
-            )
-        };
+        // Usually the menu closed before the picture; say so plainly, nothing failed.
+        let message = "No Runeshape Combinations menu on screen. Open it, then press again."
+            .to_string();
         return (message, None);
     }
     for reward in &mut found {
@@ -111,6 +137,7 @@ fn run(handle: &AppHandle) -> (String, Option<RewardPrices>) {
         rewards: found,
         fetched_at: Some(items.fetched_at),
         note: items.note,
+        rows: Vec::new(),
     };
     (message, Some(prices))
 }
@@ -121,6 +148,11 @@ pub fn on_hotkey(handle: AppHandle) {
     if !game::is_foreground() {
         return;
     }
+    // The key again closes the prices it showed.
+    if overlay::menu_shown(&handle) == Some(overlay::Shown::Rewards) {
+        overlay::close_shown(&handle);
+        return;
+    }
     // One reading at a time; shares the price check's guard.
     if handle.state::<App>().copying.swap(true, Ordering::SeqCst) {
         return;
@@ -129,10 +161,11 @@ pub fn on_hotkey(handle: AppHandle) {
     overlay::hide_for_screenshot(&handle);
     thread::spawn(move || {
         thread::sleep(HIDE_WAIT);
-        let (message, prices) = run(&handle);
+        let (message, prices, near) = run(&handle);
         handle.state::<App>().copying.store(false, Ordering::SeqCst);
         let main = handle.clone();
-        let shown = handle.run_on_main_thread(move || overlay::show_rewards(&main, message, prices));
+        let shown = handle
+            .run_on_main_thread(move || overlay::show_rewards(&main, message, prices, near));
         if let Err(error) = shown {
             eprintln!("could not update the overlay: {error}");
         }

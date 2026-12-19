@@ -27,6 +27,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use crate::settings::HeldKey;
 
 /// The game's drawing area in physical screen pixels.
+#[derive(Clone, Copy, Debug)]
 pub struct Area {
     pub x: i32,
     pub y: i32,

@@ -19,6 +19,7 @@ pub enum Action {
     PriceCheckPinned,
     RuneshapePrices,
     FavoursHighlight,
+    ShowKeys,
     Quit,
 }
 
@@ -34,6 +35,7 @@ pub fn label(keys: &str) -> String {
             "alt" => "Alt",
             "shift" => "Shift",
             "super" => "Super",
+            "Backquote" => "`",
             _ => part
                 .strip_prefix("Key")
                 .or_else(|| part.strip_prefix("Digit"))
@@ -65,6 +67,7 @@ pub fn parse(hotkeys: &Hotkeys) -> Result<Vec<Binding>, String> {
         (Action::PriceCheckPinned, &hotkeys.price_check_pinned),
         (Action::RuneshapePrices, &hotkeys.runeshape_prices),
         (Action::FavoursHighlight, &hotkeys.favours_highlight),
+        (Action::ShowKeys, &hotkeys.show_keys),
         (Action::Quit, &hotkeys.quit),
     ] {
         if keys.is_empty() {
@@ -173,14 +176,16 @@ mod tests {
             price_check_pinned: String::new(),
             runeshape_prices: String::new(),
             favours_highlight: String::new(),
+            show_keys: String::new(),
             quit: quit.into(),
         }
     }
 
     #[test]
     fn defaults_are_valid() {
-        // Next note has no key by default.
-        assert_eq!(parse(&Hotkeys::default()).unwrap().len(), 9);
+        // Next note, keep-open, Runeshape and Favours have no key by default: the check
+        // key does those three.
+        assert_eq!(parse(&Hotkeys::default()).unwrap().len(), 7);
     }
 
     #[test]
@@ -231,8 +236,12 @@ mod tests {
     }
 
     #[test]
-    fn price_check_keys_are_ctrl_d_and_ctrl_alt_d() {
-        let bindings = parse(&Hotkeys::default()).unwrap();
+    fn the_check_key_is_f2_and_keep_open_can_have_its_own() {
+        let keys = Hotkeys {
+            price_check_pinned: "Ctrl+Alt+KeyD".into(),
+            ..Default::default()
+        };
+        let bindings = parse(&keys).unwrap();
         let action = |text: &str| {
             let wanted: Shortcut = text.parse().unwrap();
             bindings
@@ -240,7 +249,7 @@ mod tests {
                 .find(|(_, shortcut)| shortcut.id() == wanted.id())
                 .map(|(action, _)| *action)
         };
-        assert_eq!(action("Ctrl+KeyD"), Some(Action::TradeSearch));
+        assert_eq!(action("F2"), Some(Action::TradeSearch));
         assert_eq!(action("Ctrl+Alt+KeyD"), Some(Action::PriceCheckPinned));
     }
 

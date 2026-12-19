@@ -1,4 +1,4 @@
-//! The price check you can click (the keep-open key, Ctrl+Alt+D by default): the item's
+//! The price check you can click (the check key pressed again on the same item, or its own optional key): the item's
 //! modifiers with a switch and min and max for each, the item filters, and the listings.
 //!
 //! Like the preset list, it is its own window that takes the focus while open (clicks and
@@ -9,7 +9,7 @@
 //! Each click on Search sends one search and one fetch, like one key press, never retried
 //! (docs/RULES.md). Open on trade site sends nothing: the search goes in a link.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::Mutex;
 
 use serde::Serialize;
@@ -17,6 +17,7 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Webview
 use windows::Win32::Foundation::HWND;
 
 use crate::overlay::PriceCheck;
+use crate::placement::{self, Near, Rect};
 use crate::trade::Search;
 use crate::{game, App};
 
@@ -29,8 +30,9 @@ pub struct WindowState {
     had_focus: AtomicBool,
     /// Size of the panel as its page last measured it, in unscaled (CSS) pixels.
     panel: Mutex<Option<(f64, f64)>>,
-    /// Which side of the game it sits on: true for the right half.
-    right: AtomicBool,
+    /// Where the mouse was over the item, which decides the side: next to the inventory
+    /// (right half) or the stash (left half).
+    mouse_x: AtomicI32,
     shown: Mutex<Option<Opened>>,
     /// The last price checks, newest first, for Recent in the window. Kept only while
     /// the app runs.
@@ -79,27 +81,29 @@ pub fn has_focus(handle: &AppHandle) -> bool {
     is_open(handle) && hwnd(handle).is_some_and(game::is_active)
 }
 
-/// The window's place in physical pixels: on the half of the game away from the item
-/// (the mouse), a little below the top, at most the game's height less a margin.
+/// The window's place in physical pixels: next to the inventory or stash the item is in
+/// (owner, 2026-12-17), never wider than half the game nor taller than it less a margin.
 /// `area` and the result are (x, y, width, height).
-fn beside(area: (i32, i32, u32, u32), wanted: (u32, u32), right: bool) -> (i32, i32, u32, u32) {
+fn beside(area: (i32, i32, u32, u32), wanted: (u32, u32), mouse_x: i32) -> (i32, i32, u32, u32) {
     let (x, y, area_width, area_height) = area;
     let margin = area_height / 20;
     let width = wanted.0.min(area_width / 2);
     let height = wanted.1.min(area_height.saturating_sub(margin * 2));
-    let left = if right {
-        x + i32::try_from(area_width - width - margin.min(area_width - width)).unwrap_or(0)
-    } else {
-        x + i32::try_from(margin.min(area_width / 2 - width)).unwrap_or(0)
+    let game = Rect {
+        x,
+        y,
+        width: area_width,
+        height: area_height,
     };
-    (left, y + i32::try_from(margin).unwrap_or(0), width, height)
+    let (left, top) = placement::spot(game, (width, height), Near::Item { mouse_x });
+    (left, top, width, height)
 }
 
 fn place(
     window: &WebviewWindow,
     area: &game::Area,
     panel: (f64, f64),
-    right: bool,
+    mouse_x: i32,
 ) -> tauri::Result<()> {
     // Move onto the game's monitor first: its scaling decides the size in pixels.
     window.set_position(PhysicalPosition::new(area.x, area.y))?;
@@ -108,7 +112,7 @@ fn place(
     let (x, y, width, height) = beside(
         (area.x, area.y, area.width, area.height),
         (pixels(panel.0), pixels(panel.1)),
-        right,
+        mouse_x,
     );
     let (position, size) = (
         PhysicalPosition::new(x, y),
@@ -135,13 +139,13 @@ pub fn open(handle: &AppHandle, opened: Opened) {
     *shown.shown.lock().unwrap() = Some(opened);
     shown.had_focus.store(false, Ordering::SeqCst);
     shown.open.store(true, Ordering::SeqCst);
-    // The item is under the mouse, so the window goes to the other half.
+    // The item is under the mouse: the window goes next to its inventory or stash.
     let middle = area.x + i32::try_from(area.width / 2).unwrap_or(0);
-    let right = game::cursor().is_none_or(|(x, _)| x < middle);
-    shown.right.store(right, Ordering::SeqCst);
+    let mouse_x = game::cursor().map_or(middle, |(x, _)| x);
+    shown.mouse_x.store(mouse_x, Ordering::SeqCst);
     let window = window(handle);
     let panel = shown.panel.lock().unwrap().unwrap_or(FIRST_SIZE);
-    let result = place(&window, &area, panel, right)
+    let result = place(&window, &area, panel, mouse_x)
         .and_then(|()| window.show())
         .and_then(|()| window.set_always_on_top(true));
     if let Err(error) = result {
@@ -215,9 +219,9 @@ pub fn price_check_size(handle: AppHandle, width: f64, height: f64) {
     if !shown.open.load(Ordering::SeqCst) {
         return;
     }
-    let right = shown.right.load(Ordering::SeqCst);
+    let mouse_x = shown.mouse_x.load(Ordering::SeqCst);
     if let Some(area) = game::area() {
-        if let Err(error) = place(&window(&handle), &area, (width, height), right) {
+        if let Err(error) = place(&window(&handle), &area, (width, height), mouse_x) {
             eprintln!("could not resize the price check: {error}");
         }
     }
@@ -256,22 +260,23 @@ mod tests {
     }
 
     #[test]
-    fn sits_on_the_half_away_from_the_item() {
-        // 1920x1080 game: margin 54 px.
+    fn sits_next_to_the_inventory_or_the_stash() {
+        // 1920x1080 game: side panels 665 px, gap 10 px, top 103 px.
         assert_eq!(
-            beside((0, 0, 1920, 1080), (460, 560), true),
-            (1920 - 460 - 54, 54, 460, 560)
+            beside((0, 0, 1920, 1080), (460, 560), 1700),
+            (1920 - 665 - 10 - 460, 103, 460, 560)
         );
         assert_eq!(
-            beside((100, 0, 1920, 1080), (460, 560), false),
-            (154, 54, 460, 560)
+            beside((100, 0, 1920, 1080), (460, 560), 300),
+            (100 + 665 + 10, 103, 460, 560)
         );
     }
 
     #[test]
     fn never_wider_than_half_the_game_or_taller_than_it() {
-        let (x, y, width, height) = beside((0, 0, 800, 600), (900, 2000), true);
+        let (x, y, width, height) = beside((0, 0, 800, 600), (900, 2000), 700);
         assert_eq!((width, height), (400, 600 - 60));
-        assert_eq!((x, y), (370, 30));
+        assert!(x >= 0 && x + 400 <= 800);
+        assert!(y >= 0 && y + 540 <= 600);
     }
 }

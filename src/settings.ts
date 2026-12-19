@@ -18,6 +18,7 @@ export interface Settings {
     runeshapePrices: string;
     favoursHighlight: string;
     quit: string;
+    showKeys: string;
   };
   closeToTray: boolean;
   startMinimized: boolean;
@@ -80,26 +81,31 @@ export const actions: { id: ActionId; name: string; help: string; page?: string 
   },
   {
     id: "tradeSearch",
-    name: "Price check hovered item",
-    help: "Sends one Ctrl+C to the game, searches the trade site for the item once and shows the cheapest listings in the overlay. The result closes when you move the mouse away, or press the key again on the same spot.",
+    name: "Check (item or menu)",
+    help: "Over an item: sends one Ctrl+C to the game, searches the trade site for the item once and shows the cheapest listings next to your inventory or stash. The result closes when you move the mouse away. Press again on the same item to open the price check you can click. With no item under the mouse: takes one picture of the game and prices the open Runeshape Combinations menu or Ritual Favours grid. Press it again to close what it opened.",
     page: "trade",
   },
   {
     id: "priceCheckPinned",
     name: "Price check you can click",
-    help: "Opens a price check window over the game: turn modifiers on and off, change their min and max and the item filters, and search again. Esc, this key again or a click in the game closes it.",
+    help: "Optional: the check key does this on a second press. Opens a price check window next to your inventory or stash: turn modifiers on and off, change their min and max and the item filters, and search again. Esc, this key again or a click in the game closes it.",
     page: "trade",
   },
   {
     id: "runeshapePrices",
     name: "Runeshape reward prices",
-    help: "With the Runeshape Combinations menu open: takes one picture of the game, reads the reward lines with Windows' text recognition and shows what each is worth, the most valuable marked. Nothing is sent to the game, and the screen is read only when you press the key. The picture is never saved.",
+    help: "Optional: the check key does this when no item is under the mouse. With the Runeshape Combinations menu open: takes one picture of the game, reads the reward lines with Windows' text recognition and shows what each is worth, the most valuable marked. Nothing is sent to the game, and the screen is read only when you press the key. The picture is never saved.",
   },
   {
     id: "favoursHighlight",
     name: "Ritual Favours highlight",
-    help: "With the Ritual Favours window open: takes one picture of the game, names the Omens and valuable uniques on the grid by their picture, frames the ones worth your highlight price (Ritual page) and lists them with today's price. Hover a favour first to also get its value per 1,000 Tribute. Nothing is sent to the game; the picture is never saved.",
+    help: "Optional: the check key does this when no item is under the mouse. With the Ritual Favours window open: takes one picture of the game, names the Omens and valuable uniques on the grid by their picture, frames the ones worth your highlight price (Ritual page) and lists them with today's price. Hover a favour first to also get its value per 1,000 Tribute. Nothing is sent to the game; the picture is never saved.",
     page: "ritual",
+  },
+  {
+    id: "showKeys",
+    name: "Show all hotkeys",
+    help: "The overlay lists only the check key; this shows every hotkey in it, and closes the list again.",
   },
   { id: "quit", name: "Quit OpenExile", help: "Same as Quit in the tray menu." },
 ];
@@ -111,9 +117,10 @@ export const defaultHotkeys: Settings["hotkeys"] = {
   openPresets: "F8",
   toggleNotes: "F9",
   nextNote: "",
-  tradeSearch: "Ctrl+KeyD",
-  priceCheckPinned: "Ctrl+Alt+KeyD",
-  runeshapePrices: "Ctrl+Alt+KeyR",
-  favoursHighlight: "Ctrl+Alt+KeyF",
+  tradeSearch: "F2",
+  priceCheckPinned: "",
+  runeshapePrices: "",
+  favoursHighlight: "",
   quit: "Ctrl+Shift+F6",
+  showKeys: "Backquote",
 };
