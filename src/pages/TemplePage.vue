@@ -59,7 +59,7 @@ import TempleGuide from "./temple/TempleGuide.vue";
 
 const STORE = "openexile.temple.v1";
 
-type Marker = "entrance" | "door" | "architect" | "off" | "empty";
+type Marker = "look" | "entrance" | "door" | "architect" | "off" | "empty";
 type Tool = Marker | RoomId | PathCard;
 
 interface Saved {
@@ -108,7 +108,10 @@ const options = reactive<Options>({ goal: first.goal, tier4: first.tier4, arteri
 const guide = reactive({ ...first.guide });
 const tool = ref<Tool>("path");
 const manualTier = ref(1);
-const picked = ref<number | null>(null);
+/** The tile under the pointer, and the tile last clicked, whose details stay open. */
+const hovered = ref<number | null>(null);
+const pinned = ref<number | null>(null);
+const picked = computed(() => hovered.value ?? pinned.value);
 const note = ref("");
 const lookup = ref("");
 
@@ -187,6 +190,7 @@ const perCard = computed(() => {
 
 const wings = WINGS.map((wing) => ({ ...wing, rooms: ROOMS.filter((room) => room.wing === wing.id) }));
 const MARKERS: { id: Marker; name: string; help: string }[] = [
+  { id: "look", name: "Look", help: "Click a tile to keep its details open, without changing it." },
   { id: "entrance", name: "Entrance", help: "Where you come in. Only one." },
   { id: "door", name: "Atziri's door", help: "The edge tile in front of Atziri's door." },
   { id: "architect", name: "Architect", help: "Where the Architect waits this run." },
@@ -199,9 +203,23 @@ const manualRoom = computed(() => {
   return room?.upgrade.kind === "manual" ? room : null;
 });
 
+/** A click draws with the tool in hand (Look draws nothing), then keeps that tile's details open. */
+function clickTile(i: number) {
+  if (tool.value === "look") pinned.value = pinned.value === i ? null : i;
+  else {
+    setTile(i);
+    pinned.value = i;
+  }
+}
+
+function unpin() {
+  pinned.value = null;
+}
+
 function setTile(i: number) {
   note.value = "";
   const t = tool.value;
+  if (t === "look") return;
   if (t === "door") {
     if (!isEdge(i)) {
       note.value = "Atziri's door is in the wall: pick a tile on the edge of the board.";
@@ -374,16 +392,26 @@ const info = computed(() => {
             :road="road"
             :show-road="options.goal === 'rush'"
             :picked="picked"
-            @draw="setTile"
+            :pinned="pinned"
+            @draw="clickTile"
             @clear="clearTile"
-            @point="picked = $event"
+            @point="hovered = $event"
           />
         </div>
-        <div class="info" aria-live="polite">
+        <div class="info" :class="{ kept: pinned !== null && picked === pinned }" aria-live="polite" @keydown.esc="unpin">
           <template v-if="info">
             <p class="info-title">
               <span v-if="info.room" class="info-icon" :class="`wing-${info.wing}`"><RoomIcon :room="info.room" /></span>
               <strong>{{ info.title }}</strong> <span class="faint">{{ info.where }}</span>
+              <button
+                v-if="pinned !== null && picked === pinned"
+                type="button"
+                class="btn btn-quiet btn-sm unpin"
+                title="Stop keeping this tile open"
+                @click="unpin"
+              >
+                Kept open <Icon name="close" />
+              </button>
             </p>
             <p v-if="info.sub" class="faint">{{ info.sub }}</p>
             <p v-for="line in info.lines" :key="line">{{ line }}</p>
@@ -401,7 +429,7 @@ const info = computed(() => {
             </label>
             <p v-if="info.fixed" class="faint">Set by you: the planner uses this tier instead of its own rules.</p>
           </template>
-          <p v-else class="faint">Point at a tile to see what it is, what it joins and what raises it.</p>
+          <p v-else class="faint">Point at a tile to see what it is, what it joins and what raises it. Click a tile to keep its details here, with the Look tool if you don't want to change it.</p>
         </div>
         <ul class="legend" aria-label="Legend">
           <li v-for="wing in WINGS" :key="wing.id" :title="wing.help">
@@ -719,6 +747,9 @@ const info = computed(() => {
 .tier-set .input {
   width: auto;
   height: 28px;
+}
+.unpin {
+  margin-left: auto;
 }
 .info-title {
   display: flex;

@@ -759,6 +759,10 @@ exact and the board is small). Nothing is read from the game or the screen.
   a dead end joined only to the Chamber, it removes that room or Path and raises the
   Chamber one tier. The planner offers it in the hand and plans where it can go. Not yet
   checked in game. The hand's "Path, straight" card is tried both ways round.
+- **Tile details stay open (owner bug, 2026-12-19):** the details under the board followed
+  the pointer, so moving down to the **Tier in the game** list picked other tiles on the
+  way. Now a click keeps a tile's details open (brass ring, "Kept open ×"); the **Look**
+  tool does that without changing the tile.
 
 #### My listings result (roadmap 4c)
 
