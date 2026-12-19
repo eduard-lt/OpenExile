@@ -7,7 +7,14 @@ import { computed, reactive, ref, watch } from "vue";
 import {
   bestSpots,
   cardName,
+  HAND_PATHS,
+  SACRIFICE_NAME,
+  PATH_CARDS,
   emptyBoard,
+  forms,
+  isPath,
+  place,
+  shapeOf,
   isEdge,
   legalSpots,
   loadBoard,
@@ -21,23 +28,39 @@ import {
   type Board,
   type Card,
   type Options,
+  type PathCard,
   type Tile,
 } from "../temple/board.ts";
 import { CHAPTERS } from "../temple/guide.ts";
-import { GOALS, ROOM, ROOMS, TO_CHECK, WINGS, joinsText, upgradeText, type GoalId, type RoomId } from "../temple/rules.ts";
+import {
+  GOALS,
+  ROOM,
+  ROOMS,
+  TO_CHECK,
+  WINGS,
+  ROMAN,
+  findRoom,
+  joinsText,
+  tierTitle,
+  upgradeText,
+  type GoalId,
+  type RoomId,
+} from "../temple/rules.ts";
 import Group from "../ui/Group.vue";
 import Icon from "../ui/Icon.vue";
 import PageHeader from "../ui/PageHeader.vue";
 import Select from "../ui/Select.vue";
 import Toggle from "../ui/Toggle.vue";
 import RoomGuide from "./temple/RoomGuide.vue";
+import PathGlyph from "./temple/PathGlyph.vue";
+import RoomIcon from "./temple/RoomIcon.vue";
 import TempleBoard from "./temple/TempleBoard.vue";
 import TempleGuide from "./temple/TempleGuide.vue";
 
 const STORE = "openexile.temple.v1";
 
-type Marker = "path" | "entrance" | "door" | "architect" | "off" | "empty";
-type Tool = Marker | RoomId;
+type Marker = "entrance" | "door" | "architect" | "off" | "empty";
+type Tool = Marker | RoomId | PathCard;
 
 interface Saved {
   board: string;
@@ -64,7 +87,7 @@ function restore(): Saved {
     const guide = saved.guide;
     return {
       board: saved.board ?? fresh.board,
-      hand: (saved.hand ?? []).filter((card) => card === "path" || ROOM.has(card as RoomId)),
+      hand: (saved.hand ?? []).filter((card) => isPath(card) || card === "sacrifice" || ROOM.has(card as RoomId)),
       goal: GOALS.some((goal) => goal.id === saved.goal) ? saved.goal! : "balanced",
       tier4: !!saved.tier4,
       arteries: !!saved.arteries,
@@ -87,6 +110,31 @@ const tool = ref<Tool>("path");
 const manualTier = ref(1);
 const picked = ref<number | null>(null);
 const note = ref("");
+const lookup = ref("");
+
+/** A name typed as the game shows it ("Chamber of Iron") picks that room to draw. */
+const found = computed(() => findRoom(lookup.value));
+watch(found, (hit) => {
+  if (!hit) return;
+  tool.value = hit.room.id;
+  if (hit.room.upgrade.kind === "manual") manualTier.value = hit.tier;
+});
+const lookupText = computed(() => {
+  const hit = found.value;
+  if (!lookup.value.trim()) return "";
+  if (lookup.value.trim().toLowerCase() === "sacrifice room") {
+    return "Sacrifice Room is a card, not a room: add it under Your Room Cards. It removes a dead end next to the Sacrificial Chamber to raise the Chamber's tier.";
+  }
+  if (!hit) return "No room has that name. Try the name on the card or in the room's tooltip.";
+  const room = hit.room;
+  const own =
+    room.upgrade.kind === "manual"
+      ? "Drawing it at that tier."
+      : room.tiers.length > 1
+        ? "Its tier on this board comes from its neighbours."
+        : "";
+  return `${room.tiers[hit.tier - 1]} is ${tierTitle(room, hit.tier)} (card: ${room.tiers[0]}). ${own}`;
+});
 
 watch(
   [board, hand, options, guide],
@@ -117,6 +165,16 @@ const summary = computed(() => {
     unpowered: list.filter((s) => s.unpowered).length,
     cut: list.filter((s) => s.cut).length,
   };
+});
+
+/** Cards in hand that the plan could not place. */
+const unplaced = computed(() => {
+  const left = hand.value.slice();
+  for (const step of plan.value?.steps ?? []) {
+    const k = left.findIndex((card) => forms(card).includes(step.card));
+    if (k >= 0) left.splice(k, 1);
+  }
+  return plan.value ? left : [];
 });
 
 /** Other good tiles for each distinct card in hand, against today's board. */
@@ -156,7 +214,10 @@ function setTile(i: number) {
   const now = tiles[i];
   let next: Tile;
   if (t === "empty") next = { kind: "empty" };
-  else if (t === "path" || t === "off") next = now.kind === t ? { kind: "empty" } : { kind: t };
+  else if (isPath(t)) {
+    const shape = shapeOf(t);
+    next = now.kind === "path" && (now.shape ?? "cross") === shape ? { kind: "empty" } : shape === "cross" ? { kind: "path" } : { kind: "path", shape };
+  } else if (t === "off") next = now.kind === t ? { kind: "empty" } : { kind: t };
   else if (t === "entrance" || t === "architect") {
     for (let k = 0; k < tiles.length; k++) if (tiles[k].kind === t) tiles[k] = { kind: "empty" };
     next = { kind: t };
@@ -183,12 +244,19 @@ function removeCard(k: number) {
 /** Put the planned cards on the board, after the player placed them in the game. */
 function applyPlan() {
   if (!plan.value) return;
-  const tiles = board.value.tiles.slice();
-  for (const step of plan.value.steps) {
-    tiles[step.index] = step.card === "path" ? { kind: "path" } : { kind: "room", room: step.card };
-  }
-  board.value = { ...board.value, tiles };
+  let next = board.value;
+  for (const step of plan.value.steps) next = place(next, step.index, step.card);
+  board.value = next;
   hand.value = [];
+}
+
+/** Set a room's tier to what the game shows, or back to Auto (worked out by the planner). */
+function setTier(i: number, value: string) {
+  const tile = board.value.tiles[i];
+  if (tile.kind !== "room") return;
+  const tiles = board.value.tiles.slice();
+  tiles[i] = value === "auto" ? { kind: "room", room: tile.room } : { kind: "room", room: tile.room, tier: Number(value) };
+  board.value = { ...board.value, tiles };
 }
 
 function resetBoard() {
@@ -205,9 +273,6 @@ function goGuide(chapter: number, step: number) {
 function gain(value: number): string {
   return value >= 0.05 ? `+${value.toFixed(1)}` : value <= -0.05 ? value.toFixed(1) : "±0";
 }
-function wingOf(card: Card): string {
-  return card === "path" ? "path" : ROOM.get(card)!.wing;
-}
 
 /** What the tile under the pointer holds, and for an empty tile, which cards in hand fit. */
 const info = computed(() => {
@@ -220,8 +285,14 @@ const info = computed(() => {
     const state = states.value.get(i);
     return {
       where,
-      title: state?.name ?? room.family,
-      sub: `${room.family}, Tier ${state?.tier ?? 1}${state?.becomes ? `, becomes ${state.becomes}` : ""}`,
+      title: state?.name ?? room.tiers[0],
+      sub: `${tierTitle(room, state?.tier ?? 1)}${state?.becomes ? `, becomes ${state.becomes}` : ""}${state?.tier !== 1 ? ` · card: ${room.tiers[0]}` : ""}`,
+      room: room.id,
+      index: i,
+      fixed: !!state?.fixed,
+      manual: room.upgrade.kind === "manual",
+      tier: state?.tier ?? 1,
+      top: room.tiers.length,
       lines: [`Joins: ${joinsText(room)}.`, upgradeText(room), room.needsPower ? `Generators in range: ${state?.power ?? 0}.` : ""].filter(Boolean),
       warn: state?.broken ?? (state?.cut ? "Not joined to the Entrance: nothing here can be reached." : state?.unpowered ? "No Generator in range." : ""),
       wing: room.wing,
@@ -245,6 +316,12 @@ const info = computed(() => {
     lines: fits.length ? [`From your hand: ${fits.join(", ")}.`] : [],
     warn: "",
     wing: "",
+    room: undefined as RoomId | undefined,
+    index: i,
+    fixed: false,
+    manual: false,
+    tier: 0,
+    top: 0,
   };
 });
 </script>
@@ -305,12 +382,24 @@ const info = computed(() => {
         <div class="info" aria-live="polite">
           <template v-if="info">
             <p class="info-title">
-              <span v-if="info.wing" class="swatch" :class="`wing-${info.wing}`" aria-hidden="true" />
+              <span v-if="info.room" class="info-icon" :class="`wing-${info.wing}`"><RoomIcon :room="info.room" /></span>
               <strong>{{ info.title }}</strong> <span class="faint">{{ info.where }}</span>
             </p>
             <p v-if="info.sub" class="faint">{{ info.sub }}</p>
             <p v-for="line in info.lines" :key="line">{{ line }}</p>
             <p v-if="info.warn" class="warning">{{ info.warn }}</p>
+            <label v-if="info.room && !info.manual && info.top > 1" class="tier-set">
+              <span>Tier in the game</span>
+              <select
+                class="input input-sm"
+                :value="info.fixed ? String(info.tier) : 'auto'"
+                @change="setTier(info.index, ($event.target as HTMLSelectElement).value)"
+              >
+                <option value="auto">Auto (from neighbours)</option>
+                <option v-for="t in Math.min(info.top, options.tier4 ? 4 : 3)" :key="t" :value="String(t)">{{ ROMAN[t - 1] }}, set by you</option>
+              </select>
+            </label>
+            <p v-if="info.fixed" class="faint">Set by you: the planner uses this tier instead of its own rules.</p>
           </template>
           <p v-else class="faint">Point at a tile to see what it is, what it joins and what raises it.</p>
         </div>
@@ -339,9 +428,10 @@ const info = computed(() => {
                   class="chip"
                   :class="{ on: tool === room.id }"
                   :aria-pressed="tool === room.id"
-                  :title="room.family"
+                  :title="`${room.family}: ${room.tiers.join(', ')}`"
                   @click="tool = room.id"
                 >
+                  <RoomIcon :room="room.id" :size="14" />
                   {{ room.id === "other" ? "Other room" : room.tiers[0] }}
                 </button>
               </div>
@@ -349,7 +439,17 @@ const info = computed(() => {
             <div class="wing-row">
               <span class="wing-name">Board</span>
               <div class="chips" role="toolbar" aria-label="Paths and markers">
-                <button type="button" class="chip" :class="{ on: tool === 'path' }" :aria-pressed="tool === 'path'" @click="tool = 'path'">Path</button>
+                <button
+                  v-for="p in PATH_CARDS"
+                  :key="p.card"
+                  type="button"
+                  class="chip"
+                  :class="{ on: tool === p.card }"
+                  :aria-pressed="tool === p.card"
+                  @click="tool = p.card"
+                >
+                  <PathGlyph :shape="p.shape" /> {{ p.name }}
+                </button>
                 <button
                   v-for="marker in MARKERS"
                   :key="marker.id"
@@ -365,6 +465,16 @@ const info = computed(() => {
               </div>
             </div>
           </div>
+          <label class="field">
+            <span>Or type a name from the game, any tier</span>
+            <input v-model="lookup" class="input" type="search" placeholder="Chamber of Iron" list="temple-names" />
+          </label>
+          <datalist id="temple-names">
+            <template v-for="room in ROOMS" :key="room.id">
+              <option v-for="name in room.tiers" :key="name" :value="name" />
+            </template>
+          </datalist>
+          <p v-if="lookupText" class="small" :class="found || lookup.trim().toLowerCase() === 'sacrifice room' ? 'faint' : 'warning'">{{ lookupText }}</p>
           <label v-if="manualRoom" class="field">
             <span>{{ manualRoom.family }} tier (raised by {{ (manualRoom.upgrade as { how: string }).how }})</span>
             <Select :value="manualTier" @change="manualTier = Number(($event.target as HTMLSelectElement).value)">
@@ -381,21 +491,33 @@ const info = computed(() => {
         <Group title="2. Your Room Cards" id="temple-hand" :class="{ spot: shows === 'cards' || shows === 'goal' }">
           <template #help>Add each card you hold, by the name on the card.</template>
           <div class="chips add" role="toolbar" aria-label="Add a card">
-            <button type="button" class="chip" @click="addCard('path')"><Icon name="plus" :size="12" /> Path</button>
+            <button v-for="p in HAND_PATHS" :key="p.card" type="button" class="chip" @click="addCard(p.card)">
+              <PathGlyph :shape="p.shape" /> {{ p.name }}
+            </button>
+            <button
+              type="button"
+              class="chip wing-arcane"
+              title="Granted by the Sacrificial Chamber: removes a dead end next to it to raise its tier"
+              @click="addCard('sacrifice')"
+            >
+              <RoomIcon room="sacrificial" :size="14" class="tinted" /> {{ SACRIFICE_NAME }}
+            </button>
             <button
               v-for="room in ROOMS.filter((r) => r.id !== 'other')"
               :key="room.id"
               type="button"
               class="chip"
               :title="room.family"
+              :class="`wing-${room.wing}`"
               @click="addCard(room.id)"
             >
-              <span class="swatch" :class="`wing-${room.wing}`" aria-hidden="true" />{{ room.tiers[0] }}
+              <RoomIcon :room="room.id" :size="14" class="tinted" />{{ room.tiers[0] }}
             </button>
           </div>
           <ul v-if="hand.length" class="hand" aria-label="Cards in hand">
             <li v-for="(card, k) in hand" :key="k">
-              <span class="swatch" :class="`wing-${wingOf(card)}`" aria-hidden="true" />
+              <PathGlyph v-if="isPath(card)" :shape="shapeOf(card)" />
+              <RoomIcon v-else :room="card === 'sacrifice' ? 'sacrificial' : card" :size="14" />
               {{ cardName(card) }}
               <button type="button" class="btn btn-quiet btn-icon btn-sm" :aria-label="`Remove ${cardName(card)}`" @click="removeCard(k)">
                 <Icon name="close" :size="12" />
@@ -430,6 +552,8 @@ const info = computed(() => {
                 <span class="step-num">{{ n + 1 }}</span>
                 <div>
                   <div class="plan-head">
+                    <PathGlyph v-if="isPath(step.card)" :shape="shapeOf(step.card)" class="plan-icon" />
+                    <RoomIcon v-else :room="step.card === 'sacrifice' ? 'sacrificial' : step.card" :size="14" class="plan-icon" />
                     <strong>{{ cardName(step.card) }}</strong>
                     <span class="faint small">{{ tileName(step.index) }}</span>
                     <span class="score">{{ gain(step.gain) }}</span>
@@ -440,8 +564,11 @@ const info = computed(() => {
                 </div>
               </li>
             </ol>
-            <p v-if="plan.steps.length < hand.length" class="warning small">
-              {{ hand.length - plan.steps.length }} card(s) have no legal tile after the others.
+            <p v-if="unplaced.length" class="warning small">
+              No legal tile after the others for: {{ unplaced.map(cardName).join(", ") }}.
+              <template v-if="unplaced.includes('sacrifice')">
+                Sacrifice Room needs a dead end (a room or Path joined to nothing else) next to the Sacrificial Chamber.
+              </template>
             </p>
             <button type="button" class="btn btn-sm btn-primary" :disabled="!plan.steps.length" @click="applyPlan">
               <Icon name="check" /> I placed them: put them on the board
@@ -565,6 +692,33 @@ const info = computed(() => {
 }
 .info p + p {
   margin-top: 2px;
+}
+.info-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--wing) 30%, var(--wood-2));
+  border: 1px solid color-mix(in srgb, var(--wing) 75%, var(--wood-2));
+}
+.tinted {
+  color: var(--wing);
+}
+.plan-icon {
+  align-self: center;
+}
+.tier-set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s2);
+  color: var(--text-2);
+}
+.tier-set .input {
+  width: auto;
+  height: 28px;
 }
 .info-title {
   display: flex;
@@ -696,6 +850,9 @@ const info = computed(() => {
   background: var(--label);
   border-color: var(--label-edge);
   color: var(--ink);
+}
+.field .input {
+  width: min(100%, 320px);
 }
 .field {
   display: grid;

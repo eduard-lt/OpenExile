@@ -25,13 +25,71 @@ export type Tile =
   | { kind: "empty" }
   | { kind: "off" }
   | { kind: "entrance" }
-  | { kind: "path" }
+  | { kind: "path"; shape?: PathShape }
   | { kind: "room"; room: RoomId; tier?: number }
   /** Where the Architect waits this run. Moves after each kill. */
   | { kind: "architect" };
 
 /** A card in hand: a room or a Path. */
-export type Card = RoomId | "path";
+export type Card = RoomId | PathCard | "sacrifice";
+
+/**
+ * Path cards come in shapes (owner, 2026-12-19: "+ and - and |"). A Path only joins on its
+ * open sides: the owner's video showed a straight Path next to a Dynamo and a Smithy that
+ * joined neither, and Generator power did not cross it. "ns" opens up and down (on screen:
+ * up-right and down-left), "ew" opens left and right (up-left and down-right).
+ */
+export type PathShape = "cross" | "ns" | "ew";
+export type PathCard = "path" | "path-ns" | "path-ew" | "path-line";
+
+export const PATH_CARDS: { card: PathCard; shape: PathShape; name: string }[] = [
+  { card: "path", shape: "cross", name: "Path, crossing" },
+  { card: "path-ns", shape: "ns", name: "Path, straight ╱" },
+  { card: "path-ew", shape: "ew", name: "Path, straight ╲" },
+];
+
+/**
+ * Path cards as they come in hand (owner's Room Cards, 2026-12-19): a crossing, and a
+ * straight Path. The straight card is placed either way round (the owner's board has
+ * both), so the planner tries both and says which.
+ */
+export const HAND_PATHS: { card: PathCard; shape: PathShape; name: string }[] = [
+  { card: "path", shape: "cross", name: "Path, crossing" },
+  { card: "path-line", shape: "ew", name: "Path, straight" },
+];
+
+/** The ways a card can be placed: a straight Path either way round, anything else as it is. */
+export function forms(card: Card): Card[] {
+  return card === "path-line" ? ["path-ns", "path-ew"] : [card];
+}
+
+export function isPath(card: Card | string): card is PathCard {
+  return card === "path" || card === "path-ns" || card === "path-ew" || card === "path-line";
+}
+
+export function shapeOf(card: PathCard): PathShape {
+  return card === "path-line" ? "ew" : PATH_CARDS.find((p) => p.card === card)!.shape;
+}
+
+export type Side = "up" | "right" | "down" | "left";
+const SIDES: Record<PathShape, Side[]> = {
+  cross: ["up", "right", "down", "left"],
+  ns: ["up", "down"],
+  ew: ["left", "right"],
+};
+const OPPOSITE: Record<Side, Side> = { up: "down", down: "up", left: "right", right: "left" };
+
+/** The side of tile i that faces its neighbour j. */
+function sideTo(i: number, j: number): Side {
+  if (j === i - SIZE) return "up";
+  if (j === i + SIZE) return "down";
+  return j === i - 1 ? "left" : "right";
+}
+
+/** Whether a tile is open on a side. Only Paths have closed sides. */
+export function opens(tile: Tile, side: Side): boolean {
+  return tile.kind !== "path" || SIDES[tile.shape ?? "cross"].includes(side);
+}
 
 export interface Board {
   /** SIZE * SIZE tiles, row by row. Row 0 is the upper-right edge of the diamond. */
@@ -62,6 +120,8 @@ export interface RoomState {
   power: number;
   /** The room needs power and has none. */
   unpowered: boolean;
+  /** The tier was set by hand (as seen in the game), not worked out from neighbours. */
+  fixed: boolean;
   /** Rule broken here, in plain words. */
   broken?: string;
   /** Not joined to the Entrance: monsters and rewards cannot be reached. */
@@ -142,11 +202,11 @@ export function joined(board: Board): Set<number> {
       if (seen.has(n)) continue;
       const tile = board.tiles[n];
       if (target(tile)) {
-        seen.add(n);
+        if (opens(board.tiles[i], sideTo(i, n))) seen.add(n);
         continue; // reached, but the road does not go on through it
       }
       const to = linkOf(tile);
-      if (to && linked(from, to)) {
+      if (to && linked(from, to) && faces(board, i, n)) {
         seen.add(n);
         queue.push(n);
       }
@@ -155,9 +215,36 @@ export function joined(board: Board): Set<number> {
   return seen;
 }
 
+/** Two neighbours open toward each other. */
+function faces(board: Board, i: number, j: number): boolean {
+  return opens(board.tiles[i], sideTo(i, j)) && opens(board.tiles[j], sideTo(j, i));
+}
+
 /** Joined built tiles: the ones a new card can hang off. */
 function roots(board: Board, reach = joined(board)): number[] {
   return [...reach].filter((i) => built(board.tiles[i]));
+}
+
+/**
+ * Which sides of a Path (or the Entrance) have a corridor, as the game draws it: a Path's
+ * own shape (+, or straight one way or the other), the Entrance toward each built
+ * neighbour and the wall. Up is the row above (up-right on screen), right the next column
+ * (down-right on screen).
+ */
+export function pathArms(board: Board, i: number): Record<Side, boolean> {
+  const tile = board.tiles[i];
+  if (tile.kind === "path") {
+    const open = SIDES[tile.shape ?? "cross"];
+    return { up: open.includes("up"), right: open.includes("right"), down: open.includes("down"), left: open.includes("left") };
+  }
+  const r = rowOf(i);
+  const c = colOf(i);
+  const arm = (rr: number, cc: number) => {
+    if (rr < 0 || cc < 0 || rr >= SIZE || cc >= SIZE) return true; // the Entrance's wall side
+    const n = index(rr, cc);
+    return (built(board.tiles[n]) || target(board.tiles[n])) && opens(board.tiles[n], sideTo(n, i));
+  };
+  return { up: arm(r - 1, c), right: arm(r, c + 1), down: arm(r + 1, c), left: arm(r, c - 1) };
 }
 
 /** Empty tiles next to the joined part of the temple: where some card may go. */
@@ -165,14 +252,15 @@ export function openTiles(board: Board): number[] {
   const from = new Set(roots(board));
   const out: number[] = [];
   board.tiles.forEach((tile, i) => {
-    if (tile.kind === "empty" && neighbours(i).some((n) => from.has(n))) out.push(i);
+    if (tile.kind === "empty" && neighbours(i).some((n) => from.has(n) && opens(board.tiles[n], sideTo(n, i)))) out.push(i);
   });
   return out;
 }
 
 /** Whether this card may hang off a neighbour of this kind (a Path only off a Path). */
 export function canJoin(card: Card, to: Link): boolean {
-  if (card === "path") return to === "path";
+  if (card === "sacrifice") return false;
+  if (isPath(card)) return to === "path";
   return ROOM.get(card)!.connects.includes(to);
 }
 
@@ -193,8 +281,11 @@ export function roomStates(board: Board, options: Pick<Options, "tier4">): Map<n
     return Math.min(top, Math.max(1, tile.tier ?? 1));
   };
   const generators = rooms.filter((i) => roomAt(board, i) === "generator");
+  // Power travels along the corridors (owner's video, 2026-12-19: the red power line
+  // follows the joined tiles), so reach is counted in steps along joined tiles.
+  const reachOf = new Map(generators.map((g) => [g, stepsFrom(board, g)]));
   const powerAt = (i: number) =>
-    generators.filter((g) => g !== i && distance(g, i) <= GENERATOR_RANGE[(tier.get(g) ?? 1) - 1]).length;
+    generators.filter((g) => g !== i && (reachOf.get(g)!.get(i) ?? Infinity) <= GENERATOR_RANGE[(tier.get(g) ?? 1) - 1]).length;
 
   // Tiers feed each other (a Generator's tier sets its reach, a Surgeon follows its Lab), so
   // repeat until nothing changes. Tiers only go up, so this ends within a few rounds.
@@ -204,7 +295,9 @@ export function roomStates(board: Board, options: Pick<Options, "tier4">): Map<n
       const type = ROOM.get(roomAt(board, i)!)!;
       const up = type.upgrade;
       let next = 1;
-      if (up.kind === "manual") next = manual(i);
+      // A tier the player set by hand (manual rooms, or "Tier in the game") wins.
+      const fixed = (board.tiles[i] as Extract<Tile, { kind: "room" }>).tier !== undefined;
+      if (up.kind === "manual" || fixed) next = manual(i);
       else if (up.kind === "follow") {
         const best = Math.max(
           0,
@@ -221,7 +314,7 @@ export function roomStates(board: Board, options: Pick<Options, "tier4">): Map<n
         next = 1 + kinds + (kinds === up.by.length && near.length > up.by.length ? 1 : 0);
       } else if (up.kind === "count") {
         let count = neighbours(i).filter((n) => up.by.includes(roomAt(board, n) as RoomId)).length;
-        if (up.power) count += powerAt(i);
+        if (up.power) count += Math.min(up.power, powerAt(i));
         next = 1 + up.steps.filter((step) => count >= step).length;
       }
       next = Math.min(top, next, type.tiers.length);
@@ -248,6 +341,7 @@ export function roomStates(board: Board, options: Pick<Options, "tier4">): Map<n
       power,
       unpowered: !!type.needsPower && power === 0,
       cut: !reach.has(i),
+      fixed: (board.tiles[i] as Extract<Tile, { kind: "room" }>).tier !== undefined && type.upgrade.kind !== "manual",
     };
     if (id === "garrison") {
       const turn = GARRISON_TURNS.find((turn) => neighbours(i).some((n) => roomAt(board, n) === turn.near));
@@ -257,6 +351,26 @@ export function roomStates(board: Board, options: Pick<Options, "tier4">): Map<n
     out.set(i, state);
   }
   return out;
+}
+
+/** Steps from tile `from` to every tile joined to it, walking only between joined tiles. */
+export function stepsFrom(board: Board, from: number): Map<number, number> {
+  const dist = new Map<number, number>([[from, 0]]);
+  const queue = [from];
+  for (let q = 0; q < queue.length; q++) {
+    const i = queue[q];
+    const a = linkOf(board.tiles[i]);
+    if (!a) continue;
+    for (const n of neighbours(i)) {
+      if (dist.has(n)) continue;
+      const b = linkOf(board.tiles[n]);
+      if (b && linked(a, b) && faces(board, i, n)) {
+        dist.set(n, dist.get(i)! + 1);
+        queue.push(n);
+      }
+    }
+  }
+  return dist;
 }
 
 /** The rule a room breaks where it stands, if any, in plain words. */
@@ -424,8 +538,46 @@ function total(board: Board, options: Options): number {
 }
 
 export function place(board: Board, i: number, card: Card): Board {
+  if (card === "sacrifice") return sacrifice(board, i);
   const tiles = board.tiles.slice();
-  tiles[i] = card === "path" ? { kind: "path" } : { kind: "room", room: card };
+  tiles[i] = isPath(card) ? { kind: "path", shape: shapeOf(card) } : { kind: "room", room: card };
+  return { tiles, atziri: board.atziri };
+}
+
+/**
+ * The Sacrifice Room card (granted by the Sacrificial Chamber): it destroys the last room
+ * or Path at the end of a chain to raise the room it hangs off. Guides (fextralife,
+ * 2026-12-19): "destroys the final room in a chain to upgrade a connected room"; the
+ * Sacrificial Chamber "upgrades by sacrificing a dead-end room or path". The planner only
+ * uses it on a dead end that hangs off the Sacrificial Chamber, which then gains a tier.
+ */
+export const SACRIFICE_NAME = "Sacrifice Room";
+
+/** Dead ends whose only joined neighbour is the Sacrificial Chamber. */
+export function sacrificeSpots(board: Board): number[] {
+  const reach = joined(board);
+  const out: number[] = [];
+  board.tiles.forEach((tile, i) => {
+    if (!reach.has(i) || (tile.kind !== "path" && tile.kind !== "room")) return;
+    if (tile.kind === "room" && tile.room === "sacrificial") return;
+    const a = linkOf(tile)!;
+    const joinedTo = neighbours(i).filter((n) => {
+      const b = linkOf(board.tiles[n]);
+      return b && reach.has(n) && linked(a, b) && faces(board, i, n);
+    });
+    if (joinedTo.length === 1 && roomAt(board, joinedTo[0]) === "sacrificial") out.push(i);
+  });
+  return out;
+}
+
+function sacrifice(board: Board, i: number): Board {
+  const tiles = board.tiles.slice();
+  const altar = neighbours(i).find((n) => roomAt(board, n) === "sacrificial");
+  tiles[i] = { kind: "empty" };
+  if (altar !== undefined) {
+    const now = tiles[altar] as Extract<Tile, { kind: "room" }>;
+    tiles[altar] = { kind: "room", room: "sacrificial", tier: Math.min(MAX_TIER_ATLAS, (now.tier ?? 1) + 1) };
+  }
   return { tiles, atziri: board.atziri };
 }
 
@@ -440,11 +592,20 @@ export interface Spot {
 
 /** Tiles where the card may go: next to a joined tile it may join, and no rule broken. */
 export function legalSpots(board: Board, card: Card): number[] {
+  if (card === "sacrifice") return sacrificeSpots(board);
+  if (card === "path-line") return [...new Set(forms(card).flatMap((form) => legalSpots(board, form)))];
   const from = new Set(roots(board));
   return openTiles(board).filter((i) => {
-    const ok = neighbours(i).some((n) => from.has(n) && canJoin(card, linkOf(board.tiles[n])!));
+    const self: Tile = isPath(card) ? { kind: "path", shape: shapeOf(card) } : { kind: "room", room: card };
+    const ok = neighbours(i).some(
+      (n) =>
+        from.has(n) &&
+        canJoin(card, linkOf(board.tiles[n])!) &&
+        opens(board.tiles[n], sideTo(n, i)) &&
+        opens(self, sideTo(i, n)),
+    );
     if (!ok) return false;
-    if (card === "path") return true;
+    if (isPath(card)) return true;
     if (ROOM.get(card)!.limit) {
       const count = board.tiles.filter((tile) => tile.kind === "room" && tile.room === card).length;
       if (count >= ROOM.get(card)!.limit!) return false;
@@ -460,15 +621,17 @@ export function bestSpots(board: Board, card: Card, options: Options, count = 3)
   const before = roomStates(board, options);
   const base = total(board, options);
   const spots: Spot[] = [];
-  for (const i of legalSpots(board, card)) {
-    const next = place(board, i, card);
-    const after = roomStates(next, options);
-    spots.push({
-      index: i,
-      card,
-      gain: total(next, options) - base,
-      reasons: explain(next, i, card, before, after, options),
-    });
+  for (const form of forms(card)) {
+    for (const i of legalSpots(board, form)) {
+      const next = place(board, i, form);
+      const after = roomStates(next, options);
+      spots.push({
+        index: i,
+        card: form,
+        gain: total(next, options) - base,
+        reasons: explain(next, i, form, before, after, options),
+      });
+    }
   }
   // Ties go to the tile nearer the Entrance, so the temple stays compact.
   const entrance = board.tiles.findIndex((tile) => tile.kind === "entrance");
@@ -477,7 +640,8 @@ export function bestSpots(board: Board, card: Card, options: Options, count = 3)
 }
 
 export function cardName(card: Card): string {
-  if (card === "path") return "Path";
+  if (card === "sacrifice") return SACRIFICE_NAME;
+  if (isPath(card)) return [...PATH_CARDS, ...HAND_PATHS].find((p) => p.card === card)!.name;
   const type = ROOM.get(card)!;
   return type.tiers[0] === type.family ? type.family : `${type.tiers[0]} (${type.family})`;
 }
@@ -491,6 +655,7 @@ function explain(
   options: Options,
 ): string[] {
   const reasons: string[] = [];
+  if (card === "sacrifice") reasons.push(`Removes ${before.get(i)?.name ?? "the Path"} at the end of the chain.`);
   const self = after.get(i);
   if (self) {
     reasons.push(self.tier > 1 ? `Starts at Tier ${self.tier} as ${self.name}.` : `Starts at Tier 1 as ${self.name}.`);
@@ -506,7 +671,7 @@ function explain(
       reasons.push(`Turns ${old.name} into ${state.becomes}.`);
     }
   }
-  if (card === "path") {
+  if (isPath(card)) {
     const opened = openTiles(next).filter((t) => neighbours(t).includes(i)).length;
     reasons.push(opened ? `Opens ${opened} new ${opened === 1 ? "tile" : "tiles"} for later cards.` : "Joins the temple here.");
   }
@@ -528,7 +693,8 @@ function explain(
     );
     if (full.length) reasons.push("Gives a room four room neighbours (Efficient Arteries).");
   }
-  if (!reasons.length || (card !== "path" && reasons.length === 1)) {
+  if (card === "sacrifice") return reasons.length ? reasons : ["Removes this dead end to raise the Sacrificial Chamber."];
+  if (!reasons.length || (!isPath(card) && reasons.length === 1)) {
     const free = neighbours(i).filter((n) => next.tiles[n].kind === "empty").length;
     if (free) reasons.push(`Leaves ${free} free ${free === 1 ? "side" : "sides"} for rooms that upgrade it.`);
   }
@@ -557,18 +723,20 @@ export function planHand(board: Board, hand: Card[], options: Options, width = 2
         if (tried.has(card)) return;
         tried.add(card);
         const left = state.left.filter((_, j) => j !== k);
-        for (const i of legalSpots(state.board, card)) {
-          const placed = place(state.board, i, card);
-          const key = placed.tiles.map(tileKey).join("") + "|" + left.join(",");
-          if (seen.has(key)) continue;
-          seen.add(key);
-          const value = total(placed, options);
-          next.push({
-            board: placed,
-            left,
-            steps: [...state.steps, { index: i, card, gain: value - state.value }],
-            value,
-          });
+        for (const form of forms(card)) {
+          for (const i of legalSpots(state.board, form)) {
+            const placed = place(state.board, i, form);
+            const key = placed.tiles.map(tileKey).join("") + "|" + left.join(",");
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const value = total(placed, options);
+            next.push({
+              board: placed,
+              left,
+              steps: [...state.steps, { index: i, card: form, gain: value - state.value }],
+              value,
+            });
+          }
         }
       });
     }
@@ -620,7 +788,7 @@ function tileKey(tile: Tile): string {
     case "entrance":
       return "E";
     case "path":
-      return "p";
+      return `p${tile.shape ?? "cross"}`;
     case "room":
       return `${tile.room}${tile.tier ?? ""};`;
     case "architect":
@@ -647,7 +815,10 @@ export function loadBoard(text: string | null): Board {
     const door = Array.isArray(saved) ? undefined : saved.atziri;
     return {
       tiles: tiles.map((tile) => {
-        if (tile && (tile.kind === "off" || tile.kind === "entrance" || tile.kind === "path" || tile.kind === "architect")) {
+        if (tile && tile.kind === "path") {
+          return tile.shape === "ns" || tile.shape === "ew" ? { kind: "path", shape: tile.shape } : { kind: "path" };
+        }
+        if (tile && (tile.kind === "off" || tile.kind === "entrance" || tile.kind === "architect")) {
           return { kind: tile.kind };
         }
         if (tile && tile.kind === "room" && ROOM.has(tile.room)) {

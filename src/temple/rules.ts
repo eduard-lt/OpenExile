@@ -72,7 +72,13 @@ export type Link = RoomId | "path";
 
 export type Upgrade =
   /** Tier 1 plus one for each threshold that the count of upgraders reaches. */
-  | { kind: "count"; by: RoomId[]; power?: boolean; steps: number[] }
+  | {
+      kind: "count";
+      by: RoomId[];
+      /** Generators powering the room count too, up to this many (exiledb's 1.0 sheet). */
+      power?: number;
+      steps: number[];
+    }
   /**
    * Tier 1 plus one for each different upgrader next to it (one kind: Tier 2, both: Tier
    * 3). Tier 4 needs both kinds and a third upgrader.
@@ -156,7 +162,7 @@ export const ROOMS: RoomType[] = [
     family: "Synthflesh Lab",
     tiers: ["Prosthetic Research", "Synthflesh Sanctum", "Crucible of Transcendence", "Supremacy of Function"],
     effect: "More monster experience",
-    upgrade: { kind: "count", by: ["surgeon"], power: true, steps: [1, 2, 3] },
+    upgrade: { kind: "count", by: ["surgeon"], power: 1, steps: [1, 2, 3] },
     needsPower: true,
     value: v(0.5, 3, 0),
     checked: false,
@@ -179,7 +185,7 @@ export const ROOMS: RoomType[] = [
     family: "Golem Works",
     tiers: ["Workshop", "Automaton Lab", "Stone Legion", "Precision of Science"],
     effect: "Upgrades Smithy; boosts Spymaster",
-    upgrade: { kind: "count", by: [], power: true, steps: [1, 2, 3] },
+    upgrade: { kind: "count", by: [], power: 2, steps: [1, 2, 3] },
     needsPower: true,
     value: v(0.5, 0.5, 1),
     checked: false,
@@ -191,7 +197,7 @@ export const ROOMS: RoomType[] = [
     family: "Smithy",
     tiers: ["Bronzeworks", "Chamber of Iron", "Golden Forge", "Immaculate Forge"],
     effect: "Chest item rarity; forging benches",
-    upgrade: { kind: "count", by: ["golem"], power: true, steps: [1, 2, 3] },
+    upgrade: { kind: "count", by: ["golem"], power: 1, steps: [1, 2, 3] },
     needsPower: true,
     value: v(3, 0.5, 3),
     checked: false,
@@ -235,8 +241,8 @@ export const ROOMS: RoomType[] = [
     connects: ["path", "generator", "corruption", "thaumaturge"],
     family: "Sacrificial Chamber",
     tiers: ["Altar of Sacrifice", "Hall of Offerings", "Apex of Oblation", "Empyrean of Blood"],
-    effect: "Rare chests and a unique item",
-    upgrade: { kind: "manual", how: "sacrificing other rooms in the game" },
+    effect: "Rare chests and a unique item; grants Sacrifice Room cards",
+    upgrade: { kind: "manual", how: "the Sacrifice Room card: it removes a dead end next to it" },
     limit: 1,
     value: v(3, 0.5, 1.5),
     checked: false,
@@ -314,7 +320,7 @@ export function upgradeText(room: RoomType): string {
     case "count": {
       const parts: string[] = [];
       if (up.by.length) parts.push(`${up.by.map(name).join(" or ")} next to it`);
-      if (up.power) parts.push("Generator in range");
+      if (up.power) parts.push(`Generator powering it (up to ${up.power})`);
       const what = parts.join(" or ");
       if (up.steps[0] > 1) return `Tier 2 with ${up.steps[0]} ${what}, Tier 3 with ${up.steps[1]}.`;
       return `One tier per ${what}.`;
@@ -326,6 +332,29 @@ export function upgradeText(room: RoomType): string {
 export function joinsText(room: RoomType): string {
   const names = room.connects.map((link) => (link === "path" ? "Path" : ROOM.get(link)!.family));
   return names.join(", ");
+}
+
+/** Tier as the game writes it on the board: I, II, III, IV. */
+export const ROMAN = ["I", "II", "III", "IV"];
+
+/** The line under a room's name in the game's tooltip, for example "Smithy Tier 2". */
+export function tierTitle(room: RoomType, tier: number): string {
+  return room.tiers.length > 1 ? `${room.family} Tier ${tier}` : room.family;
+}
+
+/**
+ * Any name the game shows (a card's Tier 1 name, a higher tier's name such as "Chamber
+ * of Iron", or the family) to the room and the tier that name stands for.
+ */
+export function findRoom(name: string): { room: RoomType; tier: number } | undefined {
+  const wanted = name.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!wanted) return undefined;
+  for (const room of ROOMS) {
+    const k = room.tiers.findIndex((tier) => tier.toLowerCase() === wanted);
+    if (k >= 0) return { room, tier: k + 1 };
+    if (room.family.toLowerCase() === wanted) return { room, tier: 1 };
+  }
+  return undefined;
 }
 
 /** Room Card name (Tier 1 name) or family name to a room, case and spaces ignored. */
@@ -404,17 +433,20 @@ export const TIER_WORTH = [1, 2.2, 3.6, 4.5];
 export const TO_CHECK: string[] = [
   "Room Cards show the Tier 1 name (Guardhouse is a Garrison, Bronzeworks a Smithy, Dynamo a Generator, Altar of Sacrifice a Sacrificial Chamber).",
   "A Path may only go next to a Path or the Entrance.",
+  "Path cards come as a crossing and as straight Paths one way or the other, and a Path joins only on its open sides. The owner's cards show a crossing and a straight Path (2026-12-19). Can the straight one be turned when placed?",
   "A room may only go next to a joined room it connects to, or a Path. For example a Commander's Chamber joins only a Garrison or a Path, a Dynamo only a Path.",
   "Garrison: Tier 2 with a Commander or an Armoury next to it, Tier 3 with both.",
   "Commander needs 2 Garrisons next to it for Tier 2 and 3 for Tier 3.",
   "Armoury: Tier 2 with a Smithy or an Alchemy Lab next to it, Tier 3 with both.",
   "Generator: Tier 2 with a Thaumaturge or a Sacrificial Chamber next to it, Tier 3 with both.",
-  "Smithy gains a tier per Golem Works next to it or Generator in range; Golem Works per Generator in range.",
-  "Synthflesh Lab gains a tier per Flesh Surgeon next to it or Generator in range.",
+  "Smithy gains a tier per Golem Works next to it, plus one for Generator power (only one counts); Golem Works one per Generator powering it, up to 2.",
+  "Synthflesh Lab gains a tier per Flesh Surgeon next to it, plus one for Generator power (only one counts).",
+  "Owner's board (2026-12-19): the Bronzeworks behind a straight Path got no power. Explained by Path shapes and power along corridors; check it stays right on other boards.",
   "Flesh Surgeon is one tier above the best Synthflesh Lab next to it.",
   "Thaumaturge gains a tier per Sacrificial Chamber next to it, though only one Sacrificial Chamber is allowed.",
-  "Generator reach is 3, 4 and 5 tiles at Tier 1, 2 and 3, counted across plus up.",
+  "Generator reach is 3, 4 and 5 tiles at Tier 1, 2 and 3, counted along joined tiles (power follows the corridors).",
   "Not allowed next to one room: a Garrison with 2 Armouries, 2 Synthflesh Labs, 2 Spymasters, or a Spymaster and a Commander; an Armoury with 2 Alchemy Labs; a Corruption Chamber with 2 Thaumaturges. Only one Sacrificial Chamber.",
+  "Sacrifice Room card (from the Sacrificial Chamber): the planner uses it only on a dead end (room or Path) that hangs off the Sacrificial Chamber, which then gains one tier. Can it also sacrifice dead ends elsewhere, and what do they upgrade?",
   "Where Atziri and the Architect sit on your console, and whether the Royal Access Chamber joins only a Path.",
   "What is needed for Tier 4 after the Temple Atlas passive (the planner guesses one more neighbour).",
 ];

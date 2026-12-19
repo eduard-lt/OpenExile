@@ -4,8 +4,9 @@
 // their wing's colour; the planned cards are ivory labels with their step number (the
 // Label Rule: what to take into the game).
 import { computed } from "vue";
-import { colOf, rowOf, tileName, type Board, type Card, type RoomState } from "../../temple/board.ts";
-import { ROOM, SHORT, SIZE, type RoomId } from "../../temple/rules.ts";
+import { cardName, colOf, isPath, pathArms, place, rowOf, tileName, type Board, type Card, type RoomState } from "../../temple/board.ts";
+import { ROMAN, ROOM, SIZE, tierTitle, type RoomId } from "../../temple/rules.ts";
+import RoomIcon from "./RoomIcon.vue";
 
 const props = defineProps<{
   board: Board;
@@ -45,7 +46,8 @@ function label(i: number): string {
   const tile = props.board.tiles[i];
   const where = tileName(i);
   const plan = props.plan.get(i);
-  if (plan) return `${where}: step ${plan.n}, place ${plan.card === "path" ? "a Path" : ROOM.get(plan.card)!.tiers[0]}`;
+  if (plan) return `${where}: step ${plan.n}, place ${cardName(plan.card)}`;
+  // Name first, then the line the game shows under it: "Chamber of Iron, Smithy Tier 2".
   switch (tile.kind) {
     case "empty":
       return `${where}: empty${i === props.board.atziri ? ", in front of Atziri's door" : ""}`;
@@ -59,14 +61,15 @@ function label(i: number): string {
       return `${where}: the Architect`;
     case "room": {
       const state = props.states.get(i);
-      return `${where}: ${state?.name ?? ROOM.get(tile.room)!.family}, Tier ${state?.tier ?? 1}`;
+      const room = ROOM.get(tile.room)!;
+      return `${state?.name ?? room.tiers[0]}, ${tierTitle(room, state?.tier ?? 1)} (${where})`;
     }
   }
 }
 </script>
 
 <template>
-  <div class="console" :style="{ width: `${W}px`, height: `${W}px` }" @mouseleave="emit('point', null)">
+  <div class="console" :style="{ width: `${W}px`, height: `${W}px` }">
     <svg class="wall" :width="W" :height="W" :viewBox="`0 0 ${W} ${W}`" aria-hidden="true">
       <polygon :points="`${W / 2},-12 ${W + 12},${W / 2} ${W / 2},${W + 12} -12,${W / 2}`" />
     </svg>
@@ -100,18 +103,33 @@ function label(i: number): string {
         @focus="emit('point', i)"
         @mouseenter="emit('point', i)"
       >
+        <span v-if="tile.kind === 'path' || tile.kind === 'entrance'" class="arms" aria-hidden="true">
+          <i class="hub" />
+          <i v-for="(on, side) in pathArms(board, i)" v-show="on" :key="side" :class="['arm', side]" />
+        </span>
+        <span v-else-if="plan.has(i) && isPath(plan.get(i)!.card)" class="arms planned-arms" aria-hidden="true">
+          <i class="hub" />
+          <i
+            v-for="(on, side) in pathArms(place(board, i, plan.get(i)!.card), i)"
+            v-show="on"
+            :key="side"
+            :class="['arm', side]"
+          />
+        </span>
         <span class="face">
           <template v-if="plan.has(i)">
             <span class="step">{{ plan.get(i)!.n }}</span>
-            <span class="name">{{ plan.get(i)!.card === "path" ? "Path" : SHORT[plan.get(i)!.card as RoomId] }}</span>
+            <RoomIcon
+              v-if="!isPath(plan.get(i)!.card)"
+              :room="plan.get(i)!.card === 'sacrifice' ? 'sacrificial' : (plan.get(i)!.card as RoomId)"
+              :size="15"
+            />
           </template>
           <template v-else-if="tile.kind === 'room'">
-            <span class="name">{{ SHORT[tile.room] }}</span>
-            <span class="pips" :aria-hidden="true">
-              <i v-for="t in states.get(i)?.tier ?? 1" :key="t" />
-            </span>
+            <RoomIcon :room="tile.room" :size="17" />
+            <span class="tier" :class="{ fixed: states.get(i)?.fixed }">{{ ROMAN[(states.get(i)?.tier ?? 1) - 1] }}</span>
           </template>
-          <span v-else-if="tile.kind === 'entrance'" class="name small">In</span>
+          <span v-else-if="tile.kind === 'entrance'" class="name small entrance-mark">In</span>
           <span v-else-if="tile.kind === 'architect'" class="name small">Arch</span>
         </span>
       </button>
@@ -213,11 +231,55 @@ function label(i: number): string {
 }
 .tile.path {
   border-color: var(--grain-strong);
-  /* A corridor crossing along the grid, like the game's Path tiles. */
-  background:
-    linear-gradient(90deg, transparent 36%, var(--text-3) 36%, var(--text-3) 64%, transparent 64%),
-    linear-gradient(0deg, transparent 36%, var(--text-3) 36%, var(--text-3) 64%, transparent 64%),
-    var(--wood-3);
+  background: var(--wood-2);
+}
+/* Corridors: a hub and one arm toward each built neighbour, as the game draws Paths. */
+.arms {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.arms i {
+  position: absolute;
+  background: var(--text-3);
+}
+.hub {
+  inset: 32%;
+}
+.arm.up,
+.arm.down {
+  left: 32%;
+  right: 32%;
+}
+.arm.left,
+.arm.right {
+  top: 32%;
+  bottom: 32%;
+}
+.arm.up {
+  top: -2px;
+  bottom: 50%;
+}
+.arm.down {
+  top: 50%;
+  bottom: -2px;
+}
+.arm.left {
+  left: -2px;
+  right: 50%;
+}
+.arm.right {
+  left: 50%;
+  right: -2px;
+}
+.planned-arms i {
+  background: var(--label-edge);
+}
+.entrance-mark {
+  position: relative;
+  padding: 1px 3px;
+  border-radius: 3px;
+  background: var(--wood-4);
 }
 .tile.entrance {
   border: 2px solid var(--text-2);
@@ -246,15 +308,16 @@ function label(i: number): string {
   background: var(--label);
   color: var(--ink);
 }
-.pips {
-  display: flex;
-  gap: 2px;
+.tier.fixed {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
-.pips i {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
+.tier {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
 }
 .step {
   display: grid;

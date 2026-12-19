@@ -68,6 +68,7 @@ export const CHAPTERS: GuideChapter[] = [
         title: "Rooms must join the road",
         text: [
           "A card can only go next to something that is already joined to the Entrance, and only next to a room it may join. A Path joins only other Paths. A Commander's Chamber joins only a Garrison or a Path. A Dynamo joins only a Path.",
+          "Paths come in shapes: a crossing, or a straight corridor one way or the other. A Path only joins on its open sides, so a straight Path beside a room does not join it.",
           "On the board here, tiles with a dotted edge are where at least one card can go. The planner only offers tiles the game allows.",
         ],
         shows: "board",
@@ -76,7 +77,7 @@ export const CHAPTERS: GuideChapter[] = [
         title: "Neighbours raise tiers",
         text: [
           "Most rooms gain a tier from the right neighbours. A Garrison with a Commander or an Armoury beside it is Tier 2, with both it is Tier 3. Tier 3 opens most room devices, such as the forge or the gem bench.",
-          "Some rooms need power: a Generator in range. A Generator's reach grows with its own tier.",
+          "Some rooms need power from a Generator. Power runs along the corridors, so reach is counted in joined tiles, not straight distance, and it grows with the Generator's tier.",
         ],
         points: [
           "Hold Alt on the Console in the game to see what each room upgrades.",
@@ -102,6 +103,7 @@ export const CHAPTERS: GuideChapter[] = [
         title: "Medallions",
         text: [
           "Medallions drop in the temple. They can reroll your cards, raise a room's tier, or lock a room so it is not removed.",
+          "The Sacrificial Chamber grants Sacrifice Room cards. One removes a dead end (the last room or Path of a chain) next to the Chamber and raises the Chamber's tier.",
           "Save a lock for the room that matters most, for example the one that joins your road to Atziri, or a Tier 3 Corruption Chamber.",
         ],
       },
