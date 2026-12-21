@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { listenForTools } from "./lab/mcp-tools.ts";
+import { listenForTools, pendingMarket } from "./lab/mcp-tools.ts";
 import { label } from "./hotkeys";
 import { searchItems } from "./regex/items.ts";
 import type { Preset } from "./regex/presets.ts";
@@ -153,6 +153,11 @@ onMounted(async () => {
 <template>
   <AppShell :groups="groups" :current="page" :version="version" @navigate="page = $event">
     <template #notices>
+      <Notice v-if="pendingMarket" tone="warn">
+        AI requested live trade listings for {{ pendingMarket.label }}.
+        <button type="button" class="btn btn-sm" @click="pendingMarket.decide(true)">Search</button>
+        <button type="button" class="btn btn-sm btn-quiet" @click="pendingMarket.decide(false)">Link only</button>
+      </Notice>
       <Notice v-if="status?.warning" tone="warn">{{ status.warning }}</Notice>
       <Notice v-if="status?.taken.length" tone="warn">
         Another program is using {{ status.taken.map(label).join(", ") }}. Choose a different key

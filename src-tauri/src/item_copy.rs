@@ -5,7 +5,7 @@ use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::Duration;
 
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::{clipboard, game, overlay, App};
 
@@ -56,6 +56,9 @@ pub fn on_hotkey(handle: AppHandle) {
             Err(reason) => (reason, None),
         };
         handle.state::<App>().copying.store(false, Ordering::SeqCst);
+        if let Some(raw) = &item {
+            let _ = handle.emit_to("main", "lab://item", raw);
+        }
         let main = handle.clone();
         let message = message.to_string();
         if let Err(error) = handle.run_on_main_thread(move || overlay::show(&main, message, item)) {

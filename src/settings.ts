@@ -98,7 +98,7 @@ export const actions: { id: ActionId; name: string; help: string; page?: string 
   {
     id: "runeshapePrices",
     name: "Runeshape reward prices",
-    help: "Optional: the check key does this when no item is under the mouse. With the Runeshape Combinations menu open: takes one picture of the game, reads the reward lines with Windows' text recognition and shows what each is worth, the most valuable marked. Nothing is sent to the game, and the screen is read only when you press the key. The picture is never saved.",
+    help: "Optional: the check key does this when no item is under the mouse. Press to scan visible Runeshape rewards or refresh after scrolling. With trade enabled, each press checks one missing gem price near the pointer. Quotes last five minutes. Close with the check key. Nothing is sent to the game, and the screen is read only when you press the key. The picture is never saved.",
   },
   {
     id: "favoursHighlight",

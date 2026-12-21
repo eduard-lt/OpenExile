@@ -52,7 +52,7 @@ const caption = computed(
       v-for="(reward, index) in prices.rewards"
       :key="index"
       class="tag"
-      :class="{ best: reward.best, none: reward.total == null }"
+      :class="{ best: reward.best, none: reward.total == null && !reward.tradeLabel?.match(/^\d/) }"
       :style="{ top: `${tops[index]}px` }"
     >
       <span class="value">{{ total(reward, prices) }}</span>

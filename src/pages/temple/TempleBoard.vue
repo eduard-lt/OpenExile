@@ -10,6 +10,8 @@ import RoomIcon from "./RoomIcon.vue";
 
 const props = defineProps<{
   board: Board;
+  power: Set<number>;
+  editing: boolean;
   states: Map<number, RoomState>;
   plan: Map<number, { n: number; card: Card }>;
   open: Set<number>;
@@ -19,6 +21,8 @@ const props = defineProps<{
   pinned: number | null;
   /** The tile of the card to play now. */
   current: number | null;
+  targets: number[];
+  route: number[];
 }>();
 const emit = defineEmits<{ draw: [i: number]; clear: [i: number]; point: [i: number | null] }>();
 
@@ -48,6 +52,8 @@ function wing(i: number): string | undefined {
 function label(i: number): string {
   const tile = props.board.tiles[i];
   const where = tileName(i);
+  if (props.targets.includes(i)) return where + ", reward option " + (props.targets.indexOf(i)+1);
+  if (props.route.includes(i)) return where + ", suggested Path";
   const plan = props.plan.get(i);
   if (plan?.card === "sacrifice") return `${where}: step ${plan.n}, sacrifice this with the Sacrifice Room card`;
   if (plan) return `${where}: step ${plan.n}, place ${cardName(plan.card)}`;
@@ -60,7 +66,7 @@ function label(i: number): string {
     case "entrance":
       return `${where}: Entrance`;
     case "path":
-      return `${where}: Path`;
+      return `${where}: ${props.power.has(i) ? "Powered Path" : "Path"}`;
     case "architect":
       return `${where}: the Architect`;
     case "room": {
@@ -80,7 +86,7 @@ function label(i: number): string {
     <div class="door" :style="door" aria-hidden="true">
       <span>Atziri</span>
     </div>
-    <div class="grid" role="grid" aria-label="Temple Console board">
+    <div class="grid" role="group" aria-label="Temple Console board">
       <button
         v-for="(tile, i) in board.tiles"
         :key="i"
@@ -90,7 +96,9 @@ function label(i: number): string {
           tile.kind,
           wing(i) ? `wing-${wing(i)}` : '',
           {
-            open: tile.kind === 'empty' && open.has(i),
+            powered: power.has(i),
+            editing,
+            open: open.has(i),
             road: showRoad && road.has(i) && tile.kind === 'empty',
             doorstep: i === board.atziri,
             broken: states.get(i)?.broken,
@@ -125,7 +133,9 @@ function label(i: number): string {
           />
         </span>
         <span class="face">
-          <template v-if="plan.get(i)?.card === 'sacrifice' && tile.kind === 'room'">
+          <strong v-if="targets.includes(i)">{{ targets.indexOf(i)+1 }}</strong>
+          <span v-else-if="route.includes(i)" class="route-dot" aria-hidden="true"></span>
+          <template v-else-if="plan.get(i)?.card === 'sacrifice' && tile.kind === 'room'">
             <span class="step doom">✕ {{ plan.get(i)!.n }}</span>
             <RoomIcon :room="tile.room" :size="15" />
           </template>
@@ -141,7 +151,8 @@ function label(i: number): string {
             />
           </template>
           <template v-else-if="tile.kind === 'room'">
-            <RoomIcon :room="tile.room" :size="17" />
+            <RoomIcon :room="tile.room" :size="20" />
+            <span v-if="tile.protected || tile.boosted" class="medal">{{ tile.protected ? "◆" : "" }}{{ tile.boosted ? "+" : "" }}</span>
             <span class="tier" :class="{ fixed: states.get(i)?.fixed }">{{ ROMAN[(states.get(i)?.tier ?? 1) - 1] }}</span>
           </template>
           <span v-else-if="tile.kind === 'entrance'" class="name small entrance-mark">In</span>
@@ -235,7 +246,7 @@ function label(i: number): string {
 .name.small {
   font-size: 10px;
 }
-.tile.off {
+.tile.off:not(.editing) {
   visibility: hidden;
 }
 .tile.road {
@@ -260,7 +271,7 @@ function label(i: number): string {
 }
 .arms i {
   position: absolute;
-  background: var(--text-3);
+  background: var(--brass);
 }
 .hub {
   inset: 32%;
@@ -403,4 +414,13 @@ function label(i: number): string {
 .wing-special {
   --wing: var(--wing-special);
 }
+.tile.powered .arms i { background: var(--avoid); }
+.tile.open { border: 2px dashed var(--ok); background: var(--ok-fill); }
+.tile.open:not(.empty) { outline: 2px solid var(--ok); }
+.tile.off.editing { border-style: dotted; opacity: .5; }
+.tile.pinned, .tile:hover { border-color: var(--label); }
+.medal { position: absolute; right: -3px; top: 8px; color: var(--label); font-weight: bold; font-size: 12px; }
+.tile.room .face { gap: 0; }
+.tile.room .face svg { color: color-mix(in srgb, var(--wing) 60%, white); }
+.route-dot { width:10px; height:10px; background:var(--brass); border:2px solid var(--wood-0); border-radius:50%; }
 </style>

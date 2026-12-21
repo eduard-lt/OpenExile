@@ -6,6 +6,7 @@ import { price, shortNumber } from "./trade-helper.ts";
 export interface Reward {
   /** The line as read, such as "3x Regal Orb". */
   read: string;
+  tradeLabel?: string | null;
   quantity: number;
   /** The item it was matched to, as poe2scout names it; null if nothing matched. */
   item: string | null;
@@ -34,6 +35,7 @@ export interface RewardPrices {
 
 /** The total, in divines once worth one: "1.9 ex", "1.2 div", or "no price". */
 export function total(reward: Reward, prices: RewardPrices): string {
+  if (reward.tradeLabel) return reward.tradeLabel;
   if (reward.total == null) return "no price";
   return price(reward.total, prices);
 }

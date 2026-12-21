@@ -52,8 +52,21 @@ fn lua_path() -> String {
 }
 
 fn lua_cpath(modules: &Path) -> String {
-    let ext = if cfg!(windows) { "dll" } else { "so" };
-    format!("{}/?.{ext}", modules.display())
+    // Lua replaces every ? in a template, including the Windows verbatim path prefix.
+    // On Windows ! expands to the directory of luajit.exe, beside lua-utf8.dll.
+    if cfg!(windows) {
+        r"!\?.dll".into()
+    } else {
+        format!("{}/?.so", modules.display())
+    }
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn verbatim_path_does_not_add_a_second_lua_placeholder() {
+    let path = lua_cpath(Path::new(r"\\?\C:\OpenExile\pob\bin"));
+    assert_eq!(path.matches('?').count(), 1);
+    assert!(path.ends_with(r"\?.dll"));
 }
 
 impl Engine {

@@ -17,6 +17,7 @@ export interface Summary {
     gems: {
       name: string;
       id?: string;
+      artId?: string;
       support: boolean;
       level?: number;
       quality?: number;
@@ -252,6 +253,11 @@ export const COMPARED_STATS: { key: string; label: string; higher: boolean }[] =
   { key: "EnergyShield", label: "Energy shield", higher: true },
   { key: "Mana", label: "Mana", higher: true },
   { key: "Spirit", label: "Spirit", higher: true },
+  { key: "Str", label: "Strength", higher: true },
+  { key: "Dex", label: "Dexterity", higher: true },
+  { key: "Int", label: "Intelligence", higher: true },
+  { key: "BlockChance", label: "Block chance (%)", higher: true },
+  { key: "SpellSuppressionChance", label: "Spell suppression (%)", higher: true },
   { key: "Armour", label: "Armour", higher: true },
   { key: "Evasion", label: "Evasion", higher: true },
   { key: "FireResist", label: "Fire resistance", higher: true },

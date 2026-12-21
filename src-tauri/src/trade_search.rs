@@ -204,7 +204,7 @@ fn read_menu(handle: &AppHandle) -> Box<dyn FnOnce() + Send> {
     };
     let area = reading.area;
     if runeshape::has_rewards(&reading.lines) && ritual::tribute(&reading.lines).is_none() {
-        let (message, prices, near) = runeshape::price(handle, &area, &reading.lines);
+        let (message, prices, near) = runeshape::price(handle, &area, &reading.lines, game::cursor());
         return Box::new(move || overlay::show_rewards(&main, message, prices, near));
     }
     match favours::scan(handle, reading.shot, &reading.lines) {

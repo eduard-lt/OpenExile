@@ -1,18 +1,12 @@
 <script setup lang="ts">
-// A Path card's shape as it looks on the diamond board: a crossing, or a straight corridor
-// running up-right (╱) or down-right (╲). Decorative: the name goes in the text.
-import type { PathShape } from "../../temple/board.ts";
+import { SIDES, type PathShape } from "../../temple/board.ts";
 
-withDefaults(defineProps<{ shape: PathShape; size?: number }>(), { size: 14 });
-const LINES: Record<PathShape, string> = {
-  cross: "M3 3l10 10M13 3 3 13",
-  ns: "M13 3 3 13",
-  ew: "M3 3l10 10",
-};
+withDefaults(defineProps<{ shape: PathShape; size?: number }>(), { size: 18 });
+const arms = { up: "M8 8L14 2", right: "M8 8L14 14", down: "M8 8L2 14", left: "M8 8L2 2" };
 </script>
 
 <template>
   <svg :width="size" :height="size" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="butt" aria-hidden="true" focusable="false">
-    <path :d="LINES[shape]" />
+    <path v-for="side in SIDES[shape]" :key="side" :d="arms[side]" stroke-linecap="round" />
   </svg>
 </template>

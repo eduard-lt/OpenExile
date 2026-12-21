@@ -1,7 +1,9 @@
+import { useOnRoom } from "./medallions.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   bestSpots,
+  poweredPaths, PATH_CARDS,
   emptyBoard,
   index,
   legalSpots,
@@ -16,7 +18,7 @@ import {
   type Board,
   type Options,
 } from "./board.ts";
-import { findRoom, roomByName, tierTitle } from "./rules.ts";
+import { roomModifier, findRoom, roomByName, tierTitle } from "./rules.ts";
 
 const options: Options = { goal: "loot", tier4: false, arteries: false };
 const rush: Options = { goal: "rush", tier4: false, arteries: false };
@@ -84,13 +86,13 @@ test("a Smithy counts Generators in reach along joined tiles, and a Generator's 
   assert.equal(far.get(index(0, 0))!.unpowered, true);
   const lifted = roomStates(board(["SpppDT", ".....R"]), options);
   assert.equal(lifted.get(index(0, 4))!.tier, 2); // one Thaumaturge next to it
-  assert.equal(lifted.get(index(0, 5))!.tier, 2); // one Altar next to the Thaumaturge
+  assert.equal(lifted.get(index(0, 5))!.tier, 3); // matches the Altar
   assert.equal(lifted.get(index(0, 0))!.tier, 2);
   assert.equal(lifted.get(index(0, 0))!.unpowered, false);
 });
 
-test("a Flesh Surgeon is one tier above the best Synthflesh Lab next to it", () => {
-  const states = roomStates(board(["D.", "YU"]), options);
+test("a Flesh Surgeon matches the best Synthflesh Lab next to it", () => {
+  const states = roomStates(board(["pD", "YU"]), options);
   // Lab: one Generator in range and one Surgeon next to it = Tier 3. Surgeon stops at 3.
   assert.equal(states.get(index(1, 0))!.tier, 3);
   assert.equal(states.get(index(1, 1))!.tier, 3);
@@ -278,4 +280,55 @@ test("the Sacrifice Room card may take any dead end of the temple, not only one 
   assert.equal(after.tiles[index(1, 2)].kind, "empty");
   assert.equal(roomStates(after, options).get(index(3, 1))!.tier, 2);
   assert.deepEqual(legalSpots(board(["..p..", "..E.."]), "sacrifice"), [], "no Chamber, no card");
+});
+
+test("each orientation survives saving and has the expected number of exits", () => {
+  assert.equal(PATH_CARDS.length, 11);
+  const seen = new Set<string>();
+  for (const {card,shape} of PATH_CARDS) {
+    const b = loadBoard(saveBoard(place(emptyBoard(), 40, card)));
+    const arms = pathArms(b, 40);
+    seen.add(JSON.stringify(arms));
+    assert.equal(Object.values(arms).filter(Boolean).length, shape === "cross" ? 4 : shape.length);
+    assert.equal(legalSpots(emptyBoard(), card).includes(67), arms.down);
+  }
+  assert.equal(seen.size, 11);
+});
+
+test("power follows an elbow and stops at closed exits and rooms", () => {
+  const b = place(board(["D.S", ".S."]), 1, "path-sw");
+  const states = roomStates(b, options);
+  assert.deepEqual([...poweredPaths(b, states)], [1]);
+  assert.equal(states.get(10)!.tier, 2);
+  assert.equal(states.get(2)!.tier, 1);
+  assert.equal(roomStates(board(["DS"]), options).get(1)!.power, 0);
+  assert.equal(roomStates(board(["DpSY"]), options).get(3)!.power, 0);
+  assert.equal(roomStates(board(["YU"]), options).get(1)!.tier, 2);
+  assert.equal(roomStates(board(["DpGY"]), options).get(2)!.tier, 3);
+});
+
+test("room medallions persist, reject invalid targets and preserve automatic upgrades", () => {
+  const b = board(["SpppD"]);
+  const raised = useOnRoom(b, 4, "Quipolatl", options);
+  assert.ok(typeof raised !== "string");
+  assert.equal(roomStates(raised, options).get(0)!.tier, 2);
+  assert.equal(typeof useOnRoom(raised, 4, "Quipolatl", options), "string");
+  assert.equal(typeof useOnRoom(b, 2, "Juatalotli", options), "string");
+  const locked = useOnRoom(raised, 4, "Juatalotli", options);
+  assert.ok(typeof locked !== "string");
+  assert.deepEqual(loadBoard(saveBoard(locked)), locked);
+  assert.equal(roomStates(place(locked, 13, "thaumaturge"), options).get(4)!.tier, 3);
+  assert.equal(typeof useOnRoom(board(["R"]), 0, "Quipolatl", options), "string");
+});
+
+test("the path at the doorstep needs an exit toward Atziri", () => {
+  const b = board([".Z", ".E"]);
+  assert.equal(rushScore(place(b, 1, "path-sw")).reached, false);
+  assert.equal(rushScore(place(b, 1, "path-ns")).reached, true);
+});
+
+test("Dynamo and Chamber of Iron show the base effects from the console", () => {
+  const states = roomStates(board(["DpS"]), options);
+  assert.equal(roomModifier("generator", states.get(0)!.tier), "+10% construct effectiveness");
+  assert.equal(roomModifier("smithy", states.get(2)!.tier), "+30% more chest item rarity");
 });

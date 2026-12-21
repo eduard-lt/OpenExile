@@ -1,54 +1,45 @@
-# Temple planner test
+# Temple planner checks
 
-For the **Temple planner** page. Nothing here touches the game: you copy the board by
-hand and place the cards yourself. The main job of this test is to check the room rules
-against the game, because guides disagree.
+Use a copy of the console. The planner makes no changes in the game.
 
-Write down anything that looks wrong, with a screenshot of the game and of the page.
+## Copy and inspect
 
-## 1. Copy a board
+- [ ] Start with **Board**. Place the Entrance and Atziri’s door to match the console. Use **Hide tile** again to restore a hidden tile.
+- [ ] Copy a crossing, both straights, four bends and four forks. Check the direction of every opening against the corresponding card.
+- [ ] Search for Chamber of Iron and choose Bronzeworks. Place a Dynamo and Bronzeworks on opposite sides of a crossing. Check for Tier II, 10% construct effectiveness and 30% more chest rarity.
+- [ ] Replace the crossing with a bend facing away from the Smithy. Check that the Smithy loses power. Inspect a room to set its tier, then switch back to Automatic.
+- [ ] Check that Flesh Surgeon matches the highest neighbouring Synthflesh Lab and Thaumaturge matches the neighbouring Sacrificial Chamber.
+- [ ] Reload and verify the layout, exact path orientations and tier overrides.
 
-- [ ] Open **Temple planner** (In game group). The guide is open the first time. Walk
-      through it with **Next**; the two video buttons open YouTube in your browser.
-      Is anything in the guide wrong for 1.0?
-- [ ] A 9 by 9 diamond shows, the Entrance in the lower-left wall and Atziri's door in the
-      upper-right wall. Are they on the same tiles as in your Console? If not, move them
-      (**Entrance** and **Atziri's door** under Board).
-- [ ] Mark tiles that are not part of your board with **Not on the board**.
-- [ ] Type a name from a room's tooltip (for example Chamber of Iron) in **Or type a
-      name from the game**: it picks the right room. Point at a room on the page: the
-      name and "Smithy Tier 2" line should match the game's tooltip.
-- [ ] Draw each Path with its shape (crossing, straight ╱, straight ╲). Do they look like
-      the game's? Are there corner or T-shaped Path cards too?
-- [ ] Draw your Paths and rooms. Each room shows its tier as I, II, III. Do the tiers
-      match the game (the room name in the game changes with the tier)? Note every room
-      where they differ.
-- [ ] Close and reopen the app: the board is still there.
+## Plan cards
 
-## 2. Plan your cards
+- [ ] Under **Cards**, enter the hand as shown. Pick a goal and check the numbered placements against the console.
+- [ ] Select one card in the hand. Check the highlighted targets, place it and undo. Confirm the hand and board both return.
+- [ ] Apply all moves. Unplaced cards should remain in the hand.
+- [ ] Mark the Architect and select **Rush to Atziri**. A closed exit facing the door should not count as a complete route.
 
-- [ ] Add the Room Cards you hold (the names are the ones on the cards).
-- [ ] Pick a goal. **Where to place them** lists the cards in order with a tile and a
-      reason; the numbers on the board show the tiles.
-- [ ] Tiles with a dotted edge are where some card can go. Point at one: it lists which
-      of your cards fit there. Does the game agree? Try a card the planner says does not
-      fit (for example a Dynamo next to a room): does the game refuse it?
-- [ ] Place the cards in the game as suggested. Do the tiers in the game match what the
-      reasons promised?
-- [ ] **I placed them** puts them on the board and empties the hand.
+## Architect rewards
 
-## 3. Rush to Atziri
+- [ ] Select **Architect defeated** and enter Royal Access plus two copies of Vault of Reverence. Mark row 1 columns 2 and 6 for Royal Access on the default board. Column 6 should rank first.
+- [ ] Switch offers and verify each retains its own marks. Check the gold dots for a possible route, then choose a marked tile. Only the chosen offer should be placed.
+- [ ] Undo the placement, reload and reopen **Architect defeated**. Check the six slots and green marks.
+- [ ] Use Estazunti for a second placement. Copy the new highlights from the game. Choose **New kill** and check that placed rooms remain.
+- [ ] Check that ordinary Cards excludes restricted rewards and Board → Copy rewards can reproduce a room from a previous visit.
 
-- [ ] Mark the Architect where he is this run. Pick the goal **Rush to Atziri**. The
-      strip above the board says how many tiles are left to Atziri's door; the road shows
-      as lighter tiles.
-- [ ] Does the plan lead the road toward the door and put spare rooms to the side?
+## Medallions
 
-## 4. Rules to check
+- [ ] Record six drops above the board, including duplicates. A seventh should be unavailable.
+- [ ] Enter two different Uromoti rooms. Place one on a highlighted tile and add the other to Cards. Undo and reload to check each printed room is preserved.
+- [ ] Set Total placements this kill to two without consuming a medallion. Verify Estazunti adds one more if used separately.
+- [ ] Use Quipolatl on a Dynamo. Check the increased range. A second attempt on the same room should preserve the item.
+- [ ] Apply Juatalotli and reload. Mark protection used after the room survives destabilisation.
+- [ ] Check that Puhuarte retains restricted cards, Uromoti adds the chosen card, and Hayoxi replaces only a restricted room.
+- [ ] Check the eight-modifier limit with Zantipi. Adjust the count after the game removes a modifier.
 
-Each line of **Rules to check in the game** at the bottom of the page: right, wrong, or
-not seen. A wrong rule is a one-line fix in `src/temple/rules.ts`.
+## Sources and unresolved assumptions
 
-## Result
+[Room Upgrades and Power](https://poe2db.tw/us/Room_Upgrades) describes power delivery and matching tiers.
+[Atziri’s Temple](https://poe2db.tw/us/Atziris_Temple) lists per-tier values, transformed barracks, medallions and capacity changes.
+[The community wiki](https://www.poe2wiki.net/wiki/Temple_of_Atziri) describes generator distance and placement restrictions.
 
-Note the date, the league, your Temple Atlas passives, and the rules you checked.
+Compare the in-app **Planner assumptions and limits** against a live console. Record the patch, Atlas passives and screenshots for disagreements, especially range endpoints and Tier IV thresholds.

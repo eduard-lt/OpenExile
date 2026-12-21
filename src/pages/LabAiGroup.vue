@@ -29,6 +29,10 @@ const shown = ref(false);
 let timer: number | undefined;
 
 const url = computed(() => `http://127.0.0.1:${ai.value.port}/mcp`);
+const codex = computed(() => `[mcp_servers.openexile]
+url = "${url.value}"
+http_headers = { Authorization = "Bearer ${ai.value.token}" }
+tool_timeout_sec = 150`);
 const claudeCode = computed(() => `claude mcp add --transport http openexile ${url.value} --header "Authorization: Bearer ${ai.value.token}"`);
 const desktopJson = computed(() =>
   JSON.stringify(
@@ -104,8 +108,9 @@ onUnmounted(() => window.clearInterval(timer));
     <template #help>
       Lets an AI app on this PC (Claude Desktop, Claude Code, Codex, opencode and others that
       speak MCP) read your builds here and try changes with Path of Building. The AI asks, Path
-      of Building does the maths. It can only add versions, on a new branch unless told
-      otherwise; it never deletes anything and never touches the game.
+      of Building does the maths. AI can create builds, add versions and prepare trade links.
+      For live prices, click Search in OpenExile within 45 seconds. Only the search filters
+      go to the trade site. The AI cannot buy items or contact sellers.
     </template>
 
     <Row label="Allow AI apps on this PC">
@@ -135,6 +140,11 @@ onUnmounted(() => window.clearInterval(timer));
       </Row>
 
       <div class="pad setups">
+        <h3>Codex</h3>
+        <p class="muted">Add this to ~/.codex/config.toml, then restart Codex. Keep the file private.</p>
+        <pre>{{ masked(codex) }}</pre>
+        <button type="button" class="btn btn-sm" @click="copy('codex', codex)">{{ copied === "codex" ? "Copied" : "Copy" }}</button>
+
         <h3>Claude Code</h3>
         <p class="muted">Run this once in a terminal:</p>
         <pre>{{ masked(claudeCode) }}</pre>

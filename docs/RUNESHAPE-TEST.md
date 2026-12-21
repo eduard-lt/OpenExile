@@ -1,6 +1,6 @@
 # Runeshape reward prices test
 
-For the **Runeshape prices** key (default **F2**). One key press takes one
+For the dedicated **Runeshape prices** key (F2 in this setup). One key press takes one
 picture of the game, reads the reward lines and lists their value in the overlay. Nothing
 is sent to the game and the picture is not saved. Write down anything that looks wrong,
 with a screenshot of the game (Windows' own Win+Shift+S) and of the overlay.
@@ -17,17 +17,27 @@ with a screenshot of the game (Windows' own Win+Shift+S) and of the overlay.
 - [ ] The overlay did not show up in the reading (it hides for the picture, then comes
       back).
 
-## 2. Different screens
+## 2. Named skill and support gems
+
+- [ ] With trade searches enabled, point at a level 20 skill and press F2. Check
+      the ask against available listings for that exact level in the selected league.
+      An unlevelled row for the same skill stays separate and shows “any level” on a quote.
+- [ ] Each press checks at most one uncached gem. Other rows say “Unchecked”.
+      Scroll, then press F2 to realign the tags. A previous quote follows its gem
+      for five minutes. The general check key closes the overlay.
+- [ ] Turn trade searches off. No live lookup should run. Restore the original setting.
+- [ ] A trade error or rate limit must not appear as “No listings”.
+
+## 3. Different screens
 
 - [ ] Change the menu (another rune combination) and press again: the list changes.
-- [ ] Press with the menu closed: "No reward lines ... found", with some of the text it
-      saw. Nothing else happens.
+- [ ] Press with the menu closed. The overlay reports that it could not read rewards.
 - [ ] Try the game in **Windowed Fullscreen** and in **Windowed**. If you use
       **Fullscreen**, note whether the app says the picture came out black.
 - [ ] If you play at a resolution above 2560 pixels wide, note whether the lines still
       read correctly.
 
-## 3. Odd cases
+## 4. Odd cases
 
 - [ ] A reward poe2scout has no price for shows "no price" and is never the ivory line.
 - [ ] Move the mouse to pick a reward: the list stays until you press the show/hide key.

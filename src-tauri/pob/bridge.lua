@@ -210,6 +210,7 @@ local function summary()
 			gems[#gems + 1] = {
 				name = (data and data.name) or gem.nameSpec or "?",
 				id = data and data.gameId or nil,
+				artId = data and data.id or nil,
 				support = (data and data.grantedEffect and data.grantedEffect.support) and true or false,
 				level = gem.level,
 				quality = gem.quality,
@@ -337,7 +338,20 @@ local function fromPlanner(req)
 			enabled = "true",
 		} }
 	end
-	for _, skill in ipairs(req.skills or { }) do
+	-- AI plans use display names. Resolve only active gems, without guessing variants.
+	local skills = req.skills or { }
+	for _, name in ipairs(req.activeNames or { }) do
+		local id
+		for _, gem in pairs(build.data.gems) do
+			if gem.name and gem.name:lower() == name:lower() and gem.gameId and gem.grantedEffect and not gem.grantedEffect.support then
+				if id and id ~= gem.gameId then error("Ambiguous active gem: " .. name, 0) end
+				id = gem.gameId
+			end
+		end
+		if not id then error("Unknown active gem: " .. name, 0) end
+		skills[#skills + 1] = { id = id }
+	end
+	for _, skill in ipairs(skills) do
 		local node = { elem = "Skill", attrib = { enabled = "true" } }
 		local active = gemNode(skill.id)
 		if active then
@@ -997,6 +1011,167 @@ function handlers.classes()
 	table.sort(list, function(a, b) return a.name < b.name end)
 	return { classes = list }
 end
+
+-- Each draft owns its XML. A failed operation or another caller using the
+-- shared engine cannot change what the next edit or save starts from.
+local function characterCatalog()
+	local gems, bases, nodes = {}, {}, {}
+	for id, gem in pairs(build.data.gems) do
+		if gem.gameId and gem.name and gem.grantedEffect and not gem.grantedEffect.support then
+			gems[#gems+1] = { id = id, name = gem.name }
+		end
+	end
+	for name, variants in pairs(build.data.itemBasesByName) do
+		local base = variants[1]
+		if base then bases[#bases+1] = { name = name, kind = base.type } end
+	end
+	for id, node in pairs(build.spec.nodes) do
+		if node.x and node.y and node.type ~= "Mastery" then
+			nodes[#nodes+1] = { id = id, name = node.dn or "", kind = node.type,
+				x = node.x, y = node.y, links = node.linkedId, stats = node.sd,
+				icon = node.type == "OnlyImage" and node.activeEffectImage or node.icon,
+				cx = node.group and node.group.x * build.spec.tree.scaleImage,
+				cy = node.group and node.group.y * build.spec.tree.scaleImage,
+				ascendancy = node.ascendancyName,
+				start = SKIP_NODE_TYPES[node.type] or false }
+		end
+	end
+	return { gems = gems, bases = bases, nodes = nodes }
+end
+
+local function gearSlots()
+	local slots = {}
+	for _, slot in ipairs(build.itemsTab.orderedSlots) do
+		if not slot.nodeId and not slot.parentSlot and slot:IsShown() then
+			slots[#slots+1] = { name = slot.slotName, item = slot.selItemId, set = slot.weaponSet }
+		end
+	end
+	return slots
+end
+
+local function equip(req)
+	local tab = build.itemsTab
+	if req.auto and req.raw then
+		local candidate = new("Item"):Item(req.raw)
+		if not candidate.base then error("Unknown item base.", 0) end
+		local best, score = nil, -1
+		for _, option in ipairs(gearSlots()) do
+			if tab:IsItemValidForSlot(candidate, option.name) then
+				local priority = option.name == req.slot and 2 or option.item == 0 and 1 or 0
+				if priority > score then best, score = option.name, priority end
+			end
+		end
+		if not best then error("No compatible equipment slot for this item.", 0) end
+		req.slot = best
+	end
+	local slot = tab.slots[req.slot]
+	if not slot or slot.nodeId or not slot:IsShown() then error("Choose an available slot.", 0) end
+	local item
+	if req.raw then
+		item = new("Item"):Item(req.raw)
+		if not item.base then error("Unknown item base. Copy an item in game or choose a base.", 0) end
+	elseif req.item then
+		item = assert(tab.items[req.item], "Unknown item")
+	end
+	if item then
+		if not tab:IsItemValidForSlot(item, req.slot) then error("This item does not fit " .. req.slot .. ".", 0) end
+		for _, other in ipairs(gearSlots()) do
+			if other.item == item.id and other.name ~= req.slot then
+				error("Unequip this item from " .. other.name .. " first.", 0)
+			end
+		end
+		if not item.id then tab:AddItem(item, true) end
+	end
+	slot:SetSelItemId(item and item.id or 0)
+	tab:PopulateSlots()
+	if item and slot.selItemId ~= item.id then error("Incompatible equipment.", 0) end
+end
+
+local function editSkill(req)
+	local tab = build.skillsTab
+	if req.op == "add_skill" then
+		local gem = build.data.gems[req.gemId]
+		if not gem or not gem.gameId or gem.grantedEffect.support then error("Choose an active gem.", 0) end
+		tab:LoadSkill({ elem = "Skill", attrib = { enabled = "true" },
+			{ elem = "Gem", attrib = { gemId = gem.gameId, level = tostring(tab:ProcessGemLevel(gem) or 1),
+				quality = "0", enabled = "true" } } }, tab.activeSkillSetId)
+		tab:SetActiveSkillSet(tab.activeSkillSetId)
+		if #tab.socketGroupList == 1 then build.mainSocketGroup = 1 end
+		return
+	end
+	local group = groupAt(req.group)
+	if req.op == "skill_set" then
+		if group.forcedBoth or tab:IsSocketGroupWeaponSetLocked(group) then error("Weapon set is fixed.", 0) end
+		group.set1, group.set2, group.set3 = req.set ~= 2, req.set ~= 1, false
+		tab:ProcessSocketGroup(group)
+		return
+	end
+	if req.op == "remove_skill" then
+		table.remove(tab.socketGroupList, req.group)
+		if build.mainSocketGroup >= req.group then build.mainSocketGroup = math.max(1, build.mainSocketGroup - 1) end
+		return
+	end
+	local gem = assert(group.gemList[req.slot], "Unknown gem")
+	if req.level then gem.level = math.min(40, math.max(1, math.floor(req.level))) end
+	if req.quality then gem.quality = math.min(100, math.max(0, math.floor(req.quality))) end
+	if req.enabled ~= nil then gem.enabled = req.enabled end
+	tab:ProcessSocketGroup(group)
+end
+
+function handlers.character(req)
+	if req.xml then handlers.load_xml(req) else handlers.new_build(req) end
+	local tab = build.itemsTab
+	if req.op == "supports" then return listSupports(req) end
+	if req.op == "equip" then
+		equip(req)
+	elseif req.op == "weapon" then
+		assert(req.set == 1 or req.set == 2, "Invalid weapon set")
+		tab.activeItemSet.weaponSet = req.set
+	elseif req.op == "add_skill" or req.op == "remove_skill" or req.op == "gem" or req.op == "skill_set" then
+		editSkill(req)
+	elseif req.op == "alloc" or req.op == "dealloc" then
+		local node = findNode(req.node)
+		if SKIP_NODE_TYPES[node.type] then error("Cannot edit a starting node.", 0) end
+		build.spec.allocMode = (req.set == 1 or req.set == 2) and req.set or 0
+		handlers[req.op](req)
+		if req.op == "alloc" and not node.alloc then error("This path cannot be allocated in the selected set.", 0) end
+	elseif req.op == "set_level" or req.op == "set_main" or req.op == "remove_gem" or req.op == "add_support" then
+		handlers[req.op](req)
+	elseif req.op ~= "open" then
+		error("Unknown character edit.", 0)
+	end
+	local reply = edited()
+	reply.xml = build:SaveDB("code")
+	reply.weapon = tab.activeItemSet.weaponSet
+	reply.calculatedSet = build.calcsTab.mainEnv.weaponSet
+	reply.equippedSlot = req.auto and req.slot or nil
+	reply.skillSets = {}
+	for index, group in ipairs(build.skillsTab.socketGroupList) do
+		reply.skillSets[index] = {
+			set = group.set1 and group.set2 and 0 or group.set1 and 1 or 2,
+			locked = group.forcedBoth or build.skillsTab:IsSocketGroupWeaponSetLocked(group),
+			granted = group.sourceItem ~= nil or group.source == "Default Attack",
+		}
+	end
+	reply.slots = gearSlots()
+	reply.inventory = {}
+	for id, item in pairs(tab.items) do
+		local fits = {}
+		for _, slot in ipairs(reply.slots) do
+			if tab:IsItemValidForSlot(item, slot.name) then fits[#fits+1] = slot.name end
+		end
+		reply.inventory[#reply.inventory+1] = { id = id, name = item.name, raw = item:BuildRaw(), fits = fits,
+			kind = item.base and item.base.type, rarity = item.rarity,
+			baseId = item.base and item.base.id, title = item.title }
+	end
+	reply.costs = {}
+	for id, node in pairs(build.spec.nodes) do
+		if not node.alloc and node.path then reply.costs[tostring(id)] = #node.path end
+	end
+	if req.op == "open" then reply.catalog = characterCatalog() end
+	return reply
+end
+
 
 local ok, err = pcall(newBuild)
 if not ok then

@@ -38,7 +38,17 @@ export interface RoomType {
   checked: boolean;
 }
 
+export const VAULTS = {
+  currency: ["Kishara's Vault", "Currency chests"],
+  lineage: ["Vault of Reverence", "Lineage Support Gem"],
+  augments: ["Jiquani's Vault", "Rune cache"],
+  tablets: ["Tablet Research Vault", "Tablet corruption"],
+  uniques: ["Ancient Reliquary Vault", "Unique item"],
+  extraction: ["Extraction Chamber", "Extraction workbench"],
+};
+
 export type RoomId =
+  | keyof typeof VAULTS
   | "garrison"
   | "commander"
   | "armoury"
@@ -63,7 +73,7 @@ export const WINGS: { id: WingId; name: string; help: string }[] = [
   { id: "forge", name: "Forge", help: "Smithy and Golem Works: item rarity in chests, forging benches. Need power." },
   { id: "flesh", name: "Flesh", help: "Synthflesh Lab and Flesh Surgeon: experience, limb device. The Lab needs power." },
   { id: "arcane", name: "Arcane", help: "Alchemy Lab, Thaumaturge, Corruption and Sacrificial Chamber: rarity, gems, corruption." },
-  { id: "power", name: "Power", help: "Generator: powers rooms in range. Joins only a Path or a Sacrificial Chamber." },
+  { id: "power", name: "Power", help: "Generator: powers rooms in range. Place on a Path. Thaumaturge and Sacrificial Chamber can raise it." },
   { id: "special", name: "Special", help: "Royal Access Chamber, vaults and other rooms the planner does not rate." },
 ];
 
@@ -84,7 +94,7 @@ export type Upgrade =
    * 3). Tier 4 needs both kinds and a third upgrader.
    */
   | { kind: "kinds"; by: RoomId[] }
-  /** One tier above the best neighbour of this type (Tier 1 with none). */
+  /** Matches the highest-tier neighbour of this type (Tier 1 with none). */
   | { kind: "follow"; from: RoomId }
   /** Raised in the game by an action, not by neighbours: the player sets the tier. */
   | { kind: "manual"; how: string }
@@ -150,7 +160,7 @@ export const ROOMS: RoomType[] = [
     connects: ["path"],
     family: "Generator",
     tiers: ["Dynamo", "Shrine of Empowerment", "Solar Nexus", "Infinite Horizon"],
-    effect: "Powers rooms in range",
+    effect: "Powers connected Paths and the rooms they face",
     upgrade: { kind: "kinds", by: ["thaumaturge", "sacrificial"] },
     value: v(0.5, 1, 0.5),
     checked: false,
@@ -220,7 +230,7 @@ export const ROOMS: RoomType[] = [
     family: "Thaumaturge",
     tiers: ["Thaumaturge's Laboratory", "Cuttery", "Cathedral", "Culmination"],
     effect: "Stronger temple rooms; gem cutting and gem corrupting",
-    upgrade: { kind: "count", by: ["sacrificial"], steps: [1, 2, 3] },
+    upgrade: { kind: "follow", from: "sacrificial" },
     value: v(1.5, 1.5, 3),
     checked: false,
   },
@@ -231,7 +241,7 @@ export const ROOMS: RoomType[] = [
     family: "Corruption Chamber",
     tiers: ["Crimson Hall", "Catalyst of Corruption", "Locus of Corruption", "Rapture of Corruption"],
     effect: "Monster modifier chance; Tier 3 destabilises on use",
-    upgrade: { kind: "count", by: ["thaumaturge", "sacrificial"], steps: [1, 2, 3] },
+    upgrade: { kind: "kinds", by: ["thaumaturge", "sacrificial"] },
     value: v(1.5, 1.5, 0.5),
     checked: false,
   },
@@ -263,6 +273,7 @@ export const ROOMS: RoomType[] = [
     wing: "special",
     connects: ["path"],
     family: "Royal Access Chamber",
+    limit: 1,
     tiers: ["Royal Access Chamber"],
     effect: "Opens Atziri's chamber once it is done; placed after killing the Architect",
     upgrade: { kind: "none" },
@@ -270,13 +281,17 @@ export const ROOMS: RoomType[] = [
     value: { loot: 0, xp: 0, craft: 0, balanced: 0, rush: 2 },
     checked: false,
   },
+  ...Object.entries(VAULTS).map(([id, [family, effect]]): RoomType => ({
+    id: id as keyof typeof VAULTS, family, effect, wing: "special", tiers: [family],
+    connects: ["path"], restricted: true, upgrade: { kind: "none" }, checked: false, value: v(0, 0, 0),
+  })),
   {
     id: "other",
     wing: "special",
     connects: ["path"],
     family: "Other room",
     tiers: ["Other room"],
-    effect: "A vault, the Architect or any room the planner does not rate",
+    effect: "Placeholder for an unlisted room",
     upgrade: { kind: "none" },
     value: v(0, 0, 0),
     checked: true,
@@ -301,35 +316,36 @@ export const SHORT: Record<RoomId, string> = {
   sacrificial: "Sac",
   spymaster: "Spy",
   royal: "Royal",
+  currency: "Cur", lineage: "Gem", augments: "Rune", tablets: "Tab", uniques: "Uni", extraction: "Ext",
   other: "Room",
 };
 
 /** How a room gains tiers, in plain words. */
 export function upgradeText(room: RoomType): string {
   const up = room.upgrade;
+  if (room.id === "commander") return "Two adjacent Garrisons or Transcendent Barracks give Tier II. Three give Tier III.";
   const name = (id: RoomId) => ROOM.get(id)!.family;
   switch (up.kind) {
     case "kinds":
       return `Tier 2 with a ${name(up.by[0])} or a ${name(up.by[1])} next to it, Tier 3 with both.`;
     case "follow":
-      return `One tier above the best ${name(up.from)} next to it.`;
+      return `Matches the highest-tier ${name(up.from)} next to it.`;
     case "manual":
       return `Raised by ${up.how}.`;
     case "none":
       return "Does not gain tiers.";
     case "count": {
-      const parts: string[] = [];
-      if (up.by.length) parts.push(`${up.by.map(name).join(" or ")} next to it`);
-      if (up.power) parts.push(`Generator powering it (up to ${up.power})`);
-      const what = parts.join(" or ");
-      if (up.steps[0] > 1) return `Tier 2 with ${up.steps[0]} ${what}, Tier 3 with ${up.steps[1]}.`;
-      return `One tier per ${what}.`;
+      const sources = [];
+      if (up.by.length) sources.push("Each adjacent " + up.by.map(name).join(" or ") + " adds one tier.");
+      if (up.power) sources.push(up.power === 1 ? "A powered Path adds one tier, once." : "Each Generator reaching this room adds one tier, up to two.");
+      return sources.join(" ");
     }
   }
 }
 
 /** What a room may be placed next to, in plain words. */
 export function joinsText(room: RoomType): string {
+  if (room.restricted) return "Place on a green Architect reward tile. Connect by Path later.";
   const names = room.connects.map((link) => (link === "path" ? "Path" : ROOM.get(link)!.family));
   return names.join(", ");
 }
@@ -391,7 +407,7 @@ export const CLASHES: Clash[] = [{ room: "garrison", a: "spymaster", b: "command
 
 /**
  * Two rooms are joined (monsters and players walk through) when either lists the other in
- * `connects`, or when one is a Generator and the other uses power or raises it.
+ * `connects`, or when one is a Generator and the other raises it.
  */
 export function linked(a: Link, b: Link): boolean {
   if (a === "path" || b === "path") return true;
@@ -399,15 +415,15 @@ export function linked(a: Link, b: Link): boolean {
   if (a === "generator" || b === "generator") {
     const other = ROOM.get(a === "generator" ? b : a)!;
     const up = ROOM.get("generator")!.upgrade;
-    return !!other.needsPower || (up.kind === "kinds" && up.by.includes(other.id));
+    return up.kind === "kinds" && up.by.includes(other.id);
   }
   return false;
 }
 
 /** A Garrison next to one of these becomes another kind of barracks. */
-export const GARRISON_TURNS: { near: RoomId; into: string }[] = [
-  { near: "synthflesh", into: "Transcendent Barracks" },
-  { near: "spymaster", into: "Legion Barracks" },
+export const GARRISON_TURNS: { near: RoomId; into: string; tiers: string[]; upgrade: Upgrade }[] = [
+  { near: "synthflesh", into: "Transcendent Barracks", tiers: ["Guardhouse", "Steelflesh Quarters", "Collective Legion", "Chamber of the Perfected"], upgrade: { kind: "count", by: ["synthflesh"], power: 1, steps: [1, 2, 3] } },
+  { near: "spymaster", into: "Legion Barracks", tiers: ["Guardhouse", "Viper's Loyals", "Elite Legion", "Unmatched Legionnaires"], upgrade: { kind: "kinds", by: ["armoury", "spymaster"] } },
 ];
 
 /** Generator reach by Generator tier, in steps along the grid (across plus up). */
@@ -429,24 +445,38 @@ export const ARTERIES_BONUS = 0.2;
 /** How much each tier is worth against Tier 1. Tier 3 unlocks most room devices. */
 export const TIER_WORTH = [1, 2.2, 3.6, 4.5];
 
-/** Rules the owner should check in the game. Shown on the page. */
-export const TO_CHECK: string[] = [
-  "Room Cards show the Tier 1 name (Guardhouse is a Garrison, Bronzeworks a Smithy, Dynamo a Generator, Altar of Sacrifice a Sacrificial Chamber).",
-  "A Path may only go next to a Path or the Entrance.",
-  "Path cards come as a crossing and as straight Paths one way or the other, and a Path joins only on its open sides. The owner's cards show a crossing and a straight Path (2026-12-19). Can the straight one be turned when placed?",
-  "A room may only go next to a joined room it connects to, or a Path. For example a Commander's Chamber joins only a Garrison or a Path, a Dynamo only a Path.",
-  "Garrison: Tier 2 with a Commander or an Armoury next to it, Tier 3 with both.",
-  "Commander needs 2 Garrisons next to it for Tier 2 and 3 for Tier 3.",
-  "Armoury: Tier 2 with a Smithy or an Alchemy Lab next to it, Tier 3 with both.",
-  "Generator: Tier 2 with a Thaumaturge or a Sacrificial Chamber next to it, Tier 3 with both.",
-  "Smithy gains a tier per Golem Works next to it, plus one for Generator power (only one counts); Golem Works one per Generator powering it, up to 2.",
-  "Synthflesh Lab gains a tier per Flesh Surgeon next to it, plus one for Generator power (only one counts).",
-  "Owner's board (2026-12-19): the Bronzeworks behind a straight Path got no power. Explained by Path shapes and power along corridors; check it stays right on other boards.",
-  "Flesh Surgeon is one tier above the best Synthflesh Lab next to it.",
-  "Thaumaturge gains a tier per Sacrificial Chamber next to it, though only one Sacrificial Chamber is allowed.",
-  "Generator reach is 3, 4 and 5 tiles at Tier 1, 2 and 3, counted along joined tiles (power follows the corridors).",
-  "Not allowed next to one room: a Garrison with 2 Armouries, 2 Synthflesh Labs, 2 Spymasters, or a Spymaster and a Commander; an Armoury with 2 Alchemy Labs; a Corruption Chamber with 2 Thaumaturges. Only one Sacrificial Chamber.",
-  "Sacrifice Room card (from the Sacrificial Chamber): the planner lets it take any dead end (room or Path joined to one tile), as the game lit them green on the owner's Console, and raises the Sacrificial Chamber one tier. Check the tier really goes up by one.",
-  "Where Atziri and the Architect sit on your console, and whether the Royal Access Chamber joins only a Path.",
-  "What is needed for Tier 4 after the Temple Atlas passive (the planner guesses one more neighbour).",
+/** Assumptions kept separate from the in-game glossary rules. */
+export const TO_CHECK = [
+  "Generator range is estimated at 3, 4, 5 and 6 steps, counting the receiving room. The fourth range is extrapolated.",
+  "Copy each Path exactly as shown. The planner uses matching exits and assumes a new Path needs another Path or the Entrance.",
+  "Crowding limits, special room connections and the extra neighbours needed for Tier IV are estimates. Set the observed tier in the inspector if it differs.",
+  "Sacrifice Room targets connected dead ends. Protected rooms are excluded from suggestions. Check the highlighted targets in the game.",
+  "Scores compare layouts for your goal. They do not predict drops, room loss or random rewards.",
 ];
+
+// Base values per room, before duplicate-room penalties, Atlas and effect modifiers.
+// https://poe2db.tw/us/Atziris_Temple
+const standard = [10, 25, 35, 40];
+const chest = [15, 30, 45, 50];
+const effect = [8, 15, 22, 25];
+const baseMods: Partial<Record<RoomId, [string, number[]]>> = {
+  garrison: ["monster packs", [8, 12, 16, 20]],
+  commander: ["rare monster effectiveness", standard],
+  armoury: ["humanoid effectiveness", standard],
+  generator: ["construct effectiveness", standard],
+  smithy: ["more chest item rarity", chest],
+  sacrificial: ["rare chests", chest],
+  synthflesh: ["monster experience", [10, 20, 30, 35]],
+  surgeon: ["unique monster effectiveness", [10, 20, 30, 35]],
+  alchemy: ["monster drop rarity", standard],
+  golem: ["Spymaster effect", effect],
+  spymaster: ["Golem Works effect", effect],
+  thaumaturge: ["temple room effect", effect],
+  corruption: ["rare modifier chance", standard],
+};
+
+export function roomModifier(room: RoomId, tier: number, becomes?: string) {
+  if (becomes) return "+" + standard[tier-1] + "% " + (becomes === "Legion Barracks" ? "rare" : "magic") + " packs";
+  const mod = baseMods[room];
+  return mod ? "+" + mod[1][tier-1] + "% " + mod[0] : "";
+}

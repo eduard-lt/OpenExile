@@ -1,11 +1,12 @@
 // Build lab, step 4: the AI connection's tools, carried out in the main window. The local
 // MCP server (src-tauri/src/mcp_server.rs) sends each call as the `mcp://call` event; this
 // file runs it with the same engine commands the Build lab page uses and answers through
-// `mcp_reply`. Tools only read builds and try changes; save_proposal adds a version (on a
+// `mcp_reply`. create_build starts a plan and save_proposal adds a version (on a
 // new branch by default). Nothing is ever deleted, and nothing here touches the game.
+import { shallowRef } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { branchFrom, commit, compare, findVersion, modelWarnings, newId, readBuild, writeBuild, type LabBuild, type Snapshot, type Summary, type Version, type VersionSource } from "./history.ts";
+import { branchFrom, commit, compare, findVersion, modelWarnings, newId, readBuild, startBuild, writeBuild, type LabBuild, type Snapshot, type Summary, type Version, type VersionSource } from "./history.ts";
 import { freeBranchName, GOALS, makeGoal, type PassivePick, type RemovedPick, type SupportSwap } from "./explore.ts";
 import { detail, findGem, findSkill, overview, pickByName, statChanges, versionView } from "./mcp-view.ts";
 
@@ -310,7 +311,52 @@ async function compareVersions(args: Args) {
   return { ...result, stats: statChanges(from.stats, to.stats), to_version: versionView(to) };
 }
 
+async function createBuild(args: Args) {
+  if (editingInLab) throw new Error("Save or cancel the current Build lab edit first.");
+  const name = text(args.name);
+  const ascendancy = text(args.class);
+  const level = args.level ?? 1;
+  const skills = args.skills ?? [];
+  if (!name || name.length > 100 || !ascendancy) throw new Error("Give a build name (up to 100 characters) and a class or ascendancy.");
+  if (typeof level !== "number" || !Number.isInteger(level) || level < 1 || level > 100) throw new Error("Level must be 1 to 100.");
+  if (!Array.isArray(skills) || skills.length > 12 || skills.some((s) => !text(s))) throw new Error("Give up to 12 active skill names.");
+  const reply = await invoke<EngineReply>("pob_from_planner", { request: { name, ascendancy, level, activeNames: skills.map(text) } });
+  if (skills.length && reply.summary?.skills.length !== skills.length) throw new Error("PoB could not load every skill. No build was saved.");
+  const xml = await invoke<string>("pob_save_xml");
+  const id = newId();
+  const version = newId();
+  const build = startBuild(id, name, Date.now(), snapshot(reply), version, "ai", "AI build plan");
+  await invoke("lab_write_xml", { id, version, xml });
+  await invoke("lab_write", { id, json: writeBuild(build) });
+  window.dispatchEvent(new Event(LAB_CHANGED));
+  return detail(build, build.current);
+}
+
+export const pendingMarket = shallowRef<{ label: string; decide: (approved: boolean) => void }>();
+
+async function searchMarket({ live, ...args }: Args) {
+  const preview = await invoke<{ league: string; url: string; live_available: boolean }>("mcp_market", { args, approved: false });
+  if (live !== true || !preview.live_available) return preview;
+  // Only an explicit click sends a search. A hidden window or timeout returns the link.
+  const approved = await new Promise<boolean>((resolve) => {
+    const decide = (ok: boolean) => {
+      clearTimeout(timer);
+      pendingMarket.value = undefined;
+      resolve(ok);
+    };
+    const timer = window.setTimeout(() => decide(false), 45_000);
+    const filters = Array.isArray(args.mods) ? args.mods.map((m) => [m.text, m.min != null ? "min " + m.min : "", m.max != null ? "max " + m.max : ""].filter(Boolean).join(" ")) : [];
+    const budget = args.max_price ? "up to " + args.max_price + " " + args.currency : "";
+    const label = [args.item, preview.league, args.listing ?? "available", ...filters, budget].filter(Boolean).join(" · ");
+    pendingMarket.value = { label, decide };
+  });
+  return approved ? invoke("mcp_market", { args, approved: true }) : preview;
+}
+
 const TOOLS: Record<string, (args: Args) => Promise<unknown>> = {
+  list_classes: async () => invoke("pob_classes"),
+  create_build: createBuild,
+  search_market: searchMarket,
   list_builds: async () => ({ builds: (await allBuilds()).map(overview) }),
   get_build: async (args) => {
     const build = await getBuild(args);

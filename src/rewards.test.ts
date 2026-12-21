@@ -27,6 +27,7 @@ function reward(read: string, quantity: number, eachPrice: number | null, item: 
 test("shows the total, in divines once worth one", () => {
   assert.equal(total(reward("3x Greater Orb of Augmentation", 3, 0.64), prices), "1.92 ex");
   assert.equal(total(reward("1x Uncut Spirit Gem (Level 20)", 1, 411.52), prices), "1.18 div");
+  assert.equal(total({ ...reward("1x Skyfall", 1, null), tradeLabel: "3 div" }, prices), "3 div");
   assert.equal(total(reward("1x Something New", 1, null), prices), "no price");
 });
 

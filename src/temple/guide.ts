@@ -67,9 +67,9 @@ export const CHAPTERS: GuideChapter[] = [
       {
         title: "Rooms must join the road",
         text: [
-          "A card can only go next to something that is already joined to the Entrance, and only next to a room it may join. A Path joins only other Paths. A Commander's Chamber joins only a Garrison or a Path. A Dynamo joins only a Path.",
-          "Paths come in shapes: a crossing, or a straight corridor one way or the other. A Path only joins on its open sides, so a straight Path beside a room does not join it.",
-          "On the board here, tiles with a dotted edge are where at least one card can go. The planner only offers tiles the game allows.",
+          "New cards need an open connection to the Entrance network. Extend Paths from Paths or the Entrance. A Commander can also join a Garrison. Place a Dynamo beside a Path exit.",
+          "Match the exits on each card. Straight sections, bends, forks and crossings have distinct orientations. A closed side blocks the route.",
+          "In Board mode, green outlines suggest where the selected card fits. You can copy a layout in any order. In Cards, select a card in your hand to see its available targets.",
         ],
         shows: "board",
       },
@@ -77,7 +77,7 @@ export const CHAPTERS: GuideChapter[] = [
         title: "Neighbours raise tiers",
         text: [
           "Most rooms gain a tier from the right neighbours. A Garrison with a Commander or an Armoury beside it is Tier 2, with both it is Tier 3. Tier 3 opens most room devices, such as the forge or the gem bench.",
-          "Some rooms need power from a Generator. Power runs along the corridors, so reach is counted in joined tiles, not straight distance, and it grows with the Generator's tier.",
+          "Generators send power along connected Paths. An open exit can supply a Smithy, Golem Works, Synthflesh Lab or Transcendent Barracks. Rooms do not relay power.",
         ],
         points: [
           "Hold Alt on the Console in the game to see what each room upgrades.",
@@ -95,14 +95,16 @@ export const CHAPTERS: GuideChapter[] = [
       {
         title: "The temple destabilises",
         text: [
-          "When a run ends, some rooms are removed: the temple destabilises. More rooms go when you leave without finishing, when you kill the Architect, and when you kill Atziri (about a third of the rooms).",
-          "Doing all of those in one run removes most of the temple, close to a reset. Since patch 0.5, a room whose loss would cut the temple in two turns into a Path instead.",
+          "Destabilisation can remove rooms at the end of a run. Killing the Architect or Atziri increases losses.",
+          "A room that would disconnect the temple can turn into a Path instead. Update the board to match what survived.",
         ],
       },
       {
         title: "Medallions",
         text: [
-          "Medallions drop in the temple. They can reroll your cards, raise a room's tier, or lock a room so it is not removed.",
+          "Use Record drop above the board to track up to six medallions. Select Quipolatl or Juatalotli and click a highlighted room to preview the upgrade or protection. Apply it before opening the temple.",
+          "For Uromoti, pick the room printed on the medallion. Click a green tile to place it immediately or use Add to hand to plan it with your other cards.",
+          "Set Total placements this kill to the number allowed by the console. Use Estazunti only if the extra placement is not yet included in that total.",
           "The Sacrificial Chamber grants Sacrifice Room cards. Play it on any dead end of the temple (a room or Path joined to one tile only; the game lights them green): that tile is removed and the Chamber gains a tier. Pick the dead end you miss least.",
           "Save a lock for the room that matters most, for example the one that joins your road to Atziri, or a Tier 3 Corruption Chamber.",
         ],
@@ -110,10 +112,10 @@ export const CHAPTERS: GuideChapter[] = [
       {
         title: "The Architect",
         text: [
-          "The Architect sits somewhere on the board and moves after each kill. Clearing enough rooms opens the way to him. Killing him removes more rooms, but always gives a Medallion and a restricted room card.",
-          "Restricted rooms, such as the Royal Access Chamber, can only be placed after an Architect kill and stay until you complete them.",
+          "Choose Architect defeated. Enter a reward, then mark the green squares shown for that card. Each of the six offers can have different targets. A second copy can go in its own slot.",
+          "Restricted rooms such as Royal Access Chamber can destabilise once accessible. Complete Royal Access to unlock Atziri.",
         ],
-        points: ["Mark the Architect on the board here, so the planner can lead the road to him."],
+        points: ["Gold dots estimate a Path route. Use New kill to clear the offers for the next Architect without removing placed rooms."],
         shows: "board",
       },
     ],
@@ -143,14 +145,14 @@ export const CHAPTERS: GuideChapter[] = [
         title: "Run A: the Architect",
         text: [
           "Clear the rooms you need to open the way to the Architect (the game shows how many, for example 7). Kill him.",
-          "Place the Royal Access Chamber he gives you one step off the road, so the next run can join it easily.",
+          "If Royal Access is offered, compare the highlighted tiles for both a short connection and proximity to Atziri’s door.",
         ],
       },
       {
         title: "Run B: Atziri",
         text: [
           "Join the road to the Royal Access Chamber and to Atziri's door. Clear the rooms the Access Chamber asks for, kill the Architect again and place the next Royal Access Chamber, then kill Atziri.",
-          "Done this way, Atziri dies about every second run.",
+          "This is a routing strategy. Timing depends on your draws and which rooms survive.",
         ],
         points: ["Lock the room that joins the road to Atziri if you have a Medallion for it."],
       },
@@ -177,14 +179,14 @@ export const CHAPTERS: GuideChapter[] = [
       },
       {
         title: "2. Add your Room Cards",
-        text: ["Click each card you hold, by the name printed on the card, and pick a goal."],
+        text: ["Switch to Cards and choose a goal. Add each card by its printed name or Path shape."],
         shows: "cards",
       },
       {
         title: "3. Place them in order",
         text: [
-          "The numbered ivory tiles are the plan. Place the cards in the game in that order, then press \"I placed them\" to put them on this board for next time.",
-          "Each step says why it was picked. The rules come from guides and may be off after a patch; the list at the bottom says what to check in the game.",
+          "The numbered tiles show the proposed order. Click the glowing tile or Apply next move to record one placement. Apply all moves keeps unplaced cards in hand.",
+          "To choose your own placement, select a card in your hand and click a highlighted tile. Undo restores the previous layout and hand.",
         ],
         shows: "plan",
       },

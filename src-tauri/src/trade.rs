@@ -25,9 +25,9 @@ pub struct Data {
 
 pub struct Index {
     /// (kind, text) to id, where the kind is the id's group ("explicit", "implicit", ...).
-    stats: HashMap<(String, String), String>,
-    bases: Vec<String>,
-    uniques: Vec<(String, String)>,
+    pub(crate) stats: HashMap<(String, String), String>,
+    pub(crate) bases: Vec<String>,
+    pub(crate) uniques: Vec<(String, String)>,
 }
 
 impl Index {
@@ -159,7 +159,7 @@ pub struct Filters {
 }
 
 /// The listing choices the trade site knows; anything else is searched as "online".
-const LISTING: [&str; 4] = ["securable", "available", "online", "any"];
+pub(crate) const LISTING: [&str; 4] = ["securable", "available", "online", "any"];
 const LISTED: [&str; 6] = ["1day", "3days", "1week", "2weeks", "1month", "2months"];
 
 /// Mirrors `Search` in src/price-check.ts.

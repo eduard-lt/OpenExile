@@ -23,6 +23,11 @@ pub struct TextLine {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Reward {
+    /// Named gem and its row centre, used for one trade check per key press.
+    #[serde(skip)]
+    pub gem: Option<(String, f32)>,
+    /// Trade quotes stay in the seller's currency, separate from Scout estimates.
+    pub trade_label: Option<String>,
     /// The line as read, such as "3x Regal Orb".
     pub read: String,
     pub quantity: u32,
@@ -71,10 +76,35 @@ fn digit(c: char) -> Option<char> {
     }
 }
 
+/// Skill and support recipes have no stack count. Keep the level in the lookup
+/// name so a level 20 skill cannot inherit the price of an unlevelled gem.
+fn gem_name(text: &str) -> Option<String> {
+    let (label, name) = text.split_once(':')?;
+    let name = name.trim();
+    if !name.starts_with(char::is_alphabetic) || name.contains(':') {
+        return None;
+    }
+    // Rune icons on the same row can add stray words before the label.
+    let label = label.to_ascii_lowercase();
+    let words: Vec<_> = label.split_whitespace().collect();
+    match words.as_slice() {
+        [.., "skill" | "support"] => Some(name.to_owned()),
+        [.., "skill" | "support", "level", level] => {
+            let level = level.parse::<u8>().ok().filter(|n| *n > 0)?;
+            Some(format!("{name} (Level {level})"))
+        }
+        _ => None,
+    }
+}
+
 /// "3x Greater Orb of Augmentation" gives (3, "Greater Orb of Augmentation"). The count
 /// may be read as "lx" or "3 x", and stray marks before it (the rune pictures on the
-/// same row) are skipped. `None` for a line with no "Nx Name".
+/// same row) are skipped. Skill and support rows represent one gem each.
 pub fn parse_line(text: &str) -> Option<(u32, String)> {
+    gem_name(text).map(|name| (1, name)).or_else(|| stack(text))
+}
+
+fn stack(text: &str) -> Option<(u32, String)> {
     let chars: Vec<char> = text.chars().collect();
     for start in 0..chars.len() {
         // The count starts a word.
@@ -175,17 +205,28 @@ pub fn find<'a>(name: &str, items: &'a [ScoutAnyItem]) -> Option<&'a ScoutAnyIte
 }
 
 /// Every reward line found in the text, in screen order (top to bottom), priced. The most
-/// valuable one is marked `best`. Lines that are not "Nx Name" are left out.
+/// valuable one is marked `best`. Unpriced rows still anchor a tag beside the menu.
 pub fn rewards(lines: &[TextLine], items: &[ScoutAnyItem]) -> Vec<Reward> {
     let mut sorted: Vec<&TextLine> = lines.iter().collect();
     sorted.sort_by(|a, b| a.y.total_cmp(&b.y));
     let mut found: Vec<Reward> = sorted
         .into_iter()
         .filter_map(|line| {
-            let (quantity, name) = parse_line(&line.text)?;
-            let item = find(&name, items);
+            // Avoid fuzzy matches to unrelated currency or gear for named skills.
+            let (quantity, name, item, gem) = if let Some(name) = gem_name(&line.text) {
+                let wanted = fold(&name);
+                let item = items.iter().find(|item| fold(&item.text) == wanted);
+                let gem = Some((name.clone(), line.y + line.height / 2.0));
+                (1, name, item, gem)
+            } else {
+                let (quantity, name) = stack(&line.text)?;
+                let item = find(&name, items);
+                (quantity, name, item, None)
+            };
             let each = item.map(|item| item.current_price).filter(|p| *p > 0.0);
             Some(Reward {
+                gem,
+                trade_label: None,
                 read: format!("{quantity}x {name}"),
                 quantity,
                 item: item.map(|item| item.text.clone()),
@@ -263,6 +304,39 @@ mod tests {
             parse_line("1x Uncut Spirit Gem (Level 19)"),
             Some((1, "Uncut Spirit Gem (Level 19)".into()))
         );
+    }
+
+    #[test]
+    fn reads_skill_and_support_rows_in_screen_order() {
+        let lines = [
+            line("Skill Level 20: Skyfall", 402.0),
+            line("Skill Level 20: Triskelion Cascade", 564.0),
+            line("Skill Level 20: Runic Reprieve", 726.0),
+            line("Skill Level 20: Leylines", 888.0),
+            line("Skill Level 20: Animus Exchange", 1050.0),
+            line("Support: Healing Runes", 1138.0),
+            line("Skill: Skyfall", 1233.0),
+            line("Skill: Triskelion Cascade", 1328.0),
+        ];
+        let prices = [
+            item(1, "Skyfall", 2.0),
+            item(2, "Skyfall (Level 19)", 12.0),
+            item(3, "Healing Runes", 3.0),
+            item(4, "Leylines (Level 20)", 5.0),
+        ];
+        let found = rewards(&lines, &prices);
+        assert_eq!(found.len(), 8);
+        assert!(found.iter().all(|r| r.quantity == 1));
+        assert_eq!(found[0].read, "1x Skyfall (Level 20)");
+        assert_eq!(found[0].total, None);
+        assert!(found[3].best);
+        assert_eq!(found[5].total, Some(3.0));
+        assert_eq!(found[6].total, Some(2.0));
+        assert_eq!(found[7].read, "1x Triskelion Cascade");
+        assert_eq!(parse_line("ft 1% SKILL : Skyfall"), Some((1, "Skyfall".into())));
+        assert_eq!(parse_line("Skill Level: 20"), None);
+        assert_eq!(parse_line("Skill Level 20:"), None);
+        assert_eq!(parse_line("Level 20: Skyfall"), None);
     }
 
     #[test]

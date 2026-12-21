@@ -5,6 +5,7 @@ compile_error!("OpenExile currently supports Windows only.");
 
 mod build_lab;
 mod build_lab_store;
+mod mcp_market;
 mod mcp_protocol;
 mod mcp_server;
 mod build_planner;
@@ -33,6 +34,7 @@ mod price_window;
 mod rewards;
 mod ritual;
 mod runeshape;
+mod runeshape_trade;
 mod screen;
 mod scroll;
 mod settings;
@@ -229,6 +231,7 @@ pub fn run() {
             build_lab::lab_folder,
             build_lab::lab_resolve,
             build_lab::lab_code,
+            mcp_market::mcp_market,
             mcp_server::mcp_reply,
             mcp_server::mcp_status,
             build_planner::build_planner_files,

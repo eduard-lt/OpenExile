@@ -1,10 +1,12 @@
+<script lang="ts">
+// Keep the draft across sidebar navigation until the window closes.
+interface Draft { base: Version; reply: Character; catalog: Catalog; changes: string[] }
+let suspended: { id: string; branch: string; draft: Draft; undo: Character[]; note: string } | undefined;
+</script>
+
 <script setup lang="ts">
-// Build lab, step 1 (docs/PLAN.md, "Build lab"): builds with a history like git. Import a
-// Path of Building code, a share link or a guide from the Build tracker; save new versions
-// with a note; try ideas on branches; compare any two versions with Path of Building's
-// numbers. Scores per version and the explorer come in the next steps.
 import { invoke } from "@tauri-apps/api/core";
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 import { parseBuild } from "../build/build-file.ts";
 import { loadLibrary, STORE } from "../build/tracker.ts";
 import {
@@ -50,7 +52,9 @@ import {
   type SupportSwap,
 } from "../lab/explore.ts";
 import { LAB_CHANGED, setLabEditing } from "../lab/mcp-tools.ts";
-import type { PobStatus } from "../planner/engine.ts";
+import CharacterEditor from "./CharacterEditor.vue";
+import { character, type Character, type Catalog } from "../lab/character.ts";
+import type { ClassInfo, PobStatus } from "../planner/engine.ts";
 import type { Settings } from "../settings.ts";
 import LabAiGroup from "./LabAiGroup.vue";
 import ConfirmButton from "../ui/ConfirmButton.vue";
@@ -464,101 +468,54 @@ function useSwap(swap: SupportSwap, onBranch: boolean) {
   });
 }
 
-// ---- Editing (step 2): changes made in the engine, saved as one version ----
-
-interface PassiveHit {
-  id: number;
-  name: string;
-  kind: string;
-  allocated: boolean;
-  cost?: number;
-  stats?: string[];
-}
-
-const editing = ref<{ versionId: string; base: Version; reply: EngineReply; changes: string[] }>();
-const editLevel = ref(1);
-const supportLists = ref<Record<number, { id: string; name: string; lineage?: boolean }[]>>({});
-const supportPick = ref<Record<number, string>>({});
-const passiveSearch = ref("");
-const passiveHits = ref<PassiveHit[]>([]);
+const classes = ref<ClassInfo[]>([]);
+const chosen = ref("");
+const asc = ref("");
+const editing = shallowRef<Draft>();
+const undo = shallowRef<Character[]>([]);
 const editNote = ref("");
 
-watch(selectedId, () => (editing.value = undefined));
-// The AI connection waits while the player edits, so it does not swap the build under them.
 watch(editing, (e) => setLabEditing(!!e), { immediate: true });
 
-function startEditing() {
-  passiveResult.value = undefined;
-  supportResult.value = undefined;
-  void run("Opening the version in Path of Building…", async () => {
-    const v = head.value;
-    const b = build.value;
-    if (!v || !b) return;
-    const xml = await invoke<string>("lab_read_xml", { id: b.id, version: v.id });
-    const reply = await invoke<EngineReply>("pob_load_xml", { xml });
-    editing.value = { versionId: v.id, base: v, reply, changes: [] };
-    editLevel.value = reply.level ?? v.level ?? 1;
-    supportLists.value = {};
-    supportPick.value = {};
-    passiveHits.value = [];
+function startEditing(blank = false) {
+  void run("Opening character…", async () => {
+    let v = head.value;
+    const xml = blank ? undefined : await invoke<string>("lab_read_xml", { id: build.value!.id, version: v!.id });
+    const { catalog, ...reply } = await character<Character & { catalog: Catalog }>("open", xml,
+      blank ? { class: chosen.value, ascendancy: asc.value || undefined } : {});
+    if (blank) {
+      const id = newId();
+      const vid = newId();
+      await invoke("lab_write_xml", { id, version: vid, xml: reply.xml });
+      const next = startBuild(id, importName.value.trim() || defaultName(reply), Date.now(), snapshot(reply), vid, "blank", "Created character");
+      await save(next);
+      v = headVersion(next);
+      importName.value = "";
+    }
+    passiveResult.value = undefined;
+    supportResult.value = undefined;
+    editing.value = { base: v!, reply, catalog, changes: [] };
+    undo.value = [];
     editNote.value = "";
   });
 }
 
-async function edit(action: string, args: Record<string, unknown>, change: string) {
+function edit(op: string, args: Record<string, unknown>, change: string) {
   const e = editing.value;
-  if (!e) return;
-  await run("Calculating…", async () => {
-    const reply = await invoke<EngineReply>("pob_edit", { action, args });
+  if (!e || working.value) return;
+  void run("Calculating…", async () => {
+    const reply = await character(op, e.reply.xml, args);
+    undo.value = [...undo.value.slice(-29), e.reply];
     editing.value = { ...e, reply, changes: [...e.changes, change] };
-    supportLists.value = {};
-    if (passiveSearch.value.trim().length >= 2) await searchPassives();
   });
 }
 
-function setLevel() {
-  const level = Math.max(1, Math.min(100, Math.round(editLevel.value)));
-  void edit("set_level", { level }, `level ${level}`);
-}
-
-function setMainSkill(group: number, name: string) {
-  void edit("set_main", { group }, `main skill ${name}`);
-}
-
-function removeGem(group: number, slot: number, name: string) {
-  void edit("remove_gem", { group, slot }, `removed ${name}`);
-}
-
-async function loadSupports(group: number) {
-  await run("", async () => {
-    const reply = await invoke<{ supports: { id: string; name: string; lineage?: boolean }[] }>("pob_edit", { action: "list_supports", args: { group } });
-    supportLists.value = { ...supportLists.value, [group]: reply.supports };
-    supportPick.value = { ...supportPick.value, [group]: reply.supports[0]?.id ?? "" };
-  });
-}
-
-function addSupport(group: number) {
-  const id = supportPick.value[group];
-  const gem = supportLists.value[group]?.find((g) => g.id === id);
-  if (gem) void edit("add_support", { group, gemId: gem.id }, `added ${gem.name}`);
-}
-
-async function searchPassives() {
-  const text = passiveSearch.value.trim();
-  if (text.length < 2) {
-    passiveHits.value = [];
-    return;
-  }
-  const reply = await invoke<{ passives: PassiveHit[] }>("pob_edit", { action: "search_passives", args: { text } });
-  passiveHits.value = reply.passives;
-}
-
-function takePassive(hit: PassiveHit) {
-  void edit("alloc", { node: hit.id }, `took ${hit.name}`);
-}
-
-function dropPassive(hit: PassiveHit) {
-  void edit("dealloc", { node: hit.id }, `removed ${hit.name}`);
+function undoEdit() {
+  const e = editing.value;
+  const reply = undo.value.at(-1);
+  if (!e || !reply) return;
+  undo.value = undo.value.slice(0, -1);
+  editing.value = { ...e, reply, changes: e.changes.slice(0, -1) };
 }
 
 function saveEdits(onBranch: boolean) {
@@ -566,7 +523,7 @@ function saveEdits(onBranch: boolean) {
   let b = build.value;
   if (!e || !b || !e.changes.length) return;
   void run("Saving…", async () => {
-    const xml = await invoke<string>("pob_save_xml");
+    const xml = e.reply.xml;
     if (onBranch) b = branchFrom(b!, freeBranchName(Object.keys(b!.branches), "edit"), undefined, Date.now());
     const vid = newId();
     await invoke("lab_write_xml", { id: b!.id, version: vid, xml });
@@ -575,13 +532,6 @@ function saveEdits(onBranch: boolean) {
     editing.value = undefined;
   });
 }
-
-const editStats = computed(() => {
-  const e = editing.value;
-  if (!e) return [];
-  const now = { ...e.base, stats: e.reply.stats, summary: e.reply.summary } as Version;
-  return compare(e.base, now).stats.filter((s) => ["CombinedDPS", "FullDPS", "TotalEHP", "Life"].includes(s.key));
-});
 
 const staleResult = computed(
   () =>
@@ -594,6 +544,9 @@ const reload = () => void load().catch((reason) => (error.value = String(reason)
 
 onUnmounted(() => {
   window.removeEventListener(LAB_CHANGED, reload);
+  if (editing.value && build.value) {
+    suspended = { id: build.value.id, branch: build.value.current, draft: editing.value, undo: undo.value, note: editNote.value };
+  }
   setLabEditing(false);
 });
 
@@ -603,6 +556,17 @@ onMounted(async () => {
     pob.value = await invoke<PobStatus>("pob_status");
     folder.value = await invoke<string>("lab_folder");
     await load();
+    if (suspended && builds.value.some(b => b.id === suspended?.id && b.current === suspended.branch && headVersion(b)?.id === suspended.draft.base.id)) {
+      selectedId.value = suspended.id;
+      editing.value = suspended.draft;
+      undo.value = suspended.undo;
+      editNote.value = suspended.note;
+    }
+    suspended = undefined;
+    if (engineReady.value) {
+      classes.value = (await invoke<{ classes: ClassInfo[] }>("pob_classes")).classes;
+      chosen.value = classes.value[0]?.name ?? "";
+    }
   } catch (reason) {
     error.value = String(reason);
   }
@@ -610,9 +574,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PageHeader title="Build lab">
-    Keep every version of a build with a note, try ideas on branches, and compare any two
-    versions with Path of Building's numbers. Like git, for builds.
+  <PageHeader v-if="!editing" title="Build lab">
+    Create a character or import a build. Try changes with Path of Building and save the versions you want to keep.
   </PageHeader>
 
   <div class="notices">
@@ -626,14 +589,43 @@ onMounted(async () => {
     <p v-if="working" class="muted" role="status">{{ working }}</p>
   </div>
 
-  <Group id="lab-new" title="Add a build">
-    <template #help>From Path of Building, a share link, or a guide you added to the Build tracker.</template>
-
+  <Group v-if="editing && build" id="lab-edit" :title="build.name">
+    <template #help>{{ editing.reply.ascendancy || editing.reply.class }} · {{ build.current }} · Draft compared with your saved version</template>
+    <template #actions>
+      <button class="btn" :disabled="!!working || !undo.length" @click="undoEdit">Undo</button>
+      <button class="btn btn-quiet" :disabled="!!working" @click="editing = undefined">Discard draft</button>
+    </template>
+    <CharacterEditor :draft="editing.reply" :catalog="editing.catalog" :base="editing.base" :busy="!!working" :copy-key="settings.hotkeys.copyItem" @edit="edit" />
+    <div class="pad acts">
+      <input v-model="editNote" aria-label="Version note" class="input" maxlength="200" placeholder="Version note (optional)" />
+      <button class="btn btn-primary" :disabled="!!working || !editing.changes.length" @click="saveEdits(false)">Save on {{ build.current }}</button>
+      <button class="btn" :disabled="!!working || !editing.changes.length" @click="saveEdits(true)">Save on a new branch</button>
+    </div>
+  </Group>
+  <template v-else>
+  <Group v-if="build" id="lab-selected" :title="build.name">
+    <template #help>{{ who(head) }} · {{ build.current }}</template>
+    <template #actions>
+      <button class="btn btn-primary" :disabled="!!working || !engineReady" @click="startEditing()">Edit character</button>
+    </template>
+  </Group>
+  <Group id="lab-new" title="New build">
     <Row label="Name" for="lab-name">
       <template #help>Optional. Without one, the build is named after its class and main skill.</template>
       <input id="lab-name" v-model="importName" class="input" maxlength="80" placeholder="Assassin poison" />
     </Row>
 
+    <Row label="Start from scratch" for="lab-class">
+      <select id="lab-class" v-model="chosen" class="select" @change="asc = ''">
+        <option v-for="c in classes" :key="c.name">{{ c.name }}</option>
+      </select>
+      <select v-model="asc" aria-label="Ascendancy" class="select">
+        <option value="">No ascendancy</option>
+        <option v-for="a in classes.find(c => c.name === chosen)?.ascendancies" :key="a.id" :value="a.name">{{ a.name }}</option>
+      </select>
+      <button class="btn btn-primary" :disabled="!!working || !chosen" @click="startEditing(true)">Create character</button>
+    </Row>
+    <details class="imports"><summary>Import a build or guide</summary>
     <Row label="Path of Building code or share link" for="lab-import">
       <template #help>
         A code from Path of Building's Import/Export tab, or a link from pobb.in, pob.codes,
@@ -681,6 +673,7 @@ onMounted(async () => {
       </template>
     </Row>
     <p v-if="levelCheck.error" class="field-error">{{ levelCheck.error }}</p>
+    </details>
   </Group>
 
   <Group id="lab-builds" title="Your builds">
@@ -690,7 +683,7 @@ onMounted(async () => {
     </EmptyState>
     <ul v-else class="build-list">
       <li v-for="b in builds" :key="b.id">
-        <button type="button" class="build-pick" :class="{ on: b.id === selectedId }" :aria-pressed="b.id === selectedId" @click="selectedId = b.id">
+        <button type="button" class="build-pick" :disabled="!!working" :class="{ on: b.id === selectedId }" :aria-pressed="b.id === selectedId" @click="selectedId = b.id">
           <strong>{{ b.name }}</strong>
           <span class="muted">{{ who(headVersion(b)) }} · {{ b.versions.length }} version{{ b.versions.length === 1 ? "" : "s" }} · {{ Object.keys(b.branches).length }} branch{{ Object.keys(b.branches).length === 1 ? "" : "es" }}</span>
         </button>
@@ -769,86 +762,6 @@ onMounted(async () => {
           </div>
         </li>
       </ol>
-    </Group>
-
-    <Group id="lab-edit" title="Edit">
-      <template #help>
-        Change the newest version of "{{ build.current }}" here and see the numbers move, then save
-        the changes as one version. For items, use Path of Building and paste the code above.
-      </template>
-      <Row v-if="!editing" label="Start">
-        <template #help>Opens the version in Path of Building's engine.</template>
-        <button type="button" class="btn btn-primary" :disabled="!!working || !engineReady" @click="startEditing">Edit this version</button>
-      </Row>
-      <template v-else>
-        <div class="pad live">
-          <span v-for="s in editStats" :key="s.key">
-            {{ s.label }} <strong>{{ s.to === undefined ? "–" : stat({ ...editing.base, stats: editing.reply.stats } as Version, s.key) }}</strong>
-            <span :class="{ good: s.better === true, bad: s.better === false }">{{ changeText(s) }}</span>
-          </span>
-        </div>
-
-        <Row label="Character level" for="lab-level">
-          <input id="lab-level" v-model.number="editLevel" class="input num" type="number" min="1" max="100" />
-          <button type="button" class="btn" :disabled="!!working" @click="setLevel">Set</button>
-        </Row>
-
-        <div class="pad skills">
-          <div v-for="(g, gi) in editing.reply.summary.skills" :key="gi" class="skill">
-            <div class="skill-head">
-              <strong>{{ g.label || g.gems.find((x) => !x.support)?.name || `Skill ${gi + 1}` }}</strong>
-              <span v-if="g.main" class="muted"> · main skill</span>
-              <button v-else type="button" class="btn btn-sm btn-quiet" :disabled="!!working" @click="setMainSkill(gi + 1, g.gems.find((x) => !x.support)?.name ?? `skill ${gi + 1}`)">Make main</button>
-            </div>
-            <ul>
-              <li v-for="(gem, si) in g.gems" :key="si">
-                <span :class="{ muted: gem.support }">{{ gem.name }}</span>
-                <button type="button" class="btn btn-sm btn-quiet" :aria-label="`Remove ${gem.name}`" :disabled="!!working" @click="removeGem(gi + 1, si + 1, gem.name)">Remove</button>
-              </li>
-            </ul>
-            <div class="add-support">
-              <button v-if="!supportLists[gi + 1]" type="button" class="btn btn-sm" :disabled="!!working" @click="loadSupports(gi + 1)">Add a support…</button>
-              <template v-else-if="supportLists[gi + 1].length">
-                <Select :value="supportPick[gi + 1]" :aria-label="`Support for skill ${gi + 1}`" @change="supportPick = { ...supportPick, [gi + 1]: ($event.target as HTMLSelectElement).value }">
-                  <option v-for="sup in supportLists[gi + 1]" :key="sup.id" :value="sup.id">{{ sup.name }}{{ sup.lineage ? " (lineage)" : "" }}</option>
-                </Select>
-                <button type="button" class="btn btn-sm" :disabled="!!working" @click="addSupport(gi + 1)">Add</button>
-              </template>
-              <span v-else class="muted">No support fits this skill.</span>
-            </div>
-          </div>
-        </div>
-
-        <Row label="Passives" for="lab-passive-search">
-          <template #help>Find a passive by name to take it (with the points on the way) or remove it.</template>
-          <input id="lab-passive-search" v-model="passiveSearch" class="input" placeholder="Lightning, Raw Power…" @input="searchPassives" />
-        </Row>
-        <ul v-if="passiveHits.length" class="pad hits">
-          <li v-for="h in passiveHits" :key="h.id">
-            <span>
-              <strong>{{ h.name }}</strong>
-              <span class="muted"> · {{ h.kind === "Normal" ? "small" : h.kind.toLowerCase() }}<template v-if="h.cost"> · {{ h.cost }} point{{ h.cost === 1 ? "" : "s" }}</template></span>
-              <span v-if="h.stats?.length" class="muted small"><br />{{ h.stats.join(" · ") }}</span>
-            </span>
-            <button v-if="h.allocated" type="button" class="btn btn-sm btn-quiet" :disabled="!!working" @click="dropPassive(h)">Remove</button>
-            <button v-else-if="h.cost" type="button" class="btn btn-sm" :disabled="!!working" @click="takePassive(h)">Take</button>
-            <span v-else class="muted small">out of reach</span>
-          </li>
-        </ul>
-
-        <Row label="Save" for="lab-edit-note">
-          <template #help>
-            <template v-if="editing.changes.length">Changes: {{ editing.changes.join(", ") }}.</template>
-            <template v-else>No changes yet.</template>
-          </template>
-          <input id="lab-edit-note" v-model="editNote" class="input" maxlength="200" placeholder="What changed (optional)" />
-        </Row>
-        <div class="pad acts">
-          <button type="button" class="btn btn-primary" :disabled="!!working || !editing.changes.length" @click="saveEdits(false)">Save on {{ build.current }}</button>
-          <button type="button" class="btn" :disabled="!!working || !editing.changes.length" @click="saveEdits(true)">Save on a new branch</button>
-          <button type="button" class="btn btn-quiet" :disabled="!!working" @click="editing = undefined">Cancel</button>
-        </div>
-      </template>
     </Group>
 
     <Group id="lab-explore" title="Explorer">
@@ -1038,9 +951,13 @@ onMounted(async () => {
   </template>
 
   <LabAiGroup :settings="settings" @save="emit('saveAi', $event)" />
+  </template>
 </template>
 
 <style scoped>
+.imports { padding-block: var(--s3); border-top: 1px solid var(--grain); }
+.imports summary { cursor: pointer; }
+
 .notices:empty {
   display: none;
 }
@@ -1152,6 +1069,7 @@ onMounted(async () => {
 
 .acts {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--s1);
 }
 
@@ -1261,66 +1179,6 @@ onMounted(async () => {
   margin: var(--s2) 0 var(--s1);
   color: var(--text-2);
   font-size: var(--text-sm);
-}
-
-.live {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2) var(--s5);
-  padding-top: var(--s3);
-  font-variant-numeric: tabular-nums;
-}
-
-.live span span {
-  margin-left: var(--s1);
-}
-
-.skills {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: var(--s3);
-  padding-top: var(--s3);
-}
-
-.skill {
-  border: 1px solid var(--grain);
-  border-radius: var(--radius);
-  padding: var(--s2) var(--s3);
-}
-
-.skill-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2);
-}
-
-.skill ul,
-.hits {
-  list-style: none;
-  margin: var(--s1) 0;
-  padding: 0;
-  display: grid;
-  gap: 2px;
-}
-
-.skill li,
-.hits li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--s2);
-}
-
-.hits {
-  padding: 0 var(--s4) var(--s3);
-}
-
-.add-support {
-  display: flex;
-  gap: var(--s2);
-  align-items: center;
-  margin-top: var(--s1);
 }
 
 .small {

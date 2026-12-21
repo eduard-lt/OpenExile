@@ -326,6 +326,7 @@ pub async fn pob_explore(handle: AppHandle, kind: String, goal: Value, points: O
 #[tauri::command]
 pub async fn pob_edit(handle: AppHandle, action: String, args: Value) -> Result<Value, String> {
     let cmd = match action.as_str() {
+        "character" => "character",
         "set_level" => "set_level",
         "set_main" => "set_main",
         "remove_gem" => "remove_gem",
