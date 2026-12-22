@@ -213,6 +213,24 @@ impl Drop for Engine {
     }
 }
 
+/// The self-test every new PoB copy must pass before the app switches to it: PoB starts,
+/// opens a blank build, picks a class, calculates a positive life total and saves.
+pub fn self_test(paths: &Paths) -> Result<(), String> {
+    let mut engine = Engine::start(paths)?;
+    let classes = engine.call("classes", Value::Null)?;
+    let class = classes["classes"][0]["name"].as_str().ok_or("Path of Building listed no classes.")?.to_string();
+    let build = engine.call("new_build", json!({ "class": class }))?;
+    let life = build["stats"]["Life"].as_f64().unwrap_or(0.0);
+    if life <= 0.0 {
+        return Err(format!("Path of Building calculated no life for a blank {class}."));
+    }
+    if build["nodes"].as_array().is_none_or(Vec::is_empty) {
+        return Err("Path of Building allocated no starting passive.".into());
+    }
+    engine.call("save_xml", Value::Null)?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -232,22 +250,4 @@ mod tests {
             assert_eq!(entry.matches('?').count(), 1, "{entry}");
         }
     }
-}
-
-/// The self-test every new PoB copy must pass before the app switches to it: PoB starts,
-/// opens a blank build, picks a class, calculates a positive life total and saves.
-pub fn self_test(paths: &Paths) -> Result<(), String> {
-    let mut engine = Engine::start(paths)?;
-    let classes = engine.call("classes", Value::Null)?;
-    let class = classes["classes"][0]["name"].as_str().ok_or("Path of Building listed no classes.")?.to_string();
-    let build = engine.call("new_build", json!({ "class": class }))?;
-    let life = build["stats"]["Life"].as_f64().unwrap_or(0.0);
-    if life <= 0.0 {
-        return Err(format!("Path of Building calculated no life for a blank {class}."));
-    }
-    if build["nodes"].as_array().is_none_or(Vec::is_empty) {
-        return Err("Path of Building allocated no starting passive.".into());
-    }
-    engine.call("save_xml", Value::Null)?;
-    Ok(())
 }
