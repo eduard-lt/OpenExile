@@ -51,9 +51,31 @@ fn lua_path() -> String {
     "?.lua;../runtime/lua/?.lua;../runtime/lua/?/init.lua".to_string()
 }
 
+/// Where Lua looks for C modules such as `lua-utf8.dll`.
+///
+/// On Windows `!` stands for the folder of `luajit.exe`, which is where the modules are, so
+/// no path needs spelling out. The full path follows as a fallback, without the `\\?\`
+/// prefix Tauri's resource folder can carry: Lua would read its `?` as the module-name
+/// placeholder and look in a path that does not exist (the "module 'lua-utf8' not found"
+/// seen on 2026-12-20).
 fn lua_cpath(modules: &Path) -> String {
-    let ext = if cfg!(windows) { "dll" } else { "so" };
-    format!("{}/?.{ext}", modules.display())
+    let folder = plain_path(&modules.display().to_string());
+    if cfg!(windows) {
+        format!("!\\?.dll;{folder}\\?.dll")
+    } else {
+        format!("{folder}/?.so")
+    }
+}
+
+/// Drops the Windows extended-length prefix (`\\?\C:\...`, `\\?\UNC\server\...`).
+fn plain_path(path: &str) -> String {
+    if let Some(rest) = path.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else if let Some(rest) = path.strip_prefix(r"\\?\") {
+        rest.to_string()
+    } else {
+        path.to_string()
+    }
 }
 
 impl Engine {
@@ -188,6 +210,27 @@ impl Drop for Engine {
         }
         let _ = self.child.kill();
         let _ = self.child.wait();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strips_extended_length_prefix() {
+        assert_eq!(plain_path(r"\\?\C:\Users\eduar\AppData\Local\OpenExile\pob\bin"), r"C:\Users\eduar\AppData\Local\OpenExile\pob\bin");
+        assert_eq!(plain_path(r"\\?\UNC\server\share\bin"), r"\\server\share\bin");
+        assert_eq!(plain_path("/opt/bin"), "/opt/bin");
+    }
+
+    #[test]
+    fn module_path_has_no_stray_placeholder() {
+        let cpath = lua_cpath(Path::new(r"\\?\C:\App\pob\bin"));
+        // Exactly one `?` per entry: the module-name placeholder.
+        for entry in cpath.split(';') {
+            assert_eq!(entry.matches('?').count(), 1, "{entry}");
+        }
     }
 }
 
