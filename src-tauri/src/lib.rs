@@ -16,6 +16,11 @@ mod my_listings;
 mod notes;
 mod overlay;
 mod owned;
+mod pob;
+mod pob_code;
+mod pob_engine;
+mod pob_install;
+mod pob_manifest;
 mod preset_list;
 mod price_close;
 mod price_window;
@@ -184,7 +189,17 @@ pub fn run() {
             my_listings::my_listings_more,
             my_listings::my_listings_open,
             favours::current_favours,
-            favours::ritual_watch
+            favours::ritual_watch,
+            pob::pob_status,
+            pob::pob_check,
+            pob::pob_install,
+            pob::pob_auto_update,
+            pob::pob_roll_back,
+            pob::pob_engine_check,
+            pob::pob_classes,
+            pob::pob_load_code,
+            pob::pob_export_code,
+            pob::pob_set_node
         ])
         .setup(|app| {
             let settings_path = app.path().app_config_dir()?.join("settings.json");
@@ -199,6 +214,7 @@ pub fn run() {
             }
             scroll::configure(&settings.scroll);
             let start_minimized = settings.start_minimized;
+            app.manage(pob::PobState::default());
             app.manage(App {
                 settings: Mutex::new(settings),
                 settings_path,
