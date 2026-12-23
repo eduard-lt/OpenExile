@@ -895,7 +895,7 @@ layout overlay and hotkey editor, UI customization, tips.
 - Licence: PoB is MIT (its LICENSE.md is downloaded with it; `base64.lua` inside it is LGPL
   and stays a separate file). Tree art and data belong to GGG. The page credits "Path of
   Building Community".
-- Step 1 built 2026-12-17: page **Skill tree** (Builds group) downloads PoB, updates it
+- Step 1 built 2026-12-17: page **Skill tree** (removed 2026-12-23, now in Settings) downloads PoB, updates it
   (setting `planner.autoUpdate`, on by default; the first download waits for a click),
   goes back to the previous copy, and tries the engine with a blank build or a pasted PoB
   code. Rust: `pob.rs` (commands), `pob_manifest.rs`, `pob_install.rs`, `pob_engine.rs`,
@@ -941,7 +941,7 @@ layout overlay and hotkey editor, UI customization, tips.
   version; (3) explorer: goal plus limits, ranks next passives, support gems, ascendancies;
   (4) OpenExile as an MCP server for Claude Desktop, Claude Code, Codex, opencode, pi;
   (5) AI chat in the app with the player's key; (6) own character, prices in the goal.
-- Known limit (checked 2026-12-18, PoB PoE2 commit 1871953): PoB does not score Impale
+- Known limit, estimated by OpenExile since 2026-12-23 (checked 2026-12-18, PoB PoE2 commit 1871953): PoB does not score Impale
   (`CalcOffence.lua` sets the chance to 0); Poison is scored. The lab shows lines PoB
   cannot model (item mods it does not parse, unknown gems) next to the numbers.
 - Step 1 built 2026-12-18: page **Build lab** (Builds group). Each build is a folder in
@@ -981,7 +981,99 @@ layout overlay and hotkey editor, UI customization, tips.
   Setup snippets for Claude Code (`claude mcp add --transport http`), Claude Desktop
   (`mcp-remote`) and other apps. Checked in the cloud with the official MCP TypeScript SDK
   and mcp-remote against the protocol code.
-- Next: step 5 (AI chat inside the app with the player's own key), then step 6.
+- Rework (owner asked 2026-12-22: the page was hard to use). Four changes, each tested by the
+  owner before the next: (1) Overview page and correct numbers; (2) build cards, variants,
+  duplicate, rename, save fixes; (3) explorer that protects chosen defences and Spirit;
+  (4) point counts and weapon set colours on the tree, preview of what a save changes.
+- Rework 1 built 2026-12-22: opening a build shows **Overview**, with Improve, History and
+  Manage as tabs. "Branch" is called **variant** on the page. Decisions:
+  - **Main skill damage** (`MainDamage` in `bridge.lua`) replaces PoB's CombinedDPS as the
+    damage number and the explorer's goal. PoB rates some skills per use (`showAverage`,
+    such as Viper Strike); CombinedDPS is then one average hit without poison, so the
+    explorer improved the wrong thing. MainDamage is hits plus damage over time per second,
+    or the damage of one use for a per-use skill without damage over time.
+  - Every skill is calculated in turn (`pob_numbers`, about 4 s for 18 skills) and stored
+    with the version. Versions saved earlier are worked out again when the build is opened.
+  - Spirit **needed** is Spirit minus what PoB says is left, because PoB caps "reserved" at
+    what the character has. Skills can be turned off, also ones granted by items.
+  - Full DPS is "not set up" when no skill is ticked for it in PoB, never 0.
+  - Item lines PoB skips are shown by the numbers they may change. That is a guess from the
+    wording, so the page says "may".
+  - The page, its refresh and the AI tools share one queue for the engine
+    (`src/lab/engine-queue.ts`). A draft is not saved over a newer version of its variant.
+- **Redesign (owner approved 2026-12-23)**: the owner rejected rework 1 (no flow, forms and
+  settings instead of a build). Plan with a clickable prototype:
+  [Builds redesign plan](https://claude.ai/artifact/DimAL11c9xhCJsK6UHJcsx). It replaces
+  rework parts 2 to 4. Four parts, each tested by the owner before the next: (1) build page
+  and history; (2) passive tree, engine settings move to Settings; (3) improvements in place
+  with protected stats; (4) guided crafting in three steps. Decisions: no Skill tree page in
+  the menu once part 2 is done; every change is saved by itself; the Guide tracker stays and
+  gets "Open as a build"; the AI connection is set up in Settings.
+- Redesign part 1 built 2026-12-23. The menu says **My builds** and **Guide tracker**.
+  - No edit mode, drafts or Save. A change goes through the engine (0.7 to 1 s) and becomes a
+    step. Changing the newest step continues the branch; changing an older one starts a new
+    branch (`src/lab/steps.ts`). Steps in a row on the same thing are shown folded.
+  - Back to calling a line of steps a **branch**, not a variant.
+  - Overview, Improve, History, Manage and the editor are gone as places. Gear and skills,
+    Passive tree and All stats are the tabs; the history is always there. The explorer sits
+    on the main skill (supports) and under the tree (passives) until part 3.
+  - `build.json` is file version 2: steps share their passives, skills and items through a
+    pool (`src/lab/pack.ts`), about 2 KB per step plus one 55 KB XML file. The file as it was
+    is kept once as `build.old-format.json`.
+  - History changes do not wait for the engine. Working out every skill goes one skill at a
+    time and stops when the player changes something.
+  - **Points** are counted as PoB does: a point for weapon set I also buys one for set II, and
+    campaign rewards are free. "Move spent points" used to refund campaign rewards and count
+    weapon set points twice, so it spent points the player does not have; fixed. The limit is
+    what PoB allows for the level or what the first step already had, whichever is more. A
+    step above it says "Not possible in game".
+- Redesign part 2 built 2026-12-23: the **Passive tree** tab and no Skill tree page.
+  - Pointing at a passive marks the path, or what goes when it is taken back, and says the
+    points and whether the character has them. One click does it and saves a step.
+  - The engine sends every path with the character (`treePaths` in `bridge.lua`);
+    `src/lab/tree.ts` works out the cost before the click, and the click sends the path that
+    was shown. `scripts/test-character.mjs` makes random clicks and compares.
+  - Points go to normal, weapon set I or weapon set II. Passives on the way get the attribute
+    the player picks; the start value is what the build has most, also for suggestions and the
+    AI (it was always Strength).
+  - The tree marks what changed since the step it is compared with. Jewels are shown in their
+    sockets but cannot be changed yet.
+  - Path of Building's download, updates and going back are in **Settings**, and on My builds
+    while there is no copy. The check for a newer version runs when My builds first opens. An
+    update no longer replaces the engine in the middle of a calculation.
+- Corrections to Path of Building from the owner's game (2026-12-23): the Withering Presence of
+  Cospri's Will costs no Spirit, only its supports do (tested in game: 18 with Clarity II, 131 of 159 in
+  total). An imported character lists it among its own skills, so Path of Building's second
+  copy is hidden (`FREE_SKILL_ITEMS` in `bridge.lua`; add an item only when it
+  was seen in game). Saved numbers are worked out again when `RULES` goes up. Skipped item
+  lines are only called missing when they concern the main skill; the others say why not.
+  Corrupted Blood from weapons stays missing until Path of Building models it.
+- Redesign part 3 built 2026-12-23, "Damage you can trust". Path of Building has no Path of
+  Exile 2 Impale, so `bridge.lua` estimates it and the app always says so.
+  - Rules used (from poe2db and guides, not yet checked in game): an Impale stores 30% of the
+    hit's physical damage before mitigation, a target holds 20, each hit takes out one, the
+    strongest first, and a hit that can Impale takes none out. `fightDamage` compares how many go in and
+    out per second in a steady fight.
+  - Impale magnitude, extra extraction, the limit, "per Impale on target", "with Ambushing
+    Skills" and "in the past 8 seconds" lines are read before the tree loads, so searches
+    value them. The recent ones count as always active while the build can do them.
+  - New numbers: `FightDamage` (per second, with Impale and the second skill) and
+    `ImpaleDamage`. Improvement searches and the AI use `FightDamage` by default.
+  - The fight choices (second skill, its share of the time, from Stealth, enemy armour fully
+    broken) are saved in the build. Poison, bleed and ignite keep going while the second skill
+    is used, as far as the applied stacks and their duration allow. Two steps with different choices or assumptions are marked as not comparable.
+  - The AI sees every passive line as counted, estimated or not counted, and is told that
+    "not counted" does not mean weak.
+  - Whispers of the Damned (owner, 2026-12-23): attacks it empowers gain Chaos damage; the
+    skill is worked out a second time with that, and the difference counts for the empowered
+    part of the attacks. One attack per 10 Power (boss 20, each echo at half), used whenever
+    ready. The strongest poisons count, so few empowered attacks can carry the poison.
+    Damage shared between linked enemies is left out.
+  - Left out: Corrupted Blood, poison from Impale damage, "per Necrotic Poison" and
+    "per Impale extracted" lines, because their rules are unclear.
+  - Open, for the owner to see in game: whether the off hand of one Viper Strike takes out the
+    Impales of the main hand, and whether "Surpassing chance" takes out more than one per hit.
+- Later: AI chat inside the app with the player's own key (step 5), then step 6.
 
 ### Later (needs a server or more research)
 

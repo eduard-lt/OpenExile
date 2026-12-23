@@ -7,7 +7,7 @@ const snap: Snapshot = {
   className: "Monk",
   ascendancy: "Invoker",
   level: 80,
-  stats: { CombinedDPS: 12345.678, TotalEHP: 9000, Life: 2100, FireResist: 75, Weird: 3 },
+  stats: { MainDamage: 12345.678, TotalEHP: 9000, Life: 2100, FireResist: 75, Weird: 3 },
   summary: {
     passives: [
       { id: 1, name: "Resolute Technique", kind: "Keystone" },
@@ -33,8 +33,8 @@ const snap: Snapshot = {
 
 test("builds are summed up for an AI", () => {
   const build = startBuild("b1", "Invoker", 0, snap, "v1", "code", "First");
-  assert.deepEqual(statsView(snap.stats), { "Damage per second": 12345.7, "Effective life (all hits)": 9000, Life: 2100, "Fire resistance": 75 });
-  assert.equal(overview(build).newest["Damage per second"], 12345.7);
+  assert.deepEqual(statsView(snap.stats), { "Main skill damage": 12345.7, "Effective life (all hits)": 9000, Life: 2100, "Fire resistance": 75 });
+  assert.equal(overview(build).newest["Main skill damage"], 12345.7);
   const d = detail(build, "main");
   assert.equal(d.history.length, 1);
   assert.deepEqual(d.newest!.passives, { points: 3, keystones: ["Resolute Technique"], notables: ["Lethal Assault"], ascendancy: ["Faith is a Choice"] });
@@ -63,8 +63,8 @@ test("skills and gems are found by number or name", () => {
 });
 
 test("stat changes show before, after and the change", () => {
-  const out = statChanges({ CombinedDPS: 100, Life: 50, Mana: 10 }, { CombinedDPS: 150, Life: 50, Mana: 10 });
-  assert.deepEqual(out["Damage per second"], { before: 100, after: 150, change: "+50 (+50.0%)" });
+  const out = statChanges({ MainDamage: 100, Life: 50, Mana: 10 }, { MainDamage: 150, Life: 50, Mana: 10 });
+  assert.deepEqual(out["Main skill damage"], { before: 100, after: 150, change: "+50 (+50.0%)" });
   assert.deepEqual(out.Life, { before: 50, after: 50, change: undefined });
   assert.equal(out.Mana, undefined);
 });

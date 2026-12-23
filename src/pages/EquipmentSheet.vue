@@ -3,8 +3,9 @@ import { computed, ref } from "vue";
 import GameArt from "./GameArt.vue";
 import { itemCell, layout } from "../lab/art.ts";
 import type { Character } from "../lab/character.ts";
+import { itemText } from "../lab/item-lines.ts";
 
-const props = defineProps<{ draft: Character; selected: string }>();
+const props = defineProps<{ draft: Pick<Character, "slots" | "inventory">; selected: string }>();
 defineEmits<{ select: [name: string] }>();
 const slots = computed(() => props.draft.slots.map(slot => {
   const name = slot.name.replace(/ Swap.*$/, "");
@@ -32,7 +33,7 @@ const inspected = computed(() => slots.value.find(s => s.name === over.value));
       <div v-if="inspected" class="tooltip" :class="{ right:parseInt(inspected.style.gridArea.split('/')[1]) < 9 }">
         <small>{{ inspected.label }} · {{ inspected.item?.rarity || 'Empty' }}</small>
         <strong>{{ inspected.item?.name || 'Select to equip' }}</strong>
-        <div v-if="inspected.item">{{ inspected.item.raw.split('\n').slice(1).join('\n') }}</div>
+        <div v-if="inspected.item">{{ itemText(inspected.item.raw).lines.join('\n') }}</div>
       </div>
     </div>
     <details v-if="extra.length" :open="extra.some(s => s.item || s.name === selected)">

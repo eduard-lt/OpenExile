@@ -225,11 +225,11 @@ impl Default for Ritual {
     }
 }
 
-/// The skill tree planner's choices.
+/// Path of Building's choices.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Planner {
-    /// Download new Path of Building releases by itself when the Skill tree page opens.
+    /// Download new Path of Building releases by itself when My builds opens.
     pub auto_update: bool,
 }
 

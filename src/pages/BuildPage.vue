@@ -177,7 +177,7 @@ function resetTicks() {
 </script>
 
 <template>
-  <PageHeader title="Build tracker">
+  <PageHeader title="Guide tracker">
     Follow a build guide from Mobalytics or Maxroll. On the guide, find its Build Planner part and
     use "Download Build File", then add that file here. Set your level to see the skills, supports
     and gear the guide wants now, and tick them off as you go.

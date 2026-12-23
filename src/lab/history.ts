@@ -1,3 +1,6 @@
+import type { Numbers } from "./numbers.ts";
+import { pack, unpack, type PackedBuild } from "./pack.ts";
+
 // Build lab, step 1 (docs/PLAN.md, "Build lab"): a build's history, like git for builds.
 //
 // Every change is a version with a note. A branch is a named line of versions, such as
@@ -9,7 +12,7 @@
 
 /** What the engine reports about a build (bridge.lua `summary`). */
 export interface Summary {
-  passives: { id: number; name: string; kind: string; ascendancy?: string; weaponSet?: number }[];
+  passives: { id: number; name: string; kind: string; ascendancy?: string; weaponSet?: number; /** A campaign reward or granted by an item: costs no point. */ free?: boolean }[];
   skills: {
     label?: string;
     enabled: boolean;
@@ -25,7 +28,11 @@ export interface Summary {
       known: boolean;
     }[];
   }[];
-  items: { slot: string; name: string; rarity?: string; unsupported?: number }[];
+  items: { slot: string; name: string; rarity?: string; unsupported?: number; skippedLines?: string[] }[];
+  /** Lines of passives that Path of Building does not read; `estimated` ones OpenExile adds. */
+  unread?: { passive: string; line: string; estimated?: boolean }[];
+  /** What the damage assumes: the player's fight choices and PoB's Config tab. */
+  setup?: { second?: string; share: number; ambush: boolean; broken?: boolean; assumptions: { label: string; value?: string }[] };
 }
 
 export type VersionSource = "code" | "link" | "guide" | "blank" | "paste" | "merge" | "explorer" | "edit" | "ai";
@@ -40,12 +47,17 @@ export interface Version {
   note: string;
   created: number;
   source: VersionSource;
+  /** What a change was about; steps in a row on the same thing are shown as one. */
+  topic?: string;
+  pinned?: boolean;
   className?: string;
   ascendancy?: string;
   level?: number;
   pobVersion?: string;
   stats: Record<string, number>;
   summary: Summary;
+  /** Damage per skill, gear and assumptions; worked out when the version is opened. */
+  numbers?: Numbers;
 }
 
 export interface LabBuild {
@@ -56,16 +68,21 @@ export interface LabBuild {
   updated: number;
   /** The branch the player is on. */
   current: string;
+  /** The step on screen, when it is not the newest of the branch. */
+  at?: string;
+  /** The step the numbers are compared with; the first one when not set. */
+  compared?: string;
   /** Branch name -> its newest version id. */
   branches: Record<string, string>;
   versions: Version[];
 }
 
 /** What the engine knows about a version, before it gets an id and a place. */
-export type Snapshot = Pick<Version, "className" | "ascendancy" | "level" | "pobVersion" | "stats" | "summary">;
+export type Snapshot = Pick<Version, "className" | "ascendancy" | "level" | "pobVersion" | "stats" | "summary" | "numbers">;
 
 export const MAIN = "main";
-export const FILE_VERSION = 1;
+/** 2 (2026-12-23): steps share their passives, skills and items through a pool. */
+export const FILE_VERSION = 2;
 
 /** A short random id, safe for a folder or file name. */
 export function newId(random: () => number = Math.random): string {
@@ -115,6 +132,7 @@ export function commit(
   return {
     ...build,
     updated: now,
+    at: branch === build.current ? undefined : build.at,
     branches: { ...build.branches, [branch]: id },
     versions: [...build.versions, version],
   };
@@ -127,12 +145,12 @@ export function branchFrom(build: LabBuild, name: string, from: string | undefin
   const start = from ?? build.branches[build.current];
   if (!findVersion(build, start)) throw new Error("That version is not in this build.");
   const clean = name.trim();
-  return { ...build, updated: now, current: clean, branches: { ...build.branches, [clean]: start } };
+  return { ...build, updated: now, current: clean, at: undefined, branches: { ...build.branches, [clean]: start } };
 }
 
 export function switchBranch(build: LabBuild, branch: string): LabBuild {
   if (!(branch in build.branches)) throw new Error(`There is no branch called "${branch}".`);
-  return { ...build, current: branch };
+  return { ...build, current: branch, at: undefined };
 }
 
 /**
@@ -151,11 +169,12 @@ export function merge(build: LabBuild, from: string, into: string, id: string, n
     pobVersion: source.pobVersion,
     stats: source.stats,
     summary: source.summary,
+    numbers: source.numbers,
   };
   const next = commit(build, snapshot, id, now, note.trim() || `Took "${from}"`, "merge", into);
   const version = next.versions[next.versions.length - 1];
   version.merged = source.id;
-  return { ...next, current: into };
+  return { ...next, current: into, at: undefined };
 }
 
 /** Removes a branch name; its versions stay while another branch or a merge still reaches them. */
@@ -165,7 +184,7 @@ export function deleteBranch(build: LabBuild, branch: string): LabBuild {
   const branches = { ...build.branches };
   delete branches[branch];
   const current = build.current === branch ? MAIN : build.current;
-  return { ...build, branches, current };
+  return { ...build, branches, current, at: current === build.current ? build.at : undefined };
 }
 
 /** A branch's versions, newest first, following parents back to the first version. */
@@ -198,7 +217,8 @@ export function unreachable(build: LabBuild): string[] {
 
 export function dropVersions(build: LabBuild, ids: string[]): LabBuild {
   const drop = new Set(ids);
-  return { ...build, versions: build.versions.filter((v) => !drop.has(v.id)) };
+  const keep = (id?: string) => (id && drop.has(id) ? undefined : id);
+  return { ...build, at: keep(build.at), compared: keep(build.compared), versions: build.versions.filter((v) => !drop.has(v.id)) };
 }
 
 // ---- Comparing two versions ----
@@ -246,26 +266,60 @@ function activeName(group: Summary["skills"][number]): string | undefined {
 
 /** Stats compared, in order. `higher` says which way is better. */
 export const COMPARED_STATS: { key: string; label: string; higher: boolean }[] = [
-  { key: "CombinedDPS", label: "Damage per second", higher: true },
+  { key: "FightDamage", label: "Damage in a fight, per second", higher: true },
+  { key: "ImpaleDamage", label: "Of that from Impale", higher: true },
+  { key: "WhispersDamage", label: "Of that from Whispers of the Damned", higher: true },
+  { key: "MainDamage", label: "Main skill damage", higher: true },
+  { key: "AverageDamage", label: "Average hit", higher: true },
+  { key: "TotalDPS", label: "Hits per second (DPS)", higher: true },
+  { key: "TotalDotDPS", label: "Damage over time (DPS)", higher: true },
+  { key: "CritChance", label: "Crit chance", higher: true },
+  { key: "CritMultiplier", label: "Crit multiplier", higher: true },
   { key: "FullDPS", label: "Full DPS (all skills)", higher: true },
   { key: "TotalEHP", label: "Effective life (all hits)", higher: true },
   { key: "Life", label: "Life", higher: true },
   { key: "EnergyShield", label: "Energy shield", higher: true },
   { key: "Mana", label: "Mana", higher: true },
   { key: "Spirit", label: "Spirit", higher: true },
+  { key: "SpiritNeeded", label: "Spirit needed", higher: false },
   { key: "Str", label: "Strength", higher: true },
   { key: "Dex", label: "Dexterity", higher: true },
   { key: "Int", label: "Intelligence", higher: true },
-  { key: "BlockChance", label: "Block chance (%)", higher: true },
-  { key: "SpellSuppressionChance", label: "Spell suppression (%)", higher: true },
+  { key: "BlockChance", label: "Block chance", higher: true },
+  { key: "SpellSuppressionChance", label: "Spell suppression", higher: true },
   { key: "Armour", label: "Armour", higher: true },
   { key: "Evasion", label: "Evasion", higher: true },
+  { key: "EvadeChance", label: "Evade chance", higher: true },
+  { key: "DeflectionRating", label: "Deflection rating", higher: true },
+  { key: "DeflectChance", label: "Deflect chance", higher: true },
+  { key: "PhysicalMaximumHitTaken", label: "Largest physical hit survived", higher: true },
+  { key: "FireMaximumHitTaken", label: "Largest fire hit survived", higher: true },
+  { key: "ColdMaximumHitTaken", label: "Largest cold hit survived", higher: true },
+  { key: "LightningMaximumHitTaken", label: "Largest lightning hit survived", higher: true },
+  { key: "ChaosMaximumHitTaken", label: "Largest chaos hit survived", higher: true },
   { key: "FireResist", label: "Fire resistance", higher: true },
   { key: "ColdResist", label: "Cold resistance", higher: true },
   { key: "LightningResist", label: "Lightning resistance", higher: true },
   { key: "ChaosResist", label: "Chaos resistance", higher: true },
   { key: "MovementSpeedMod", label: "Movement speed", higher: true },
 ];
+
+/** Stats PoB keeps as a factor: 2.2 is shown as 220%. */
+const FACTORS = new Set(["CritMultiplier", "MovementSpeedMod"]);
+const PERCENT = /(Resist|Chance)$/;
+
+/** A stat as the player reads it: "75%", "220%", "27,260", "1.7". */
+export function formatStat(key: string, value: number | undefined): string {
+  if (value === undefined) return "–";
+  if (FACTORS.has(key)) return `${Math.round(value * 100)}%`;
+  if (PERCENT.test(key)) return `${Number(value.toFixed(1))}%`;
+  return Math.abs(value) >= 10 || Number.isInteger(value) ? Math.round(value).toLocaleString("en") : value.toFixed(1);
+}
+
+/** A saved stat that means something. Older versions stored Full DPS as 0 when it was not set up. */
+function known(stats: Record<string, number>, key: string): number | undefined {
+  return key === "FullDPS" && !stats.FullDPS ? undefined : stats[key];
+}
 
 /** What changed from `a` to `b`. */
 export function compare(a: Version, b: Version): Comparison {
@@ -307,9 +361,11 @@ export function compare(a: Version, b: Version): Comparison {
 
   const stats: StatChange[] = [];
   for (const { key, label, higher } of COMPARED_STATS) {
-    const from = a.stats[key];
-    const to = b.stats[key];
+    const from = known(a.stats, key);
+    const to = known(b.stats, key);
     if (from === undefined && to === undefined) continue;
+    // Damage per use and damage per second cannot be compared.
+    if (key === "MainDamage" && (a.stats.MainPerUse ?? 0) !== (b.stats.MainPerUse ?? 0)) continue;
     const change = from !== undefined && to !== undefined ? to - from : undefined;
     const better = change === undefined || Math.abs(change) < 1e-9 ? undefined : higher ? change > 0 : change < 0;
     stats.push({ key, label, from, to, change, better });
@@ -340,9 +396,9 @@ export function changeText(change: StatChange): string {
   if (change.change === undefined) return change.to === undefined ? "gone" : "new";
   if (Math.abs(change.change) < 1e-9) return "same";
   const sign = change.change > 0 ? "+" : "−";
-  const size = Math.abs(change.change);
+  const size = Math.abs(change.change) * (FACTORS.has(change.key) ? 100 : 1);
   const amount = size >= 1000 ? Math.round(size).toLocaleString("en") : size >= 10 ? Math.round(size).toString() : size.toFixed(1);
-  if (change.from && Math.abs(change.from) > 1e-9 && !change.key.endsWith("Resist")) {
+  if (change.from && Math.abs(change.from) > 1e-9 && !PERCENT.test(change.key) && !FACTORS.has(change.key)) {
     const pct = (change.change / Math.abs(change.from)) * 100;
     return `${sign}${amount} (${sign}${Math.abs(pct).toFixed(1)}%)`;
   }
@@ -370,10 +426,10 @@ export function modelWarnings(version: Version): string[] {
 
 /** Reads a stored build.json; throws with a reason if it is not one. */
 export function readBuild(json: string): LabBuild {
-  const data = JSON.parse(json) as { fileVersion?: number; build?: LabBuild };
+  const data = JSON.parse(json) as { fileVersion?: number; build?: LabBuild | PackedBuild };
   if (!data || typeof data !== "object" || !data.build) throw new Error("Not a build lab file.");
   if ((data.fileVersion ?? 1) > FILE_VERSION) throw new Error("This build was saved by a newer OpenExile.");
-  const build = data.build;
+  const build = "pool" in data.build ? unpack(data.build) : data.build;
   if (typeof build.id !== "string" || !Array.isArray(build.versions) || !build.branches || !(MAIN in build.branches)) {
     throw new Error("The build file is damaged.");
   }
@@ -381,5 +437,5 @@ export function readBuild(json: string): LabBuild {
 }
 
 export function writeBuild(build: LabBuild): string {
-  return JSON.stringify({ fileVersion: FILE_VERSION, build });
+  return JSON.stringify({ fileVersion: FILE_VERSION, build: pack(build) });
 }

@@ -18,14 +18,21 @@ the player's builds in OpenExile's Build lab and test changes with Path of Build
 Path of Building does the maths: never estimate damage or defence yourself, call a tool. \
 Builds have versions and branches like git. Only create_build and save_proposal write builds, \
 and saving only adds a version (or a branch); it never deletes anything. \
-Path of Building does not model everything (for example Impale in PoE2): mention the \
-build's warnings when you report numbers. The tools never touch the game.";
+Damage: use FightDamage. It is Path of Building's number plus Impale and the extra Chaos damage of Whispers of the Damned, which Path of Building leaves out and \
+OpenExile estimates (Whispers used whenever it is ready; its damage shared between enemies is not counted); say so when you report it. How Impale works: a hit stores 30% of its physical damage in the target \
+(20 at most), a later hit takes one out as extra damage, and a hit that can Impale never takes one out. \
+Lines are 'counted', 'estimated' or 'not counted'. 'Not counted' means the number ignores the line, NOT that it is \
+weak: never drop or reject a passive, gem or item for low gain when its lines are not counted; name it and let the \
+player decide. To compare ideas (for example poison, Impale and attack damage) save each on its own branch, keep the \
+same fight choices and assumptions on all of them, improve each one, then use compare_versions. \
+Ask the player what they hit with besides the main skill and whether they attack from Stealth before a large respec. \
+Mention the build's warnings when you report numbers. The tools never touch the game.";
 
 fn goal_schema() -> Value {
     json!({
         "type": "string",
-        "enum": ["CombinedDPS", "FullDPS", "TotalEHP", "Life"],
-        "description": "What to improve: CombinedDPS (main skill damage), FullDPS (all skills), TotalEHP (effective life against all hits) or Life."
+        "enum": ["FightDamage", "MainDamage", "FullDPS", "TotalEHP", "Life"],
+        "description": "What to improve: FightDamage (recommended: per second, main skill plus the chosen second skill plus Impale plus Whispers of the Damned), MainDamage (main skill alone, hits plus poison and other damage over time), FullDPS (all skills ticked for it in Path of Building), TotalEHP (effective life against all hits) or Life."
     })
 }
 
@@ -94,7 +101,7 @@ pub fn tools() -> Value {
         },
         {
             "name": "explore",
-            "description": "Lets Path of Building search for improvements on the newest version of a branch. kind: 'passives' plans the next points; 'supports' ranks support gem swaps for the main skill (keep one with try_changes swap_support); 'ascendancy' plans the ascendancy points left; 'respec' moves spent points to better ones. Returns the results and, for a plan, a proposal_id that save_proposal can store. Takes up to a minute.",
+            "description": "Lets Path of Building search for improvements on the newest version of a branch. kind: 'passives' plans the next points; 'supports' ranks support gem swaps for the main skill (keep one with try_changes swap_support); 'ascendancy' plans the ascendancy points left; 'respec' moves spent points to better ones. not_judged lists nearby passives with damage lines nobody counts: consider them yourself. Returns the results and, for a plan, a proposal_id that save_proposal can store. Takes up to a minute.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -111,7 +118,7 @@ pub fn tools() -> Value {
         },
         {
             "name": "try_changes",
-            "description": "Applies changes to the newest version of a branch in Path of Building, without saving, and returns the new numbers next to the old ones plus a proposal_id. Actions: {action:'add_support', skill, gem} (gem name from fitting_supports), {action:'swap_support', skill, from, to} (as listed by explore 'supports'), {action:'remove_gem', skill, gem}, {action:'set_main_skill', skill}, {action:'take_passive', passive} (by name; the points on the way are taken too), {action:'remove_passive', passive}, {action:'set_level', level}. skill is the 1-based skill number from get_build, or the active gem's name.",
+            "description": "Applies changes to the newest version of a branch in Path of Building, without saving, and returns the new numbers next to the old ones plus a proposal_id. Actions: {action:'add_support', skill, gem} (gem name from fitting_supports), {action:'swap_support', skill, from, to} (as listed by explore 'supports'), {action:'remove_gem', skill, gem}, {action:'set_main_skill', skill}, {action:'take_passive', passive} (by name; the points on the way are taken too), {action:'remove_passive', passive}, {action:'set_level', level}, {action:'set_fight', second_skill, share, from_stealth, armour_broken} (second_skill: name of another skill of the build or 'none'; share: part of the time it is used, 0.05 to 0.9; from_stealth: count bonuses of Ambushing Skills; armour_broken: enemy armour is fully broken). skill is the 1-based skill number from get_build, or the active gem's name.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -137,7 +144,7 @@ pub fn tools() -> Value {
         },
         {
             "name": "search_passives",
-            "description": "Finds passives by name on the tree of the newest version: whether they are taken, what they do, and how many points they cost from the tree as it is.",
+            "description": "Finds passives by name or by words in what they do (for example 'impale') on the tree of the newest version: whether they are taken, what each line does and whether it is counted, estimated or not counted, and how many points they cost from the tree as it is.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

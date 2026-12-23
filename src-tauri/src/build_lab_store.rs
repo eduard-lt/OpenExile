@@ -81,11 +81,27 @@ pub fn read_meta(root: &Path, id: &str) -> Result<String, String> {
     read_limited(&build_dir(root, id)?.join("build.json"), MAX_META)
 }
 
+/// The first time a build is saved in a newer file format, the file as it was is kept as
+/// `build.old-format.json`, so an older OpenExile can still be given its own file back.
+fn keep_old_format(path: &Path, json: &str) -> Result<(), String> {
+    let backup = path.with_file_name("build.old-format.json");
+    if !json.starts_with(r#"{"fileVersion":2"#) || backup.exists() || !path.exists() {
+        return Ok(());
+    }
+    let before = read_limited(path, MAX_META)?;
+    if before.starts_with(r#"{"fileVersion":1"#) {
+        write_atomic(&backup, &before)?;
+    }
+    Ok(())
+}
+
 pub fn write_meta(root: &Path, id: &str, json: &str) -> Result<(), String> {
     if json.len() as u64 > MAX_META {
         return Err("The build's history is too large to save.".into());
     }
-    write_atomic(&build_dir(root, id)?.join("build.json"), json)
+    let path = build_dir(root, id)?.join("build.json");
+    keep_old_format(&path, json)?;
+    write_atomic(&path, json)
 }
 
 fn xml_path(root: &Path, id: &str, version: &str) -> Result<PathBuf, String> {
@@ -222,6 +238,21 @@ mod tests {
         assert!(read_xml(&root, "b1", "v1").is_err());
         delete_build(&root, "b1").unwrap();
         assert!(list(&root).is_empty());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn keeps_the_file_from_before_a_new_format() {
+        let root = temp_root("format");
+        let old = r#"{"fileVersion":1,"build":{}}"#;
+        let new = r#"{"fileVersion":2,"build":{}}"#;
+        write_meta(&root, "b1", old).unwrap();
+        write_meta(&root, "b1", new).unwrap();
+        write_meta(&root, "b1", &new.replace("{}", "{\"x\":1}")).unwrap();
+        assert_eq!(fs::read_to_string(root.join("b1").join("build.old-format.json")).unwrap(), old);
+        write_meta(&root, "b2", new).unwrap();
+        assert!(!root.join("b2").join("build.old-format.json").exists());
+        assert_eq!(list(&root).len(), 2);
         let _ = fs::remove_dir_all(&root);
     }
 

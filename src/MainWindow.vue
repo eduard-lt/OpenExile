@@ -25,7 +25,6 @@ import MyListingsPage from "./pages/MyListingsPage.vue";
 import TemplePage from "./pages/TemplePage.vue";
 import CraftPage from "./pages/CraftPage.vue";
 import RitualPage from "./pages/RitualPage.vue";
-import SkillTreePage from "./pages/SkillTreePage.vue";
 import BuildPage from "./pages/BuildPage.vue";
 import BuildLabPage from "./pages/BuildLabPage.vue";
 import AppShell, { type NavGroup } from "./ui/AppShell.vue";
@@ -55,9 +54,8 @@ const groups: NavGroup[] = [
   {
     title: "Builds",
     pages: [
-      { id: "lab", name: "Build lab", icon: "note" },
-      { id: "skilltree", name: "Skill tree", icon: "tree" },
-      { id: "build", name: "Build tracker", icon: "guide" },
+      { id: "lab", name: "My builds", icon: "note" },
+      { id: "build", name: "Guide tracker", icon: "guide" },
       { id: "craft", name: "Crafting", icon: "craft" },
     ],
   },
@@ -190,7 +188,7 @@ onMounted(async () => {
     </KeepAlive>
 
     <template v-if="settings">
-      <StartPage v-if="page === 'start'" :settings="settings" @navigate="page = $event" />
+      <StartPage v-if="page === 'start'" :settings="settings" @navigate="page = $event" @save-planner="patch({ planner: $event })" />
       <TradePage
         v-else-if="page === 'trade'"
         :settings="settings"
@@ -207,8 +205,7 @@ onMounted(async () => {
       <TemplePage v-else-if="page === 'temple'" />
       <CraftPage v-else-if="page === 'craft'" />
       <RitualPage v-else-if="page === 'ritual'" :settings="settings" @save="patch({ ritual: $event })" />
-      <BuildLabPage v-else-if="page === 'lab'" :settings="settings" @navigate="page = $event" @save-ai="patch({ ai: $event })" />
-      <SkillTreePage v-else-if="page === 'skilltree'" :settings="settings" @save="patch({ planner: $event })" />
+      <BuildLabPage v-else-if="page === 'lab'" :settings="settings" @navigate="page = $event" />
       <FavoritesPage
         v-else-if="page === 'favorites'"
         :favorites="settings.favorites"
@@ -247,6 +244,8 @@ onMounted(async () => {
         :settings="settings"
         :version="version"
         @option="(name, on) => patch({ [name]: on })"
+        @save-planner="patch({ planner: $event })"
+        @save-ai="patch({ ai: $event })"
       />
     </template>
   </AppShell>
