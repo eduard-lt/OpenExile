@@ -7,22 +7,31 @@ import { displayName, type Favorite } from "./quick/favorites.ts";
 import Icon from "./ui/Icon.vue";
 import Keys from "./ui/Keys.vue";
 import OverlayPanel from "./ui/OverlayPanel.vue";
+import { keyHelp } from "./ui/report-tone.ts";
 
 // The list over the game (src-tauri/src/preset_list.rs). Clicking a search copies it;
 // the user pastes it into the game with Ctrl+V. Nothing is typed into the game.
-// Clicking a favorite opens it in the browser. The one overlay that takes the focus.
+// Clicking a favorite opens it in the browser; clicking a note shows it over the game.
+// The check key opens this too when it finds nothing to check. It takes the focus.
 
 // Mirrors `ListContent` in src-tauri/src/preset_list.rs.
 interface ListContent {
   presets: Preset[];
   favorites: Favorite[];
+  /** The notes' names. */
+  notes: string[];
+  /** The note on screen now. */
+  note_on: number | null;
+  keys: string;
+  /** The check key, when it opened the menu because it found nothing to check. */
+  checked: string | null;
 }
 
-const presets = ref<Preset[]>([]);
-const favorites = ref<Favorite[]>([]);
+const content = ref<ListContent>({ presets: [], favorites: [], notes: [], note_on: null, keys: "", checked: null });
 const error = ref("");
 const frame = ref<InstanceType<typeof OverlayPanel>>();
-const groups = computed(() => groupPresets(presets.value));
+const keys = computed(() => keyHelp(content.value.keys));
+const groups = computed(() => groupPresets(content.value.presets));
 
 async function pick(preset: Preset) {
   error.value = "";
@@ -37,6 +46,15 @@ async function openFavorite(favorite: Favorite) {
   error.value = "";
   try {
     await invoke("open_favorite", { url: favorite.url });
+  } catch (reason) {
+    error.value = String(reason);
+  }
+}
+
+async function pickNote(index: number) {
+  error.value = "";
+  try {
+    await invoke("use_note", { index });
   } catch (reason) {
     error.value = String(reason);
   }
@@ -62,8 +80,7 @@ function onKey(event: KeyboardEvent) {
 }
 
 async function showList(next: ListContent) {
-  presets.value = next.presets;
-  favorites.value = next.favorites;
+  content.value = next;
   error.value = "";
   await nextTick();
   // Enter picks the first search at once; Tab or the arrow keys move through the others.
@@ -73,24 +90,29 @@ async function showList(next: ListContent) {
 onMounted(async () => {
   window.addEventListener("keydown", onKey);
   await listen<ListContent>("presets://opened", (event) => void showList(event.payload));
-  const first = await invoke<ListContent>("saved_presets");
-  presets.value = first.presets;
-  favorites.value = first.favorites;
+  content.value = await invoke<ListContent>("saved_presets");
 });
 </script>
 
 <template>
   <OverlayPanel ref="frame" size-command="preset_list_size" :width="380">
     <template #head>
-      <h1>Saved searches</h1>
+      <h1>Quick menu</h1>
       <span class="close"><Keys keys="Esc" size="sm" /> closes</span>
     </template>
 
-    <p class="help">Click a search to copy it, then press <Keys keys="Ctrl+V" size="sm" /> in the game's search box.</p>
+    <p v-if="content.checked" class="notice">
+      Nothing to check here. For prices, point at an item or open Runeshape Combinations or
+      Ritual Favours, then press <Keys :keys="content.checked" size="sm" />.
+    </p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="groups.length === 0" class="empty">
       No saved searches yet. Save presets on the Waystones, Tablets, Relics, Campaign or Vendor
       page in the OpenExile main window.
+    </p>
+
+    <p v-else class="help">
+      Click a search to copy it, then press <Keys keys="Ctrl+V" size="sm" /> in the game's search box.
     </p>
 
     <section v-for="group in groups" :key="group.title" class="group">
@@ -109,10 +131,18 @@ onMounted(async () => {
       </button>
     </section>
 
-    <section v-if="favorites.length" class="group">
+    <section v-if="content.notes.length" class="group">
+      <h2>Notes</h2>
+      <button v-for="(note, index) in content.notes" :key="index" type="button" class="entry" @click="pickNote(index)">
+        <span class="name">{{ note }}</span>
+        <span class="search url">{{ index === content.note_on ? "On screen. Click to hide it" : "Show over the game" }}</span>
+      </button>
+    </section>
+
+    <section v-if="content.favorites.length" class="group">
       <h2>Favorites <span class="note">open in your browser</span></h2>
       <button
-        v-for="(favorite, index) in favorites"
+        v-for="(favorite, index) in content.favorites"
         :key="index"
         type="button"
         class="entry"
@@ -124,6 +154,12 @@ onMounted(async () => {
         <Icon name="external" class="act" />
       </button>
     </section>
+
+    <template v-if="keys.length" #foot>
+      <ul class="keys">
+        <li v-for="key in keys" :key="key.keys"><Keys :keys="key.keys" size="sm" /> {{ key.does }}</li>
+      </ul>
+    </template>
   </OverlayPanel>
 </template>
 
@@ -159,6 +195,21 @@ h1 {
   margin-left: auto;
   color: var(--text-3);
   font-size: var(--text-xs);
+}
+
+.notice {
+  margin: 0 0 var(--s3);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .help,
