@@ -38,7 +38,8 @@ the game panel it is about. Back up
       they close (and the frames go). Press again: they come back with a fresh reading.
 - [ ] If you kept your own Runeshape key (F2) or Favours key: the same key again closes
       what it showed.
-- [ ] With nothing open and no item hovered, **F2** says "Nothing to check".
+- [ ] With nothing open and no item hovered, **F2** opens the quick menu (see
+      [SMART-KEY-TEST.md](SMART-KEY-TEST.md)).
 
 ## Icon
 

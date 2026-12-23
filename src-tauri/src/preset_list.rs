@@ -1,5 +1,6 @@
-//! The preset list: the user's saved searches and favorite links, shown over the game on
-//! a hotkey.
+//! The quick menu: the user's saved searches, notes, favorite links and hotkeys, shown
+//! over the game on its own hotkey, or on the check key when that finds nothing to check
+//! (owner, 2026-12-23).
 //!
 //! It is its own window, not a mode of the status overlay. The overlay never takes clicks
 //! or the focus, so the game keeps both. The list needs both while it is open (a click to
@@ -8,7 +9,8 @@
 //!
 //! Picking a search only puts its text on the clipboard. The user pastes it with Ctrl+V:
 //! the app never types into the game (docs/RULES.md, one action per key press).
-//! Picking a favorite opens it in the browser (see links.rs).
+//! Picking a favorite opens it in the browser (see links.rs). Picking a note shows it over
+//! the game (see notes.rs).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -18,7 +20,7 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Webview
 use windows::Win32::Foundation::HWND;
 
 use crate::settings::{Favorite, Preset, Settings};
-use crate::{clipboard, game, App};
+use crate::{clipboard, game, hotkeys, notes, overlay, App};
 
 /// What the app keeps about the list while running.
 #[derive(Default)]
@@ -36,13 +38,32 @@ pub struct ListState {
 pub struct ListContent {
     presets: Vec<Preset>,
     favorites: Vec<Favorite>,
+    /// The notes' names, in the order of the settings.
+    notes: Vec<String>,
+    /// The note on screen now, so clicking it hides it.
+    note_on: Option<usize>,
+    /// Every hotkey that is set, as the overlay lists them.
+    keys: String,
+    /// The check key, when it opened the menu because it found nothing to check.
+    checked: Option<String>,
 }
 
-fn content(settings: &Settings) -> ListContent {
+fn content(settings: &Settings, note_on: bool, keys: String, from_check: bool) -> ListContent {
     ListContent {
         presets: settings.presets.clone(),
         favorites: settings.favorites.clone(),
+        notes: settings.notes.iter().map(notes::title).collect(),
+        note_on: notes::shown_index(settings).filter(|_| note_on),
+        keys,
+        checked: from_check.then(|| hotkeys::label(&settings.hotkeys.trade_search)),
     }
+}
+
+fn content_now(handle: &AppHandle, from_check: bool) -> ListContent {
+    let app = handle.state::<App>();
+    let keys = overlay::all_keys(&app);
+    let settings = app.settings.lock().unwrap();
+    content(&settings, notes::is_wanted(handle), keys, from_check)
 }
 
 /// Used until the page has measured itself.
@@ -60,6 +81,10 @@ fn state(handle: &AppHandle) -> &ListState {
 
 fn hwnd(handle: &AppHandle) -> Option<HWND> {
     window(handle).hwnd().ok().map(|hwnd| HWND(hwnd.0))
+}
+
+pub fn is_open(handle: &AppHandle) -> bool {
+    state(handle).open.load(Ordering::SeqCst)
 }
 
 /// Whether the list is open and is the active window.
@@ -101,12 +126,11 @@ fn place(window: &WebviewWindow, area: &game::Area, panel: (f64, f64)) -> tauri:
 }
 
 /// Opens the list over the game. Call on the main thread.
-fn open(handle: &AppHandle) {
+fn open(handle: &AppHandle, from_check: bool) {
     let Some(area) = game::area() else {
         return;
     };
-    let app = handle.state::<App>();
-    let shown = content(&app.settings.lock().unwrap());
+    let shown = content_now(handle, from_check);
     // Sent first, so the page shows the current list by the time the window is up.
     if let Err(error) = handle.emit_to("presets", "presets://opened", shown) {
         eprintln!("could not send the presets: {error}");
@@ -147,7 +171,16 @@ pub fn toggle(handle: &AppHandle) {
     if state(handle).open.load(Ordering::SeqCst) {
         close(handle, true);
     } else if game::is_foreground() {
-        open(handle);
+        open(handle, false);
+    }
+}
+
+/// The check key found no item and no menu it knows. Reading the screen takes a moment, so
+/// this looks again: the menu takes the focus, which it must never do in another program.
+/// Call on the main thread.
+pub fn open_from_check(handle: &AppHandle) {
+    if game::is_foreground() && !is_open(handle) {
+        open(handle, true);
     }
 }
 
@@ -167,7 +200,7 @@ pub fn lost_focus(handle: &AppHandle) -> bool {
 
 #[tauri::command]
 pub fn saved_presets(handle: AppHandle) -> ListContent {
-    content(&handle.state::<App>().settings.lock().unwrap())
+    content_now(&handle, false)
 }
 
 /// The user clicked a preset: its search goes on the clipboard and the list closes.
@@ -178,6 +211,14 @@ pub fn use_preset(handle: AppHandle, search: String) -> Result<(), String> {
     }
     close(&handle, true);
     Ok(())
+}
+
+/// The user clicked a note: it shows over the game (or goes, if it was on screen) and the
+/// list closes.
+#[tauri::command]
+pub fn use_note(handle: AppHandle, index: usize) {
+    close(&handle, true);
+    notes::pick(&handle, index);
 }
 
 /// Esc in the list.
@@ -204,6 +245,25 @@ pub fn preset_list_size(handle: AppHandle, width: f64, height: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_menu_says_which_note_is_on_and_who_opened_it() {
+        let mut settings = Settings::default();
+        assert_eq!(content(&settings, true, String::new(), false).note_on, None);
+        for name in ["Act 1", " "] {
+            settings.notes.push(crate::settings::Note {
+                name: name.into(),
+                text: String::new(),
+            });
+        }
+        settings.shown_note = 1;
+        let shown = content(&settings, true, String::new(), true);
+        assert_eq!(shown.notes, ["Act 1", "Untitled note"]);
+        assert_eq!(shown.note_on, Some(1));
+        assert_eq!(shown.checked.as_deref(), Some("F2"));
+        let hidden = content(&settings, false, String::new(), false);
+        assert_eq!((hidden.note_on, hidden.checked), (None, None));
+    }
 
     #[test]
     fn centred_in_the_game() {
