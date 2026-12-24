@@ -30,6 +30,7 @@ import CraftPage from "./pages/CraftPage.vue";
 import RitualPage from "./pages/RitualPage.vue";
 import SkillTreePage from "./pages/SkillTreePage.vue";
 import BuildPage from "./pages/BuildPage.vue";
+import ConquerorsPage from "./mechanics/ConquerorsPage.vue";
 import ExpeditionPage from "./mechanics/ExpeditionPage.vue";
 import BuildLabPage from "./pages/BuildLabPage.vue";
 import AppShell, { type NavGroup } from "./ui/AppShell.vue";
@@ -222,6 +223,7 @@ onMounted(async () => {
         :check-key="settings.hotkeys.runeshapePrices || settings.hotkeys.tradeSearch"
         @navigate="page = $event"
       />
+      <ConquerorsPage v-else-if="openMechanic === 'conquerors'" @navigate="page = $event" />
       <MechanicPage
         v-else-if="openMechanic"
         :id="openMechanic"
