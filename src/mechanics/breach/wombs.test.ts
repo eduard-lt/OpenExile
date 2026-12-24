@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { glyphs } from "../glyphs.ts";
-import { byPrice, LEVELS, verdict, WOMBS } from "./wombs.ts";
+import { byPrice, LEVELS, MADE, verdict, WOMBS } from "./wombs.ts";
 
 const goal = (womb: string, id: string) => WOMBS.find((one) => one.id === womb)!.goals.find((one) => one.id === id)!;
 
@@ -28,4 +28,11 @@ test("dearest first, unpriced last", () => {
   assert.equal(list.length, 13);
   assert.deepEqual(list.slice(0, 2).map((one) => one.item), ["Flesh Catalyst", "Tul's Catalyst"]);
   assert.equal(list[12].price, undefined);
+});
+
+test("every item a goal can make gets a price look-up, once", () => {
+  for (const name of ["Divine Orb", "Flesh Catalyst", "Breachlord Sac", "Essence of the Breach", "Altered Collarbone", "Breachstone"]) {
+    assert.equal(MADE.filter((one) => one === name).length, 1, name);
+  }
+  assert.equal(MADE.filter((one) => one === "Breach Splinter").length, 1, "made by two goals");
 });

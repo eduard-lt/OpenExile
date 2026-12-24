@@ -27,8 +27,9 @@ can't read a crafting item saved by the new one.
       board and watch list are as you left them.
 - [ ] **Crafting** opens. The item on the bench is empty once, because its old save no longer
       matches the new data. The base and the modifiers you want stay.
-- [ ] Open **Breach**, **Delirium**, **Essences** and **Bosses and Keys**. Note every item that says
-      **No price**: the price site may spell its name differently.
+- [ ] Open **Breach**, **Delirium**, **Essences** and **Bosses and Keys**. Prices show.
+      The names were checked on 24 December 2026: only the keys of Sevira, Tangmazu and the
+      Aberration had none on poe2scout.
 
 ## 3. The check key, in your hideout
 

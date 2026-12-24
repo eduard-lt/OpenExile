@@ -10,6 +10,7 @@ Nothing here reads the game or sends anything to it. Prices come from poe2scout 
       into, match the game?
 - [ ] On the Genesis Tree: are the passives it names there, with the same numbers?
 - [ ] Lavish, **Catalysts** and **Orbs**: prices show, dearest first. Note any that says No price.
+      **Rare finds** and Revelatory too: their five items were found on poe2scout on 24 December 2026.
 - [ ] Grow a Wombgift: how many passives does it open? (one guide says 3 to 5)
 - [ ] Signet and Ornate: is level 79 really the point where they get good? Banded: 65?
 - [ ] Do Catalysts also drop from Breach monsters? (guides disagree)
