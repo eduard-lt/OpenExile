@@ -2,7 +2,7 @@
 
 Pages are drawn in [Penpot](https://penpot.app) before they are built. `mechanics-layout.mjs`
 draws the Mechanics overview and the layout every mechanic shares, with the pictures and texts
-from `src/mechanics/`, and writes a `.penpot` file.
+from `src/mechanics/`, and writes a `.penpot` file. `trials.mjs` does the same for the two Trial tabs.
 
 ```sh
 npm install --no-save @penpot/library

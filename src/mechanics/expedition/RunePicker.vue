@@ -3,25 +3,18 @@
 // "Keep out". The ticks last while the app is open.
 import { computed } from "vue";
 import Group from "../../ui/Group.vue";
-import { build } from "./build.ts";
-import { sortRunes, TRAITS, type BuildTrait } from "./runes.ts";
+import { build } from "../build.ts";
+import BuildChips from "../BuildChips.vue";
+import { RUNE_TRAITS, sortRunes } from "./runes.ts";
 
 const lanes = computed(() => sortRunes(build.value));
-
-function toggle(trait: BuildTrait) {
-  build.value = build.value.includes(trait) ? build.value.filter((id) => id !== trait) : [...build.value, trait];
-}
 </script>
 
 <template>
   <Group id="expedition-runes" title="Which rune to pass on">
     <template #help>Tick what fits your build. Runes that hurt it move to Keep out.</template>
 
-    <div class="chips" role="group" aria-label="Your build">
-      <button v-for="trait in TRAITS" :key="trait.id" type="button" :aria-pressed="build.includes(trait.id)" @click="toggle(trait.id)">
-        {{ trait.label }}
-      </button>
-    </div>
+    <BuildChips :traits="RUNE_TRAITS" />
 
     <div class="lanes">
       <section class="early" aria-labelledby="runes-early">
@@ -50,36 +43,6 @@ function toggle(trait: BuildTrait) {
 </template>
 
 <style scoped>
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
-}
-
-.chips button {
-  min-height: 28px;
-  padding: 0 var(--s3);
-  border: 1px solid var(--grain-strong);
-  border-radius: 14px;
-  background: var(--wood-3);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
-
-.chips button:hover {
-  border-color: var(--text-3);
-  background: var(--wood-4);
-}
-
-.chips button[aria-pressed="true"] {
-  border-color: var(--label-edge);
-  background: var(--label);
-  color: var(--ink);
-  font-weight: 600;
-}
-
 .lanes {
   display: grid;
   gap: var(--s4) var(--s3);
