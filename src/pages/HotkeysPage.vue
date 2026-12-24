@@ -38,8 +38,8 @@ const oldPriceKeys = computed(() => props.settings.hotkeys.tradeSearch !== defau
     <template #help>
       The check key now defaults to <Keys :keys="defaultHotkeys.tradeSearch" size="sm" />, away from the WASD
       keys so it never moves your character. It prices the hovered item, opens the price check you can click on a
-      second press, and reads the Runeshape or Ritual Favours menu when no item is under the
-      mouse. Your other keys stay as they are.
+      second press, and with no item under the mouse reads the Runeshape or Ritual Favours
+      menu or opens the quick menu. Your other keys stay as they are.
     </template>
     <template #actions>
       <button type="button" class="btn" @click="emit('reset')">Use these keys</button>

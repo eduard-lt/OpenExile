@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 
-use crate::settings::{self, Settings};
+use crate::settings::{self, Note, Settings};
 use crate::{game, game_active, App};
 
 /// What the app keeps about the notes overlay while running.
@@ -47,26 +47,36 @@ fn state(handle: &AppHandle) -> &NotesState {
     &handle.state::<App>().inner().notes
 }
 
+/// A note's name as the player sees it.
+pub fn title(note: &Note) -> String {
+    if note.name.trim().is_empty() {
+        "Untitled note".into()
+    } else {
+        note.name.clone()
+    }
+}
+
+/// Which note is the chosen one. A stale choice (notes deleted since) falls back to the
+/// last note; `None` when there are no notes.
+pub fn shown_index(settings: &Settings) -> Option<usize> {
+    let last = settings.notes.len().checked_sub(1)?;
+    Some(settings.shown_note.min(last))
+}
+
 /// The note to show, or an empty-state message when there are no notes.
 pub fn shown(settings: &Settings) -> Shown {
     let count = settings.notes.len();
-    if count == 0 {
+    let Some(index) = shown_index(settings) else {
         return Shown {
             name: "No notes yet".into(),
             text: "Write notes on the Notes page in the OpenExile main window.".into(),
             position: String::new(),
             empty: true,
         };
-    }
-    // A stale choice (notes deleted since) falls back to the last note.
-    let index = settings.shown_note.min(count - 1);
+    };
     let note = &settings.notes[index];
     Shown {
-        name: if note.name.trim().is_empty() {
-            "Untitled note".into()
-        } else {
-            note.name.clone()
-        },
+        name: title(note),
         text: note.text.clone(),
         position: if count > 1 {
             format!("{} of {count}", index + 1)
@@ -125,6 +135,11 @@ pub fn make_click_through(handle: &AppHandle) -> tauri::Result<()> {
     window(handle).set_ignore_cursor_events(true)
 }
 
+/// Whether the player has the notes turned on.
+pub fn is_wanted(handle: &AppHandle) -> bool {
+    state(handle).wanted.load(Ordering::SeqCst)
+}
+
 /// Whether the notes belong on screen: turned on, and the game is active.
 pub fn should_be_visible(handle: &AppHandle) -> bool {
     state(handle).wanted.load(Ordering::SeqCst) && game_active(handle)
@@ -176,13 +191,42 @@ pub fn next(handle: &AppHandle) {
     if !state(handle).wanted.load(Ordering::SeqCst) || !game_active(handle) {
         return;
     }
-    let app = handle.state::<App>();
-    let saved = {
-        let mut settings = app.settings.lock().unwrap();
+    let index = {
+        let settings = &handle.state::<App>().settings;
+        let settings = settings.lock().unwrap();
         if settings.notes.len() < 2 {
             return;
         }
-        settings.shown_note = next_index(settings.shown_note, settings.notes.len());
+        next_index(settings.shown_note, settings.notes.len())
+    };
+    choose(handle, index);
+}
+
+/// A note picked in the quick menu: shows it, or hides the notes if it was on screen.
+/// Call on the main thread.
+pub fn pick(handle: &AppHandle, index: usize) {
+    let shown = {
+        let settings = &handle.state::<App>().settings;
+        let settings = settings.lock().unwrap();
+        if index >= settings.notes.len() {
+            return;
+        }
+        shown_index(&settings)
+    };
+    let hide = is_wanted(handle) && shown == Some(index);
+    state(handle).wanted.store(!hide, Ordering::SeqCst);
+    if !hide {
+        choose(handle, index);
+    }
+    update(handle);
+}
+
+/// Makes a note the shown one and remembers it.
+fn choose(handle: &AppHandle, index: usize) {
+    let app = handle.state::<App>();
+    let saved = {
+        let mut settings = app.settings.lock().unwrap();
+        settings.shown_note = index;
         settings::save(&app.settings_path, &settings)
     };
     if let Err(error) = saved {

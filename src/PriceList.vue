@@ -14,10 +14,14 @@ const now = Date.now();
 
 <template>
   <section class="price-list" aria-label="Cheapest listings">
-    <p class="summary">{{ summary(check) }}</p>
+    <!-- Currency is traded on the in-game Currency Exchange, so its price comes first; the
+         listings under it are often stale or bait, so none is marked as the price to beat. -->
+    <MarketLine v-if="check.currency && check.market" :help="check.market" class="exchange" />
+    <p v-if="!check.currency" class="summary">{{ summary(check) }}</p>
     <ListAtLine :check="check" />
+    <p v-if="check.currency && (listings.length || !check.market)" class="summary">Trade site: {{ summary(check) }}</p>
     <ol v-if="listings.length" class="rows" :class="{ sellers }">
-      <li v-for="(listing, index) in listings" :key="index" :class="{ first: index === 0 }">
+      <li v-for="(listing, index) in listings" :key="index" :class="{ first: index === 0 && !check.currency }">
         <span class="amount">{{ formatAmount(listing) }}</span>
         <span class="stack">{{ listing.stack && listing.stack > 1 ? `for ${listing.stack}` : "" }}</span>
         <span class="age">{{ formatListed(listing.listed, now) }}</span>
@@ -25,7 +29,7 @@ const now = Date.now();
         <span class="seller" :class="sellerState(listing)">{{ sellerState(listing) }}</span>
       </li>
     </ol>
-    <MarketLine v-if="check.market" :help="check.market" class="market" />
+    <MarketLine v-if="check.market && !check.currency" :help="check.market" class="market" />
   </section>
 </template>
 
@@ -34,6 +38,10 @@ const now = Date.now();
   margin: 0 0 var(--s2);
   color: var(--text-2);
   font-size: var(--text-sm);
+}
+
+.exchange {
+  margin-bottom: var(--s2);
 }
 
 .rows {

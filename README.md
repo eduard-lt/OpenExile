@@ -43,7 +43,7 @@ the active window, so the same keys keep working normally in other programs.
 |---|---|---|
 | Overlay | F6 | Shows or hides a small status panel in the game's top-left corner. Clicks pass through it. |
 | Copy hovered item | F7 | Sends one Ctrl+C to the game, shows the item text, and puts your clipboard back. |
-| Saved searches and favorites | F8 | A list over the game: click a saved search to copy it (paste with Ctrl+V), or a favorite link to open it in your browser. |
+| Quick menu | F8 | Your saved searches, notes, favorite links and hotkeys over the game: click a saved search to copy it (paste with Ctrl+V), a note to show it, or a favorite link to open it in your browser. The check key opens it too when there is nothing to check. |
 | Notes | F9 | Shows one of your notes, such as a leveling route, below the minimap. |
 | Quit | Ctrl+Shift+F6 | Closes OpenExile. |
 
@@ -51,7 +51,7 @@ In the main window:
 
 - **Search builders** for waystones, tablets, relics, campaign gear and vendor gear. Pick
   the modifiers you want or avoid, and copy the search text for the game's search boxes.
-  Save searches as presets for the F8 list.
+  Save searches as presets for the quick menu (F8).
 - **Favorites:** links you use often, such as build guides or trade searches you made on
   the trade site.
 - **Notes:** plain-text notes for the F9 overlay.
