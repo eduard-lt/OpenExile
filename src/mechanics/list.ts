@@ -263,41 +263,34 @@ export const mechanics: Mechanic[] = [
     numbers: [["+300%", "chance of circles with Serle's Legacy"], ["10%", "chance to make a nearby map boss Powerful"]],
   },
   {
+    // SekhemasPage.vue draws the picture and brings the tool.
     id: "sekhemas", name: "Trial of the Sekhemas", shelf: "trials", colour: "#d1a877",
-    line: "Do not get hit: Honour is your life",
-    picture: [
-      { glyph: "key", name: "Barya", text: "Its level sets the floors" },
-      { glyph: "door", name: "Rooms", text: "Look one ahead" },
-      { glyph: "heart", name: "Honour", text: "Zero ends the run" },
-      { glyph: "sekhemas", name: "Ascendancy", text: "Points at the end" },
-    ],
+    line: "Do not get hit: Honour is your life", tool: "Affliction picker",
     steps: [
-      "Relics: Honour resistance first, then maximum Honour.",
-      "Take only afflictions that a later boon can cancel.",
-      "Avoid afflictions that hide the map.",
-      "Spend sacred water early, on boons that pay back.",
+      "Relics first: 75% Honour resistance, then more Honour.",
+      "Pick rooms by affliction first, then by reward.",
+      "Spend Sacred Water on boons early. What is left at the end buys keys.",
+      "Kill Hadi and Rafiq on floor 2 together.",
     ],
-    numbers: [["75%", "Honour resistance to aim for"], ["60", "Barya level for 3 floors, points 5 and 6"], ["75", "Barya level for 4 floors, points 7 and 8"]],
     pages: [{ id: "relics", name: "Relic search" }],
+    doubts: [
+      "Effects are from the game's data. How bad each affliction is, is our own judgement from three guides.",
+      "Guides disagree on Golden Smoke and Tradition's Demand. Only one says All-Seeing Eye lifts the Smokes.",
+    ],
   },
   {
+    // ChaosPage.vue draws the picture and brings the tool.
     id: "chaos", name: "Trial of Chaos", shelf: "trials", colour: "#b583a6",
-    line: "Pick the penalty that hurts you least",
-    picture: [
-      { glyph: "cards", name: "Three penalties", text: "Choose one each round" },
-      { glyph: "pack", name: "Round", text: "Penalties stack" },
-      { glyph: "bosses", name: "Boss", text: "Rounds 4, 7 and 10" },
-      { glyph: "chaos", name: "Three Fates", text: "Open the Trialmaster" },
-    ],
+    line: "Pick the penalty that hurts you least", tool: "Penalty picker",
     steps: [
-      "Skip penalties that hit what your build depends on.",
-      "Lethal Rare Monsters is a good pick: it adds loot.",
-      "Avoid Reduced Recovery, Damaged Defences and Reduced Resistances.",
-      "Never let Stalking Shade reach 7 Ruin: it ends the run.",
+      "Tick your build below, then compare the three on offer.",
+      "Taking the same penalty again makes it stronger.",
+      "All three bad? Leave with your loot.",
+      "Rounds 4, 7 and 10 are bosses: keep them simple.",
     ],
-    numbers: [["60", "key level for 7 rounds"], ["75", "key level for 10 rounds, points 5 and 6"], ["3", "Fates for points 7 and 8"]],
     leads: ["Uxmal, Bahlak, Chetza", "Three Fates", "The Trialmaster"],
     prices: /ultimatum|soul core/i,
+    doubts: ["Effects are from the game's data. How bad each penalty is, is our own judgement from three guides."],
   },
   {
     id: "waystones", name: "Waystones and Tablets", shelf: "atlas", colour: "#7fa8a0",
