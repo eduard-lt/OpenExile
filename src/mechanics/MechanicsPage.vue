@@ -105,8 +105,9 @@ li:not(:hover, :focus-within) .tile-pin[aria-pressed="false"] {
 .ground {
   position: relative;
   display: grid;
-  place-items: center;
-  height: 84px;
+  place-items: end center;
+  height: 100px;
+  padding-bottom: 10px;
   margin-bottom: 10px;
   background: color-mix(in srgb, var(--mechanic) 12%, transparent);
   color: var(--mechanic);

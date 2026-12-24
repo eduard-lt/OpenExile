@@ -199,6 +199,7 @@ function closeMenu(event: KeyboardEvent) {
                     type="button"
                     class="nav-item"
                     :aria-current="current === child.id ? 'page' : undefined"
+                    :title="child.name"
                     @click="go(child.id)"
                   >
                     <slot name="picture" :child="child" :current="current === child.id" />
@@ -404,6 +405,17 @@ ul {
   font-size: var(--text-sm);
 }
 
+/* One line each; the tip has the whole name. */
+.nav-children .nav-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-children :deep(.pin) {
+  width: 24px;
+}
+
 .nav-children .new-shelf {
   margin-top: 9px;
 }
@@ -419,6 +431,7 @@ ul {
 
 /* A pin shows once it is set, or when the row is under the mouse or the keyboard. */
 .nav-children .nav-row:not(:hover, :focus-within, .current) :deep(.pin[aria-pressed="false"]) {
+  width: 0;
   opacity: 0;
 }
 
