@@ -53,6 +53,11 @@ pub struct Reading {
 pub fn read_game() -> Result<Reading, String> {
     let area = crate::game::area()
         .ok_or_else(|| "Path of Exile 2 is minimised; nothing was read.".to_string())?;
+    // The picture is of the screen, so another program over the game would be on it. The
+    // player can switch away in the second between the key press and this.
+    if !crate::game::is_foreground() {
+        return Err("Path of Exile 2 is not the active window; nothing was read.".into());
+    }
     let shot = capture(&area)?;
     if shot.is_black() {
         return Err("The picture of the game came out black. Set the game to Windowed or \

@@ -31,6 +31,7 @@ mod pob_manifest;
 mod preset_list;
 mod price_close;
 mod price_window;
+mod recognise;
 mod rewards;
 mod ritual;
 mod runeshape;
@@ -176,6 +177,7 @@ pub fn run() {
             overlay::panel_size,
             preset_list::saved_presets,
             preset_list::use_preset,
+            preset_list::use_note,
             preset_list::close_presets,
             preset_list::preset_list_size,
             links::open_favorite,

@@ -22,6 +22,11 @@ test("price check messages", () => {
   assert.equal(reportTone("Price check failed: could not reach the trade site (timeout)."), "error");
 });
 
+test("the exchange price alone is an answer, not an error", () => {
+  assert.equal(reportTone("Exchange price only: no trade site listings in Standard."), "info");
+  assert.equal(reportTone("Exchange price only. Trade site: the request failed."), "info");
+});
+
 test("messages that report a failure", () => {
   assert.equal(reportTone("The game copied nothing. Hover an item and try again."), "error");
   assert.equal(reportTone("No trade search: unknown item."), "error");

@@ -6,6 +6,9 @@
 //!
 //! The keep-open key opens the price check you can click instead (price_window.rs), where
 //! the player turns modifiers on and off and searches again.
+//!
+//! With no item under the mouse, the check key looks at the open game window instead
+//! (recognise.rs), and opens the quick menu (preset_list.rs) when it knows neither.
 
 use std::sync::atomic::Ordering;
 use std::thread;
@@ -19,7 +22,8 @@ use crate::price_window::{self, Opened};
 use crate::settings::Trade;
 use crate::trade::{Listing, Search};
 use crate::{
-    favours, game, item_copy, links, overlay, ritual, runeshape, screen, trade, trade_api, App,
+    favours, game, item_copy, links, overlay, preset_list, recognise, runeshape, screen, trade,
+    trade_api, App,
 };
 
 /// What one key press ends with, for the overlay.
@@ -27,16 +31,6 @@ struct Done {
     message: String,
     item: Option<String>,
     prices: Option<PriceCheck>,
-}
-
-impl Done {
-    fn text(message: String) -> Self {
-        Self {
-            message,
-            item: None,
-            prices: None,
-        }
-    }
 }
 
 /// The trade settings with the league to search in.
@@ -72,10 +66,21 @@ fn left_out(search: &Search) -> String {
     notes
 }
 
+/// Why there is no search for the hovered item.
+struct NoSearch {
+    reason: String,
+    /// The copied item, when there was one: the overlay can still judge a waystone or
+    /// tablet the trade site does not know.
+    item: Option<String>,
+}
+
 /// Copies the hovered item (the one thing sent to the game) and reads it, with the
 /// player's listing choice from the settings.
-fn copy_and_parse(handle: &AppHandle) -> Result<(String, Search, &'static str), String> {
-    let (item, restored) = item_copy::copy().map_err(|reason| reason.to_string())?;
+fn copy_and_parse(handle: &AppHandle) -> Result<(String, Search, &'static str), NoSearch> {
+    let (item, restored) = item_copy::copy().map_err(|reason| NoSearch {
+        reason: reason.to_string(),
+        item: None,
+    })?;
     let clipboard = if restored {
         ""
     } else {
@@ -93,7 +98,10 @@ fn copy_and_parse(handle: &AppHandle) -> Result<(String, Search, &'static str), 
                 .clone();
             Ok((item, search, clipboard))
         }
-        Err(reason) => Err(format!("No trade search: {reason}{clipboard}")),
+        Err(reason) => Err(NoSearch {
+            reason: format!("No trade search: {reason}{clipboard}"),
+            item: item.contains("Rarity: ").then_some(item),
+        }),
     }
 }
 
@@ -121,6 +129,10 @@ fn check(handle: &AppHandle, search: &Search, extra: &str) -> (String, Option<Pr
                 let _ = links::open_in_browser(&trade::link(&trade.league, &query));
                 return (format!("Opened as a link instead: {reason}.{extra}"), None);
             }
+            if let Some(prices) = exchange_only(handle, search, &trade) {
+                let message = format!("Exchange price only. Trade site: {reason}.{extra}");
+                return (message, Some(prices));
+            }
             return (format!("Price check failed: {reason}.{extra}"), None);
         }
     };
@@ -133,6 +145,13 @@ fn check(handle: &AppHandle, search: &Search, extra: &str) -> (String, Option<Pr
         String::new()
     };
     if found.total == 0 {
+        if let Some(prices) = exchange_only(handle, search, &trade) {
+            let message = format!(
+                "Exchange price only: no trade site listings in {}.{skipped}{opened}{extra}",
+                trade.league
+            );
+            return (message, Some(prices));
+        }
         let message = format!(
             "Price check: nothing listed in {}.{skipped}{opened}{extra}",
             trade.league
@@ -172,9 +191,26 @@ fn check(handle: &AppHandle, search: &Search, extra: &str) -> (String, Option<Pr
                 "Price check: {} found, but the listings could not be read: {reason}.{opened}{extra}",
                 found.total
             ),
-            None,
+            exchange_only(handle, search, &trade),
         ),
     }
+}
+
+/// Currency without trade listings: the exchange price alone still answers the question.
+/// `None` for other items, or when poe2scout has no price.
+fn exchange_only(handle: &AppHandle, search: &Search, trade: &Trade) -> Option<PriceCheck> {
+    if !is_currency(search) {
+        return None;
+    }
+    let market = market(handle, search, &[])?;
+    Some(PriceCheck {
+        league: trade.league.clone(),
+        total: 0,
+        listings: Vec::new(),
+        market: Some(market),
+        rates: economy_api::rates(handle, &[], &trade.list_in),
+        currency: true,
+    })
 }
 
 /// The quick price check (Ctrl+D) for the overlay. `None` when no item was under the
@@ -182,8 +218,14 @@ fn check(handle: &AppHandle, search: &Search, extra: &str) -> (String, Option<Pr
 fn run(handle: &AppHandle) -> Option<Done> {
     let (item, search, clipboard) = match copy_and_parse(handle) {
         Ok(parsed) => parsed,
-        Err(reason) if reason == item_copy::NOTHING_COPIED => return None,
-        Err(reason) => return Some(Done::text(reason)),
+        Err(failed) if failed.reason == item_copy::NOTHING_COPIED => return None,
+        Err(failed) => {
+            return Some(Done {
+                message: failed.reason,
+                item: failed.item,
+                prices: None,
+            })
+        }
     };
     let (message, prices) = check(handle, &search, clipboard);
     Some(Done {
@@ -193,9 +235,10 @@ fn run(handle: &AppHandle) -> Option<Done> {
     })
 }
 
-/// The check key with no item under the mouse: one picture of the game, then the Ritual
-/// Favours grid or the Runeshape rewards, whichever is open (2026-12-17). Off the main
-/// thread; the overlay must already be hidden. Gives what to run on the main thread.
+/// The check key with no item under the mouse: one picture of the game, then the help for
+/// the game window that is open (recognise.rs), or the quick menu when it is none of them
+/// (owner, 2026-12-23). Off the main thread; the overlay must already be hidden. Gives what
+/// to run on the main thread.
 fn read_menu(handle: &AppHandle) -> Box<dyn FnOnce() + Send> {
     let main = handle.clone();
     let reading = match screen::read_game() {
@@ -203,24 +246,20 @@ fn read_menu(handle: &AppHandle) -> Box<dyn FnOnce() + Send> {
         Err(reason) => return Box::new(move || overlay::show(&main, reason, None)),
     };
     let area = reading.area;
-    if runeshape::has_rewards(&reading.lines) && ritual::tribute(&reading.lines).is_none() {
-        let (message, prices, near) = runeshape::price(handle, &area, &reading.lines, game::cursor());
-        return Box::new(move || overlay::show_rewards(&main, message, prices, near));
-    }
-    match favours::scan(handle, reading.shot, &reading.lines) {
-        Some((message, scan)) => {
-            let near = favours::grid_box(&area, scan.as_ref());
-            Box::new(move || favours::show(&main, message, scan, near))
+    match recognise::screen(&reading.lines) {
+        recognise::Screen::Runeshape => {
+            let (message, prices, near) =
+                runeshape::price(handle, &area, &reading.lines, game::cursor());
+            Box::new(move || overlay::show_rewards(&main, message, prices, near))
         }
-        None => Box::new(move || {
-            overlay::show(
-                &main,
-                "Nothing to check. Hover an item, or open the Runeshape Combinations menu or \
-                 the Ritual Favours window, then press again."
-                    .into(),
-                None,
-            )
-        }),
+        recognise::Screen::Favours => match favours::scan(handle, reading.shot, &reading.lines) {
+            Some((message, scan)) => {
+                let near = favours::grid_box(&area, scan.as_ref());
+                Box::new(move || favours::show(&main, message, scan, near))
+            }
+            None => Box::new(move || preset_list::open_from_check(&main)),
+        },
+        recognise::Screen::Unknown => Box::new(move || preset_list::open_from_check(&main)),
     }
 }
 
@@ -242,7 +281,7 @@ fn title(item: &str) -> String {
 /// opens the window with the item's modifiers. An item that cannot be read goes to the
 /// overlay as a message instead.
 fn run_window(handle: &AppHandle) -> Result<Opened, String> {
-    let (item, search, clipboard) = copy_and_parse(handle)?;
+    let (item, search, clipboard) = copy_and_parse(handle).map_err(|failed| failed.reason)?;
     let api = trade_settings(handle).use_api;
     // In link mode the first search waits for the player's click, so the browser does
     // not open before the modifiers are chosen.
@@ -311,13 +350,18 @@ fn currency_warning(market: Option<f64>, cheapest: Option<f64>) -> &'static str 
 /// `pinned`: the keep-open key, which opens the price check you can click. The check key
 /// (`pinned` false) prices the hovered item; pressed again on the same item it opens the
 /// price check you can click; with no item under the mouse it reads the open Runeshape or
-/// Ritual Favours menu. Each press sends at most one Ctrl+C and takes at most one picture
-/// (docs/RULES.md). Call on the main thread (the hotkey handler).
+/// Ritual Favours menu, or opens the quick menu. Each press sends at most one Ctrl+C and
+/// takes at most one picture (docs/RULES.md). Call on the main thread (the hotkey handler).
 pub fn on_hotkey(handle: AppHandle, pinned: bool) {
     // Either key again, while the price check you can click is open, closes it: one key
     // opens and closes (owner, 2026-12-17).
     if price_window::is_open(&handle) && (pinned || price_window::has_focus(&handle)) {
         price_window::close(&handle, true);
+        return;
+    }
+    // The same for the quick menu.
+    if !pinned && preset_list::is_open(&handle) {
+        preset_list::close(&handle, true);
         return;
     }
     // Outside the game, do nothing at all.
