@@ -14,5 +14,7 @@ node design/penpot/mechanics-layout.mjs mechanics-layout.penpot
 `conquerors.mjs` draws the Conquerors of Wraeclast tab the same way, with the army picker's own
 answers.
 
+`abyss.mjs` draws the Abyss tab the same way, with the bone picker's own answers.
+
 Import the file at design.penpot.app: Dashboard, project menu, Import Penpot files. The boards
 use Source Sans, because Penpot has no Segoe UI.

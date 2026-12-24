@@ -31,6 +31,7 @@ import CraftPage from "./pages/CraftPage.vue";
 import RitualPage from "./pages/RitualPage.vue";
 import SkillTreePage from "./pages/SkillTreePage.vue";
 import BuildPage from "./pages/BuildPage.vue";
+import AbyssPage from "./mechanics/AbyssPage.vue";
 import ConquerorsPage from "./mechanics/ConquerorsPage.vue";
 import ChaosPage from "./mechanics/ChaosPage.vue";
 import ExpeditionPage from "./mechanics/ExpeditionPage.vue";
@@ -226,6 +227,7 @@ onMounted(async () => {
         :check-key="settings.hotkeys.runeshapePrices || settings.hotkeys.tradeSearch"
         @navigate="page = $event"
       />
+      <AbyssPage v-else-if="openMechanic === 'abyss'" @navigate="page = $event" />
       <ConquerorsPage v-else-if="openMechanic === 'conquerors'" @navigate="page = $event" />
       <ChaosPage v-else-if="openMechanic === 'chaos'" @navigate="page = $event" />
       <SekhemasPage v-else-if="openMechanic === 'sekhemas'" @navigate="page = $event" />

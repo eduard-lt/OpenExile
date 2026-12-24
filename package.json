@@ -11,7 +11,8 @@
     "test": "node --test \"src/**/*.test.ts\"",
     "regex-data": "node scripts/build-regex-data.mjs",
     "trade-data": "node scripts/build-trade-data.mjs",
-    "craft-data": "node scripts/build-craft-data.mjs"
+    "craft-data": "node scripts/build-craft-data.mjs",
+    "abyss-data": "node scripts/build-abyss-data.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
