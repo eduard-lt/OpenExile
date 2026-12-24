@@ -34,6 +34,7 @@ player guides for patch 1.0 to 1.0.1, so the most useful test is what is wrong i
 - [ ] **Breach and Delirium:** see [BREACH-DELIRIUM-TEST.md](BREACH-DELIRIUM-TEST.md).
 - [ ] **Abyss:** see [ABYSS-TEST.md](ABYSS-TEST.md).
 - [ ] **Trials:** see [TRIALS-TEST.md](TRIALS-TEST.md).
+- [ ] **Map extras** (Essences to Summoning Circles): see [EXTRAS-TEST.md](EXTRAS-TEST.md).
 
 ## 4. Against the game
 

@@ -20,5 +20,8 @@ answers.
 
 `atlas.mjs` draws the Bosses and Keys and the Atlas Masters tabs from the app's own lists.
 
+`extras.mjs` draws the six map extras (Essences, Azmeri Spirits, Strongboxes, Shrines, Rogue
+Exiles, Summoning Circles) the same way, from the tables in `src/mechanics/extras/`.
+
 Import the file at design.penpot.app: Dashboard, project menu, Import Penpot files. The boards
 use Source Sans, because Penpot has no Segoe UI.

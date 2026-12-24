@@ -39,6 +39,8 @@ import DeliriumPage from "./mechanics/DeliriumPage.vue";
 import ChaosPage from "./mechanics/ChaosPage.vue";
 import ExpeditionPage from "./mechanics/ExpeditionPage.vue";
 import MastersPage from "./mechanics/MastersPage.vue";
+import ExtrasPage from "./mechanics/ExtrasPage.vue";
+import { isExtra } from "./mechanics/extras/boards.ts";
 import SekhemasPage from "./mechanics/SekhemasPage.vue";
 import BuildLabPage from "./pages/BuildLabPage.vue";
 import AppShell, { type NavGroup } from "./ui/AppShell.vue";
@@ -239,6 +241,7 @@ onMounted(async () => {
       <SekhemasPage v-else-if="openMechanic === 'sekhemas'" @navigate="page = $event" />
       <MastersPage v-else-if="openMechanic === 'masters'" @navigate="page = $event" />
       <BossesPage v-else-if="openMechanic === 'bosses'" @navigate="page = $event" />
+      <ExtrasPage v-else-if="isExtra(openMechanic)" :id="openMechanic" :key="openMechanic" @navigate="page = $event" />
       <MechanicPage
         v-else-if="openMechanic"
         :id="openMechanic"

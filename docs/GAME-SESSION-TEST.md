@@ -67,6 +67,9 @@ Open **Mechanics, Waystones and Tablets** beside the game.
 - [ ] **Delirium:** does a foggy map on the Atlas show how Delirious it is? Does that go up with
       every Rare you kill, or only with a finished map? (guides disagree)
 
+- [ ] **Shrines:** have you ever met a Greed or a Tainted Shrine? (in the game data, not in guides)
+- [ ] **Rogue Exiles:** does the life bar show the uniques it wears? (one old guide says so)
+
 ## 6. Trials and bosses, if you run them
 
 - [ ] **Trial of Chaos:** add the three penalties on offer. Is the first one the one you would
@@ -92,3 +95,5 @@ More detail on each part: [check key](SMART-KEY-TEST.md), [Mechanics](MECHANICS-
 [Conquerors](CONQUERORS-TEST.md), [Abyss](ABYSS-TEST.md), [Trials](TRIALS-TEST.md).
 [Conquerors](CONQUERORS-TEST.md), [Trials](TRIALS-TEST.md),
 [Bosses and Keys](BOSSES-TEST.md), [Atlas Masters](MASTERS-TEST.md).
+[Conquerors](CONQUERORS-TEST.md), [Trials](TRIALS-TEST.md),
+[map extras](EXTRAS-TEST.md).
