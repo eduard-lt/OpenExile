@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { RUNES, sortRunes, TRAITS } from "./runes.ts";
+import { RUNE_TRAITS, RUNES, sortRunes } from "./runes.ts";
 
 const names = (runes: { name: string }[]) => runes.map((rune) => rune.name);
 
 test("33 runes, each once, whatever is ticked", () => {
   assert.equal(new Set(names([...RUNES])).size, 33);
-  const all = sortRunes(TRAITS.map((trait) => trait.id));
+  const all = sortRunes(RUNE_TRAITS);
   assert.equal(all.early.length + all.fine.length + all.out.length, 33);
 });
 
@@ -18,5 +18,5 @@ test("ticking a trait moves only the runes that hurt it", () => {
 });
 
 test("every trait does something", () => {
-  for (const trait of TRAITS) assert.ok(sortRunes([trait.id]).out.length > 1, trait.label);
+  for (const trait of RUNE_TRAITS) assert.ok(sortRunes([trait]).out.length > 1, trait);
 });

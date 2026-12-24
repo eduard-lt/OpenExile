@@ -164,6 +164,9 @@ shell; the ivory label carries selection and the one primary action per view.
 - **Good and bad runes** (2026-12-24): on the Expedition page, `ok` marks a rune worth
   passing on and `avoid` one to keep out, on the dig site and in the rune lanes. The marks
   also differ in shape (dot and diamond), so colour is never the only sign.
+- **Take, careful, avoid** (proposal, 2026-12-24): on the Trial tabs, `ok` marks a choice that
+  hardly hurts and `avoid` one to stay away from, with a dot, a bar and a diamond as the second
+  sign. The best choice on offer is an ivory label.
 - **Mechanic colours only in pictures** (proposal, 2026-12-24). Each mechanic has one muted
   hue in `src/mechanics/list.ts`, used for its own drawings and the ground behind them, so a
   player finds it at a glance. Never for text, buttons or states. Every hue is at least

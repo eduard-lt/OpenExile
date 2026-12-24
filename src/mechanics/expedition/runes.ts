@@ -2,20 +2,13 @@
 // our own words, from guides for patch 1.0 read on 2026-12-24 (see docs/EXPEDITION-TEST.md);
 // none is checked in the game yet.
 
-export type BuildTrait =
-  | "melee" | "ranged" | "one-element" | "physical" | "leech" | "freeze-shock" | "curses" | "stunned" | "low-res";
+import type { BuildTrait } from "../build.ts";
+
 export type Lane = "early" | "fine" | "out";
 
-export const TRAITS: readonly { id: BuildTrait; label: string }[] = [
-  { id: "melee", label: "Melee" },
-  { id: "ranged", label: "Ranged" },
-  { id: "one-element", label: "One element" },
-  { id: "physical", label: "Physical hits" },
-  { id: "leech", label: "Leech" },
-  { id: "freeze-shock", label: "Freeze or shock" },
-  { id: "curses", label: "Curses" },
-  { id: "stunned", label: "Easily stunned" },
-  { id: "low-res", label: "Low resistances" },
+/** The build traits that move a rune. */
+export const RUNE_TRAITS: readonly BuildTrait[] = [
+  "melee", "ranged", "one-element", "physical", "leech", "freeze-shock", "curses", "stunned", "low-res",
 ];
 
 export interface Rune {
