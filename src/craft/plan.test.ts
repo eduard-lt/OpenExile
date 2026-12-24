@@ -3,6 +3,7 @@ import { test } from "node:test";
 import craftData from "../data/craft-data.json" with { type: "json" };
 import { makeContext, newItem, type CraftData, type Want } from "./engine.ts";
 import { runPlan } from "./plan.ts";
+import type { OmenId } from "./rules.ts";
 
 const data = craftData as CraftData;
 const cls = "Body Armours";
@@ -27,4 +28,16 @@ test("repeating chaos until it hits raises the success rate", () => {
   const many = runPlan(ctx, start, [fill, fill, fill, { action: { currency: "chaos" }, repeat: "untilDone", max: 50 }], wants, 400);
   assert.ok(many.success > once.success);
   assert.ok(many.steps[3].uses > 1);
+});
+
+test("a plan with a bone that might bring a want says its odds are not known", () => {
+  const rare = { ...newItem(cls, base, 82), rarity: "rare" as const };
+  const plan = (omen: OmenId) => runPlan(ctx, rare, [
+    { action: { currency: "desecrate", grade: "preserved", omens: [omen] }, repeat: "once", max: 1 },
+  ], wants, 50);
+  assert.equal(plan("sinistralNecromancy").unknown, true);
+  // Life is a prefix here, so a suffix can never bring it.
+  const never = plan("dextralNecromancy");
+  assert.equal(never.unknown, false);
+  assert.equal(never.success, 0);
 });
