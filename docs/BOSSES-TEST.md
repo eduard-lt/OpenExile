@@ -15,11 +15,12 @@ Read on 24 December 2026, patch 1.0.1.
 | Citadels, beams, extra fragments | [ConquestCapped](https://conquestcapped.com/guides/path-of-exile-2/citadels/), [dving](https://dving.net/guides/poe-2-citadels-guide) | Player guides, they agree |
 | Arbiter of Divinity | [ConquestCapped](https://conquestcapped.com/guides/path-of-exile-2/pinnacle-bosses/), [games.gg](https://games.gg/path-of-exile-2/guides/path-of-exile-2-pinnacle-boss-keys/) | Player guides |
 | Which castle drops which Signet | [metabot](https://metabot.gg/en/path-of-exile-2/sevira-signets), [Ninth Sky](https://ninthskygames.com/en/poe2/currency/map-fragments/seviras-first-signet) | **Weak.** ConquestCapped says the source after the quest is not documented |
-| Prices | poe2scout, the same as the Economy page | The exact names there were not checked: a wrong name shows no price |
+| Prices | poe2scout, the same as the Economy page | All 47 key and drop names were found in its list on 24 December 2026 |
 
 ## In the app
 
-- [ ] Every key shows a price, unless nobody sells it. Note each one that says **No price**.
+- [ ] Every key shows a price. On 24 December poe2scout had none for Sevira's Signets, Raven's
+      Reflection and The Triskelion Reforged, so those bosses said **No price**.
 - [ ] Tick two of the three Crisis Fragments. The top list names the third, its Citadel and its price.
 - [ ] Tap Call of the Shadows five times: The Bodach is **Ready**. A sixth tap starts again from none.
 - [ ] **Key used** clears that boss only.
