@@ -1,6 +1,6 @@
 {
   "notice": "Game data belongs to Grinding Gear Games and is not covered by OpenExile's GPL-3.0 license. Extracted by RePoE (https://github.com/repoe-fork/repoe, code under MIT).",
-  "source": "https://repoe-fork.github.io/poe2/ (game version 0.5.5.10)",
+  "source": "https://repoe-fork.github.io/poe2/ (game version 1.0.1.2.2)",
   "bases": [
     "Waystone (Tier 1)",
     "Waystone (Tier 10)",
@@ -299,7 +299,6 @@
       "kind": "suffix",
       "section": "Suffixes",
       "names": [
-        "Sleet",
         "of Sleet"
       ],
       "effects": [
@@ -315,7 +314,6 @@
       "kind": "suffix",
       "section": "Suffixes",
       "names": [
-        "Flaming",
         "of Flames"
       ],
       "effects": [
@@ -331,7 +329,6 @@
       "kind": "suffix",
       "section": "Suffixes",
       "names": [
-        "Shocking",
         "of Shocking"
       ],
       "effects": [

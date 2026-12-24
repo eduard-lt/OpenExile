@@ -586,7 +586,8 @@ gear. The owner also asked whether LAYA or the optional AI fits here.
 - **Pools, tiers, item levels, text:** the RePoE PoE2 export we already use for the
   search builders (`mods_by_base`, `mods`, `base_items`). `npm run craft-data` turns it
   into `src/data/craft-data.json` (about 550 KB, loaded only when the page opens). Same
-  notice and accepted risk as the regex data. Game version 1.0.0.5 on 2026-12-17.
+  notice and accepted risk as the regex data. Game version 1.0.1.2.2 on 2026-12-24.
+  Saved items and plans name modifiers by id, so a data update cannot mix them up.
 - **Weights are not in the game files.** RePoE's PoE2 spawn weights are only 1 (can roll)
   or 0 (cannot); GGG keeps the real ones on its servers. Every weight players use is a
   community estimate: counted from mass crafting and recombinator results in Early Access,
