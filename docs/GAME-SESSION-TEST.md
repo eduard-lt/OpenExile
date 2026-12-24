@@ -60,6 +60,8 @@ Open **Mechanics, Waystones and Tablets** beside the game.
 - [ ] **Ritual:** with the Favours open, the check key still marks the valuable ones.
 - [ ] **Conquerors:** set the enemy in **Army picker** and use its four troops. Did you win, and
       did you have those troops?
+- [ ] **Abyss:** copy a rare ring with **Ctrl+Alt+C**, paste it in **Bone picker** and use what it
+      says. Do a Necromancy Omen and a lord's Omen both count? (players disagree)
 
 - [ ] **Breach:** pick your Wombgift in **Breach**. Are the passives it names on your Genesis Tree?
 - [ ] **Delirium:** does a foggy map on the Atlas show how Delirious it is? Does that go up with
@@ -83,3 +85,4 @@ More detail on each part: [check key](SMART-KEY-TEST.md), [Mechanics](MECHANICS-
 [Expedition](EXPEDITION-TEST.md), [Waystones and Tablets](WAYSTONES-TEST.md),
 [Conquerors](CONQUERORS-TEST.md), [Trials](TRIALS-TEST.md),
 [Breach and Delirium](BREACH-DELIRIUM-TEST.md).
+[Conquerors](CONQUERORS-TEST.md), [Abyss](ABYSS-TEST.md), [Trials](TRIALS-TEST.md).

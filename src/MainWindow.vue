@@ -32,6 +32,7 @@ import RitualPage from "./pages/RitualPage.vue";
 import SkillTreePage from "./pages/SkillTreePage.vue";
 import BuildPage from "./pages/BuildPage.vue";
 import BreachPage from "./mechanics/BreachPage.vue";
+import AbyssPage from "./mechanics/AbyssPage.vue";
 import ConquerorsPage from "./mechanics/ConquerorsPage.vue";
 import DeliriumPage from "./mechanics/DeliriumPage.vue";
 import ChaosPage from "./mechanics/ChaosPage.vue";
@@ -230,6 +231,7 @@ onMounted(async () => {
       />
       <BreachPage v-else-if="openMechanic === 'breach'" @navigate="page = $event" />
       <DeliriumPage v-else-if="openMechanic === 'delirium'" @navigate="page = $event" />
+      <AbyssPage v-else-if="openMechanic === 'abyss'" @navigate="page = $event" />
       <ConquerorsPage v-else-if="openMechanic === 'conquerors'" @navigate="page = $event" />
       <ChaosPage v-else-if="openMechanic === 'chaos'" @navigate="page = $event" />
       <SekhemasPage v-else-if="openMechanic === 'sekhemas'" @navigate="page = $event" />

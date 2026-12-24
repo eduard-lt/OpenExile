@@ -110,23 +110,21 @@ export const mechanics: Mechanic[] = [
     doubts: ["What deferring costs: guides say 10% to 15% of the price."],
   },
   {
-    id: "abyss", name: "Abyss", shelf: "encounters", colour: "#86b06a",
+    id: "abyss", name: "Abyss", shelf: "encounters", colour: "#86b06a", tool: "Bone picker",
     line: "Close the fissures, open the pit",
-    picture: [
-      { glyph: "abyss", name: "Fissures", text: "Kill what stands beside them" },
-      { glyph: "pack", name: "Pit", text: "A bigger wave comes out" },
-      { glyph: "bone", name: "Trove", text: "Bones to craft with" },
-      { glyph: "well", name: "Well of Souls", text: "Pick one of three modifiers" },
-    ],
     steps: [
-      "Kill Rares that spawned there next to a fissure: they return with better loot.",
-      "Pull Void Rares out of their black cloud first.",
-      "Use Omen of Abyssal Echoes to see a second set of choices.",
-      "Omen of Light and an Orb of Annulment let you try again.",
+      "Look for Rares and Rogue Exiles beside a crack: those come back worth more.",
+      "Pull Void Rares out of their black cloud before you kill them: better Omens.",
+      "In the Depths every Rare is Abyssal, and one death locks you out.",
+      "Keep good rare items with a free slot: a bone adds the missing modifier.",
     ],
-    numbers: [["1", "death locks you out of the Depths"], ["64", "highest item level for Gnawed bones"], ["40+", "modifier level from Ancient bones"]],
+    numbers: [["65", "item level for a lord's modifier"], ["1", "desecrated modifier an item can hold"], ["+1", "area level in the Depths"]],
     leads: ["Tasgul or Vandroth", "Kulemak's Invitation", "Vessel of Kulemak"],
     prices: /abyss/i,
+    doubts: [
+      "Item level 65 is read from the game's data. Some players say a lord's Omen failed beside a Necromancy Omen.",
+      "On a quiver, a lord's Omen is not expected to work: its text names only weapons and jewellery.",
+    ],
   },
   {
     id: "temple", name: "Temple", shelf: "encounters", colour: "#c98f55", tool: "Planner",

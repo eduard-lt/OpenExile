@@ -65,13 +65,13 @@ const [mods, modsByBase, baseItems, version] = await Promise.all([
 
 // Desecrated modifiers (Abyssal bones); most belong to one of three Abyssal lords. They roll
 // on a base when the first of their spawn tags that the base has carries a weight above 0.
-const LORDS = { kurgal_mod: "Kurgal", amanamu_mod: "Amanamu", ulaman_mod: "Ulaman" };
 const desecrated = Object.entries(mods).filter(
   ([, mod]) =>
     mod.domain === "desecrated" &&
     (mod.generation_type === "prefix" || mod.generation_type === "suffix"),
 );
-const lordOf = (mod) => LORDS[(mod.spawn_weights ?? []).find((s) => s.tag in LORDS)?.tag];
+// The modifier's own name says whose it is ("of Kurgal"). Spawn tags disagree for some maces.
+const lordOf = (mod) => /Amanamu|Kurgal|Ulaman/.exec(mod.name)?.[0];
 
 function rollsOn(mod, tags) {
   for (const s of mod.spawn_weights ?? []) if (tags.has(s.tag)) return s.weight > 0;
