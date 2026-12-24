@@ -301,22 +301,25 @@ export const mechanics: Mechanic[] = [
   },
   {
     id: "waystones", name: "Waystones and Tablets", shelf: "atlas", colour: "#7fa8a0",
-    line: "More modifiers, fewer revives", tool: "Searches",
+    line: "More modifiers, fewer revives", tool: "Map planner",
     picture: [
       { glyph: "waystones", name: "Waystone", text: "Opens a map" },
       { glyph: "bar", name: "Modifiers", text: "More reward, fewer revives" },
       { glyph: "tablet", name: "Tablets", text: "Add encounters, 10 uses" },
-      { glyph: "bosses", name: "Powerful boss", text: "Drops the next tier" },
+      { glyph: "bosses", name: "Powerful boss", text: "Can drop the next tier" },
     ],
     steps: [
-      "Match your Tablets to the mechanic you farm.",
-      "Use an Overseer Tablet to make the boss Powerful.",
-      "Trade three Waystones of one tier for one of the next.",
-      "Read a Waystone with six modifiers twice: one death ends the map.",
+      "Use Tablets of the mechanic you farm.",
+      "Add an Overseer Tablet to climb tiers.",
+      "Three Waystones of a tier make one of the next.",
+      "Dying a lot? Stop at five modifiers.",
     ],
-    numbers: [["3", "modifiers open the second Tablet slot"], ["6", "modifiers open the third, with no revives"], ["T16", "is area level 80"]],
+    numbers: [["10-25%", "more Waystones from each modifier"], ["+1", "area level for each tier, from 65"], ["T16", "only by corrupting a T15"]],
     pages: [{ id: "waystones", name: "Waystone search" }, { id: "tablets", name: "Tablet search" }],
-    doubts: ["Whether an empty Tablet slot adds random encounters: only one guide says so."],
+    doubts: [
+      "Guides disagree on two spots: revives with one modifier (4 or 5), and whether a Waystone with none opens a slot.",
+      "How much a second Abyss or Temple Tablet adds is not known.",
+    ],
   },
   {
     id: "masters", name: "Atlas Masters", shelf: "atlas", colour: "#a9a6d0",
