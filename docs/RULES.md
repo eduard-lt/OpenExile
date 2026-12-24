@@ -53,7 +53,8 @@ Source: [GGG developer docs](https://www.pathofexile.com/developer/docs), read o
   in memory for that one reading and is never saved or sent; nothing is sent to the game;
   our own overlay is hidden for the picture. First use: Runeshape reward prices (roadmap
   Part 4e); second: the Ritual Favours highlight (4f), which also draws frames over the
-  game for two minutes after the press.
+  game for two minutes after the press; third: the Temple Console (owner, 2026-12-24),
+  where the board, Room Cards and Medallions are also told apart by their icons.
 - GGG does not allow its intellectual property to generate commercial revenue. Donations
   stay optional and unlock nothing.
 - Show this notice in a visible place: "This product isn't affiliated with or endorsed by

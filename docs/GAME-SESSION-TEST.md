@@ -71,6 +71,9 @@ Open the mechanic's tab beside the game. No need to look for all of them.
 - [ ] **Breach:** pick your Wombgift. Are the passives it names on your Genesis Tree?
 - [ ] **Delirium:** does the fog on an Atlas map grow with every Rare you kill, or only when you
       finish a map? (guides disagree)
+- [ ] **Temple Console:** move the mouse off the board and press **F2**. Do the rooms, tiers,
+      Room Cards and Medallions match, and is the planner under **Temple** filled in? If not, take
+      a screenshot. More steps: [Temple](TEMPLE-TEST.md)
 - [ ] **Temple:** when the Architect offers Terraforming Research, can you place one more room for
       each?
 

@@ -22,7 +22,7 @@ use crate::price_window::{self, Opened};
 use crate::settings::Trade;
 use crate::trade::{Listing, Search};
 use crate::{
-    favours, game, item_copy, links, overlay, preset_list, recognise, runeshape, screen, trade,
+    favours, game, item_copy, links, overlay, preset_list, recognise, runeshape, screen, temple, trade,
     trade_api, App,
 };
 
@@ -259,6 +259,10 @@ fn read_menu(handle: &AppHandle) -> Box<dyn FnOnce() + Send> {
             }
             None => Box::new(move || preset_list::open_from_check(&main)),
         },
+        recognise::Screen::Temple => {
+            let taken = temple::scan(reading.shot, &reading.lines);
+            Box::new(move || temple::show(&main, taken))
+        }
         recognise::Screen::Unknown => Box::new(move || preset_list::open_from_check(&main)),
     }
 }

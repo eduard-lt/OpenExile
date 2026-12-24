@@ -131,7 +131,7 @@ export const mechanics: Mechanic[] = [
     line: "Lay out rooms, then run them",
     steps: [
       "Choose one goal: loot rooms, or a straight road to Atziri.",
-      "Copy your board and cards into the planner below.",
+      "Open the Temple Console and press the check key (F2): the planner below fills itself in.",
       "Protect your best room with a Medallion.",
       "Kill the Architect in one run, Atziri in the next.",
       "Take Atziri's Medallion before you leave: it opens her vault.",

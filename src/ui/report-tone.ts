@@ -10,7 +10,7 @@ export type Tone = "ok" | "warn" | "error" | "info";
 const NOTHING_DONE = [/^No trade search/i, /copied nothing/i, /not text/i, /^Price check failed/i];
 const WARN = [/could NOT/, /far under the exchange/, /Exchange price unknown/, /instead/i, /left out/i, /Loose match/, /could not be read/i, /nothing listed/i];
 const FAILED = [/^Could not/i, /failed/i];
-const OK = [/^Item copied/i, /^Trade search opened/i, /^Price check: /i];
+const OK = [/^Item copied/i, /^Trade search opened/i, /^Price check: /i, /^Temple read\./];
 
 const any = (patterns: RegExp[], message: string) => patterns.some((pattern) => pattern.test(message));
 

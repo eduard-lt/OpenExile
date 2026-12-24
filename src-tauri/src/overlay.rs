@@ -13,6 +13,7 @@ use crate::placement::{self, Near, Rect};
 use crate::price_close::{self, Watch};
 use crate::rewards::Reward;
 use crate::settings::Preset;
+use crate::temple;
 use crate::trade::Listing;
 use crate::whisper::Whisper;
 use crate::{game, game_active, hotkeys, notes, preset_list, price_window, scroll, App};
@@ -33,6 +34,8 @@ pub struct Report {
     rewards: Option<RewardPrices>,
     /// The Ritual Favours reading; its frames show over the grid while it is here.
     pub favours: Option<FavourScan>,
+    /// The Temple Console reading; the page draws it (src/TempleCard.vue).
+    temple: Option<temple::Taken>,
     /// What the panel sits next to: the inventory or stash for a price check, the menu
     /// for Runeshape and Favours, the corner for anything else.
     #[serde(skip)]
@@ -97,6 +100,7 @@ impl Default for Report {
             helper: None,
             rewards: None,
             favours: None,
+            temple: None,
             near: Near::Corner,
         }
     }
@@ -372,6 +376,19 @@ pub fn show_favours(
     );
 }
 
+/// Shows the Temple Console reading. It stays until the check key again. Call on the main
+/// thread.
+pub fn show_temple(handle: &AppHandle, message: String, taken: temple::Taken) {
+    put(
+        handle,
+        Report {
+            message,
+            temple: Some(taken),
+            ..Report::default()
+        },
+    );
+}
+
 /// Takes the overlay off the screen before a screenshot, so the picture shows only the
 /// game. Call on the main thread.
 pub fn hide_for_screenshot(handle: &AppHandle) {
@@ -439,6 +456,7 @@ pub fn price_check_pressed_again(handle: &AppHandle, pinned_key: bool) -> bool {
 pub enum Shown {
     Rewards,
     Favours,
+    Temple,
 }
 
 pub fn menu_shown(handle: &AppHandle) -> Option<Shown> {
@@ -451,6 +469,8 @@ pub fn menu_shown(handle: &AppHandle) -> Option<Shown> {
         Some(Shown::Favours)
     } else if report.rewards.is_some() {
         Some(Shown::Rewards)
+    } else if report.temple.is_some() {
+        Some(Shown::Temple)
     } else {
         None
     }

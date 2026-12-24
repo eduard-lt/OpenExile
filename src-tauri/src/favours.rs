@@ -159,17 +159,7 @@ pub fn scan(
 ) -> Option<(String, Option<FavourScan>)> {
     // Text boxes come in game pixels; the grid is found on the picture's pixels.
     let scale = shot.scale;
-    let on_picture: Vec<_> = lines
-        .iter()
-        .cloned()
-        .map(|mut line| {
-            line.x = (f64::from(line.x) * scale) as f32;
-            line.y = (f64::from(line.y) * scale) as f32;
-            line.width = (f64::from(line.width) * scale) as f32;
-            line.height = (f64::from(line.height) * scale) as f32;
-            line
-        })
-        .collect();
+    let on_picture = shot.on_picture(lines);
     let (header, tribute) = ritual::tribute(&on_picture)?;
     let picture = Picture {
         width: shot.width as usize,

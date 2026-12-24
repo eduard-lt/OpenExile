@@ -39,6 +39,8 @@ mod runeshape_trade;
 mod screen;
 mod scroll;
 mod settings;
+mod temple;
+mod temple_read;
 mod trade;
 mod trade_api;
 mod trade_helper;
@@ -86,6 +88,8 @@ pub struct App {
     notes: notes::NotesState,
     /// The Ritual Favours frames over the game.
     favours: favours::FramesState,
+    /// The last Temple Console reading.
+    temple: Mutex<Option<temple::Taken>>,
 }
 
 /// The game counts as active while it is the active window, and also while the preset
@@ -207,6 +211,7 @@ pub fn run() {
             my_listings::my_listings_open,
             favours::current_favours,
             favours::ritual_watch,
+            temple::temple_reading,
             pob::pob_status,
             pob::pob_check,
             pob::pob_install,
@@ -272,6 +277,7 @@ pub fn run() {
                 price_window: Default::default(),
                 notes: Default::default(),
                 favours: Default::default(),
+                temple: Mutex::default(),
             });
             // Windows are created only now ("create": false in tauri.conf.json): a page can
             // call in while another window is still being built, so the state must exist.

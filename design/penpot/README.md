@@ -26,5 +26,8 @@ Exiles, Summoning Circles) the same way, from the tables in `src/mechanics/extra
 `ritual-temple.mjs` draws the Ritual tab and the Temple picture, with the helper's own answers. It
 also needs `npm install --no-save svgpath`.
 
+`temple-import.mjs` draws the overlay card and the planner after F2 reads the Temple Console, from
+the owner's own reading (`src/temple/sample-reading.json`).
+
 Import the file at design.penpot.app: Dashboard, project menu, Import Penpot files. The boards
 use Source Sans, because Penpot has no Segoe UI.

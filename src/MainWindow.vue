@@ -251,7 +251,7 @@ onMounted(async () => {
         @navigate="page = $event"
       >
         <template v-if="openMechanic === 'temple'" #picture><TemplePicture /></template>
-        <template v-if="openMechanic === 'temple'" #tool><TemplePage /></template>
+        <template v-if="openMechanic === 'temple'" #tool><TemplePage :check-key="settings.hotkeys.tradeSearch" /></template>
         <template v-else-if="openMechanic === 'waystones'" #tool><MapPlanner /></template>
       </MechanicPage>
       <BuildLabPage v-else-if="page === 'lab'" :settings="settings" @navigate="page = $event" @save-ai="patch({ ai: $event })" />
