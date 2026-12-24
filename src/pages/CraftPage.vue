@@ -31,6 +31,7 @@ import {
 } from "../craft/engine.ts";
 import { pasteItem } from "../craft/paste.ts";
 import { runPlan, type PlanResult, type PlanStep, type Repeat } from "../craft/plan.ts";
+import { loadItem, loadPlan, storeItem, storePlan, type StoredItem, type StoredStep } from "../craft/saved.ts";
 import {
   EQUAL,
   countsFile,
@@ -69,7 +70,7 @@ interface Saved {
   className: string;
   base: string;
   ilvl: number;
-  item: CraftItem | null;
+  item: StoredItem | null;
   wants: Want[];
 }
 
@@ -99,7 +100,7 @@ const records = ref<CraftRecord[]>(loadJson<CraftRecord[]>(RECORD_STORE, []));
 const sourceId = ref(localStorage.getItem(SOURCE_STORE) ?? (shipped[0]?.id ?? "equal"));
 const recordsText = ref("");
 const recordsNote = ref("");
-const plan = ref<PlanStep[]>(loadJson<PlanStep[]>(PLAN_STORE, []));
+const plan = ref<PlanStep[]>([]);
 const planFromNew = ref(true);
 const planResult = ref<PlanResult | null>(null);
 const pasteNote = ref("");
@@ -116,7 +117,13 @@ function loadJson<T>(key: string, fallback: T): T {
 
 watch(records, () => localStorage.setItem(RECORD_STORE, JSON.stringify(records.value)), { deep: true });
 watch(sourceId, () => localStorage.setItem(SOURCE_STORE, sourceId.value));
-watch(plan, () => localStorage.setItem(PLAN_STORE, JSON.stringify(plan.value)), { deep: true });
+watch(
+  plan,
+  () => {
+    if (data.value) localStorage.setItem(PLAN_STORE, JSON.stringify(storePlan(data.value, plan.value)));
+  },
+  { deep: true },
+);
 
 onMounted(async () => {
   try {
@@ -125,12 +132,13 @@ onMounted(async () => {
     loadError.value = String(e);
     return;
   }
+  plan.value = loadPlan(data.value, loadJson<StoredStep[]>(PLAN_STORE, []));
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) ?? "null") as Partial<Saved> | null;
     if (saved?.className && data.value.classes.some((c) => c.name === saved.className)) className.value = saved.className;
     pickBase(saved?.base);
     if (saved?.ilvl) ilvl.value = saved.ilvl;
-    if (saved?.item && saved.item.base === base.value) item.value = saved.item;
+    if (saved?.item && saved.item.base === base.value) item.value = loadItem(data.value, saved.item);
     if (Array.isArray(saved?.wants)) wants.value = saved.wants;
   } catch {
     pickBase();
@@ -140,7 +148,13 @@ onMounted(async () => {
 
 watch([className, base, ilvl, item, wants], () => {
   if (!data.value) return;
-  const saved: Saved = { className: className.value, base: base.value, ilvl: ilvl.value, item: item.value, wants: wants.value };
+  const saved: Saved = {
+    className: className.value,
+    base: base.value,
+    ilvl: ilvl.value,
+    item: item.value && storeItem(data.value, item.value),
+    wants: wants.value,
+  };
   localStorage.setItem(STORE, JSON.stringify(saved));
 });
 

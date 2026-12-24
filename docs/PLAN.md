@@ -165,7 +165,7 @@ the owner's in-game test.**
   the roll range or the "%" or space after the value, so it reads the rolled value and
   never the range. Its search patterns use `( )`, `|`, `[ ]` and `\d`, not tested in
   game yet.
-- Data: `npm run regex-data` reads RePoE (game 0.5.5.10) and writes one file per item
+- Data: `npm run regex-data` reads RePoE (game 1.0.1.2.2, 2026-12-24) and writes one file per item
   in `src/data/`: 27 waystone, 87 tablet and 36 relic modifier families. Lines shared
   by many modifiers (such as "more Waystones found in Area") are left out, since they
   cannot tell modifiers apart. Tablet suffixes are grouped by the tablet they belong to.
@@ -178,7 +178,7 @@ the owner's in-game test.**
   still have none, because their whole text sits inside another modifier (relics:
   "Monsters deal X% reduced Damage" inside "Rare Monsters deal…"). Their piece finds
   the fewest others, and the page names them. `^` might fix this later.
-- Gear stats come from `src/data/gear-lines.json` (all 227 stat lines gear can roll),
+- Gear stats come from `src/data/gear-lines.json` (all 240 stat lines gear can roll),
   and each piece is checked against all of them. Some overlaps are left and shown,
   such as Movement Speed also finding "Minions have X% increased Movement Speed".
 - Not known yet: each item's other text (tier, revives and similar lines) is written
