@@ -17,8 +17,8 @@ player guides for patch 1.0 to 1.0.1, so the most useful test is what is wrong i
 - [ ] Click **How it works**: the picture and steps fold away, and stay folded for that mechanic
       after a restart.
 - [ ] **Worth money** lists the five dearest drops with today's prices on Breach, Delirium,
-      Abyss, Essences and Trial of Chaos. Bosses and Keys has its own list of boss drops. If a
-      tab shows no prices at all, note which: poe2scout may name that list differently.
+      Abyss, Essences and Trial of Chaos. Bosses and Keys has its own list of boss drops. All
+      these lists were found on poe2scout on 24 December 2026, so note any tab without prices.
 - [ ] Waystones and Tablets, Essences and Trial of the Sekhemas have buttons that open the
       matching search or crafting page.
 

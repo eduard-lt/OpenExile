@@ -229,7 +229,7 @@ const mechanicPrices: Record<string, [string, number][]> = {
   breach: [
     ["Flesh Catalyst", 6], ["Neural Catalyst", 1.2], ["Carapace Catalyst", 2.2], ["Adaptive Catalyst", 3], ["Reaver Catalyst", 4.1],
     ["Sibilant Catalyst", 9], ["Skittering Catalyst", 7.5], ["Xoph's Catalyst", 1.4], ["Tul's Catalyst", 1.3], ["Esh's Catalyst", 1.6],
-    ["Uul-Netol's Catalyst", 1.1], ["Chayula's Catalyst", 2.4], ["Breach Splinter", 0.9], ["Breachstone", 310],
+    ["Uul-Netol's Catalyst", 1.1], ["Chayula's Catalyst", 2.4],
   ],
   delirium: [
     ["Diluted Liquid Ire", 0.9], ["Diluted Liquid Guilt", 2.1], ["Diluted Liquid Greed", 4.6], ["Liquid Paranoia", 7], ["Liquid Envy", 15],
@@ -241,12 +241,13 @@ const mechanicItems = (category: string) =>
   mechanicPrices[category]?.map(([name, price], i) => ({
     id: 500 + i, name, base: null, category, baseId: null, icon: null, price, listed: 100, trend: [], changeDay: null, changeWeek: null,
   }));
-// Boss keys and a few boss drops, for the Bosses and Keys tab.
+// Boss keys, a few boss drops and what else a Wombgift grows, for the tabs that look prices up by name.
 const bossItems = Object.entries({
   "Ancient Crisis Fragment": 450, "Faded Crisis Fragment": 380, "Weathered Crisis Fragment": 520, "Origin Spark": 700, "Origin Cradle": 640,
   "Sevira's First Signet": 1038, "Sevira's Second Signet": 1260, "Sevira's Third Signet": 1100, "Cowardly Fate": 120, "Deadly Fate": 90, "Victorious Fate": 140,
   "Breachlord Sac": 1747, "Raven's Reflection": 1574, "An Audience with the King": 455, "Call of the Shadows": 95, "Kulemak's Invitation": 1347,
   "Sacred Flame": 5200, "The Adorned": 3900, "Split Personality": 2100, "Controlled Metamorphosis": 1450, Periphery: 990, Pragmatism: 800,
+  "Breach Splinter": 0.9, Breachstone: 310, "Essence of the Breach": 53, "Altered Collarbone": 216,
 }).map(([name, price], i) => ({ id: 200 + i, name, base: null, category: "fragments", price, icon: null }));
 const economyHistory = (id: number) => {
   const item = [...economyItems("currency"), ...economyItems("unique")].find((i) => i.id === id);
@@ -391,7 +392,7 @@ mockIPC(
       }
       case "economy_search": {
         const words = String(a.query).toLowerCase().split(/\s+/).filter(Boolean);
-        const all = [...economyItems("currency"), ...economyItems("unique"), ...bossItems];
+        const all = [...economyItems("currency"), ...economyItems("unique"), ...bossItems, ...(mechanicItems("breach") ?? [])];
         return fetched(
           all
             .filter((i) => words.length && words.every((w) => `${i.name} ${i.base ?? ""}`.toLowerCase().includes(w)))

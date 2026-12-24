@@ -3,7 +3,8 @@
 import { ref, watch } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { formatAge } from "../../economy/format.ts";
-import type { Fetched, Found, League } from "../../economy/types.ts";
+import type { Fetched, League } from "../../economy/types.ts";
+import { pricesByName } from "../itemPrices.ts";
 import { bosses, type Owned, type Prices } from "./bosses.ts";
 
 const store = "openexile.bosskeys.v1";
@@ -38,13 +39,7 @@ export const failed = ref("");
 /** How old the prices are, and why when they are older than wanted. */
 export const source = ref("");
 
-/** The game's names carry accents and two kinds of apostrophe. */
-const plain = (name: string) => name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/’/g, "'").toLowerCase();
-
-/**
- * Looks every key piece and drop up by name. The first look-up fetches poe2scout's one list
- * of all items unless a recent copy is on the PC; the rest read that copy.
- */
+/** Looks every key piece and drop up by name. */
 export async function loadPrices() {
   if (loading.value) return;
   loading.value = true;
@@ -52,14 +47,11 @@ export async function loadPrices() {
   try {
     league.value = (await invoke<Fetched<League>>("economy_league")).data;
     const names = [...bosses.flatMap((boss) => boss.pieces.map(({ name }) => name)), ...bosses.flatMap((boss) => boss.drops)];
-    const found: Prices = {};
-    for (const name of names) {
-      const hits = await invoke<Fetched<Found[]>>("economy_search", { query: name });
-      const price = hits.data.find((hit) => plain(hit.name) === plain(name))?.price;
-      if (price != null) found[name] = price;
-      source.value = [`poe2scout, ${formatAge(Date.now() / 1000 - hits.fetchedAt)}.`, hits.note].filter(Boolean).join(" ");
+    const found = await pricesByName(names);
+    prices.value = Object.fromEntries(found.prices);
+    if (found.fetchedAt) {
+      source.value = [`poe2scout, ${formatAge(Date.now() / 1000 - found.fetchedAt)}.`, found.note].filter(Boolean).join(" ");
     }
-    prices.value = found;
   } catch (reason) {
     failed.value = String(reason);
   } finally {

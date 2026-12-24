@@ -164,6 +164,9 @@ export const WOMBS: Womb[] = [
   },
 ];
 
+/** Everything with an exchange price a Wombgift can grow into. They are on five different price lists. */
+export const MADE = [...new Set(WOMBS.flatMap(({ goals }) => goals.flatMap(({ makes = [] }) => makes.map(({ item }) => item))))];
+
 /** The three answers to "What level is it?", by the lowest level in each. */
 export const LEVELS = [
   { id: "low", name: "Under 65", level: 0 },

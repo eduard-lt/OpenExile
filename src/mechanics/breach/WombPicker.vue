@@ -7,12 +7,12 @@ import MechanicArt from "../MechanicArt.vue";
 import { useItemPrices } from "../itemPrices.ts";
 import Segments from "../trials/Segments.vue";
 import { picked } from "./state.ts";
-import { byPrice, LEVELS, verdict, WOMBS } from "./wombs.ts";
+import { byPrice, LEVELS, MADE, verdict, WOMBS } from "./wombs.ts";
 
 const womb = computed(() => WOMBS.find((one) => one.id === picked.value.womb)!);
 const goal = computed(() => womb.value.goals.find((one) => one.id === picked.value.goal) ?? womb.value.goals[0]);
 const answer = computed(() => verdict(goal.value, picked.value.level));
-const { prices, state, load, show } = useItemPrices([/breach/i, /^currency /i]);
+const { prices, state, load, show } = useItemPrices(MADE);
 const makes = computed(() => byPrice(goal.value, prices.value));
 const many = computed(() => makes.value.length > 8);
 
