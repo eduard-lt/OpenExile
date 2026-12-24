@@ -6,7 +6,7 @@ this test is to find what is wrong in the real game. Checked for patch 1.0.1 on 
 
 ## 1. The page
 
-- [ ] Open **Expedition** in the left rail. Without reading the small text, is it clear why the
+- [ ] Open **Mechanics**, then **Expedition**. Without reading the small text, is it clear why the
       good chain is better than the common mistake?
 - [ ] **Try it:** click the site to place charges. A click outside the dotted ring lands on the
       ring. Undo and Clear work.
