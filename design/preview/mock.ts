@@ -298,6 +298,7 @@ mockIPC(
           { kind: "currency", id: "fragments", label: "Fragments", icon: "https://web.poecdn.com/k2.png" },
           { kind: "currency", id: "runes", label: "Runes", icon: "https://web.poecdn.com/k3.png" },
           { kind: "currency", id: "essences", label: "Essences", icon: "https://web.poecdn.com/k4.png" },
+          { kind: "currency", id: "breach", label: "Breach", icon: null },
           { kind: "unique", id: "accessory", label: "Accessories", icon: "https://web.poecdn.com/k5.png" },
           { kind: "unique", id: "armour", label: "Armour", icon: "https://web.poecdn.com/k6.png" },
           { kind: "unique", id: "weapon", label: "Weapons", icon: null },
@@ -305,6 +306,16 @@ mockIPC(
       case "economy_list":
         if (empty) throw "No prices yet: could not reach poe2scout (offline).";
         return fetched(economyItems(String(a.kind)));
+      case "ritual_watch":
+        return {
+          league: "Conquerors of Wraeclast", unit: "ex", divine: 412, highlightAbove: 412, fetchedAt: Math.floor(Date.now() / 1000) - 240, note: null,
+          items: [
+            { name: "Omen of Whittling", kind: "omen", price: 1730, icon: null, watched: false },
+            { name: "An Audience with the King", kind: "audience", price: 455, icon: null, watched: false },
+            { name: "Omen of Refreshment", kind: "omen", price: 12, icon: null, watched: false },
+            { name: "Headhunter", kind: "unique", price: 6900, icon: null, watched: false },
+          ],
+        };
       case "economy_history":
         return fetched(economyHistory(Number(a.item)));
       case "economy_exchange":

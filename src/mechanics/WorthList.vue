@@ -62,7 +62,7 @@ onMounted(load);
         <h3>Dearest today</h3>
         <p v-if="loading" class="muted">Loading today's prices…</p>
         <p v-else-if="failed" class="muted">
-          No prices right now: {{ failed }}
+          {{ failed }}
           <button type="button" class="inline-link" @click="load">Try again</button>
         </p>
         <template v-else>

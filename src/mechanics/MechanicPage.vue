@@ -11,7 +11,7 @@ import PicturePath from "./PicturePath.vue";
 import WorthList from "./WorthList.vue";
 import { mechanic, type MechanicId } from "./list.ts";
 
-const props = defineProps<{ id: MechanicId }>();
+const props = defineProps<{ id: MechanicId; /** The tool may use the whole window, such as the Temple board. */ wideTool?: boolean }>();
 const emit = defineEmits<{ navigate: [page: string] }>();
 const entry = computed(() => mechanic(props.id)!);
 
@@ -56,9 +56,9 @@ function toggle() {
         </button>
       </h2>
       <div v-show="!folded" id="mechanic-how" class="how">
-        <slot name="picture"><PicturePath :stops="entry.picture" /></slot>
+        <slot name="picture"><PicturePath v-if="entry.picture" :stops="entry.picture" /></slot>
         <slot name="steps">
-          <Group id="mechanic-steps" title="Do this">
+          <Group v-if="entry.steps" id="mechanic-steps" title="Do this">
             <ol class="steps">
               <li v-for="(step, i) in entry.steps" :key="step">
                 <span class="count" aria-hidden="true">{{ i + 1 }}</span>{{ step }}
@@ -75,7 +75,7 @@ function toggle() {
       </div>
     </section>
 
-    <div v-if="$slots.tool" class="tool"><slot name="tool" /></div>
+    <div v-if="$slots.tool" class="tool" :class="{ part: !wideTool }"><slot name="tool" /></div>
 
     <p v-if="entry.pages" class="part pages">
       <span>Also in OpenExile</span>
@@ -107,7 +107,7 @@ function toggle() {
   container: mechanic / inline-size;
 }
 
-/* Reading parts stay readable on a wide window; a tool may use all of it. */
+/* Stays readable on a wide window. */
 .part {
   max-width: 1100px;
 }
@@ -175,6 +175,10 @@ h2 {
   display: grid;
   gap: var(--s4);
   margin-top: var(--s2);
+}
+
+.how > :deep(*) {
+  min-width: 0;
 }
 
 /* The grid gap already spaces the groups. */
@@ -255,8 +259,6 @@ dd {
 
 .doubts {
   margin-top: 20px;
-  color: var(--text-3);
-  font-size: var(--text-sm);
 }
 
 .doubts h2 {
@@ -267,6 +269,8 @@ dd {
 
 .doubts p {
   margin: var(--s1) 0 0;
+  color: var(--text-3);
+  font-size: var(--text-sm);
 }
 
 @container mechanic (max-width: 639px) {

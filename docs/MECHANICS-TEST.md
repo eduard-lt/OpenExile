@@ -1,0 +1,39 @@
+# Mechanics pages test
+
+Nothing here reads the game or sends anything to it. Opening a mechanic with prices asks
+poe2scout for them once, through the same 15-minute cache as Economy. The facts come from
+player guides for patch 1.0 to 1.0.1, so the most useful test is what is wrong in the game.
+
+## 1. Finding a mechanic
+
+- [ ] **Mechanics** sits under Start in the left rail and opens 18 pictures on four shelves.
+- [ ] Can you tell most mechanics from the picture alone? Note the ones you can't.
+- [ ] Each picture opens its tab. The row of small pictures on top jumps to any other one, and
+      shows its name under the mouse.
+- [ ] Make the window as narrow as it goes. Everything is still readable.
+
+## 2. A tab
+
+- [ ] Click **How it works**: the picture and steps fold away, and stay folded for that mechanic
+      after a restart.
+- [ ] **Worth money** lists the five dearest drops with today's prices on Breach, Delirium,
+      Abyss, Essences, Trial of Chaos, Bosses and Keys. If a tab
+      shows no prices at all, note which: poe2scout may name that list differently.
+- [ ] Waystones and Tablets, Essences and Trial of the Sekhemas have buttons that open the
+      matching search or crafting page.
+
+## 3. What moved
+
+- [ ] **Temple:** your board, cards and Medallions are still there. Undo, Guide and New board
+      work. Does the planner sit too low with How it works open?
+- [ ] **Ritual:** the highlight price and watch list are still there, and the Favours key still
+      frames items in the game.
+- [ ] **Expedition:** see [EXPEDITION-TEST.md](EXPEDITION-TEST.md).
+
+## 4. Against the game
+
+- [ ] Play each mechanic once with its tab open. Note any step or number that is wrong.
+
+## Result
+
+Note the date, the patch, and anything that is wrong.

@@ -28,10 +28,10 @@ export interface Mechanic {
   line: string;
   /** What the tab can do besides explain, shown on the tile. */
   tool?: string;
-  /** From first click to reward. */
-  picture: Stop[];
-  /** Three to five short lines. */
-  steps: string[];
+  /** From first click to reward. Left out when the page draws its own (ExpeditionPage.vue). */
+  picture?: Stop[];
+  /** Two to five short lines. Left out when the page brings its own. */
+  steps?: string[];
   /** Numbers worth knowing: the number, then what it is. */
   numbers?: [string, string][];
   /** From the mechanic to its boss. */
@@ -53,24 +53,8 @@ export const shelves: { id: ShelfId; name: string }[] = [
 
 export const mechanics: Mechanic[] = [
   {
-    id: "expedition", name: "Expedition", shelf: "encounters", colour: "#7fb0b5",
+    id: "expedition", name: "Expedition", shelf: "encounters", colour: "#7fb0b5", tool: "Practice",
     line: "Blow up a dig site in the right order",
-    picture: [
-      { glyph: "tablet", name: "Remnants", text: "Read their rewards first" },
-      { glyph: "charge", name: "Charges", text: "They go off in the order you place them" },
-      { glyph: "pack", name: "Monsters", text: "Carry runes from earlier blasts" },
-      { glyph: "strongboxes", name: "Reward", text: "Pick one, then fight for it" },
-    ],
-    steps: [
-      "Look at every Remnant before you place a charge.",
-      "Blast a helpful Remnant early: its gold rune passes to later monsters.",
-      "Put the best reward last.",
-      "Go for big monster flags and gold chests. Take white chests only on the way.",
-    ],
-    numbers: [["15", "charges in a Grand Expedition"], ["T6+", "Waystone for a Grand Expedition"], ["T15", "most Remnants"]],
-    leads: ["Logbook", "Olroth", "The Aberration"],
-    prices: /expedition/i,
-    doubts: ["No source gives the blast size or how far apart charges can be."],
   },
   {
     id: "breach", name: "Breach", shelf: "encounters", colour: "#b08ac9",

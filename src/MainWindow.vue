@@ -30,6 +30,7 @@ import CraftPage from "./pages/CraftPage.vue";
 import RitualPage from "./pages/RitualPage.vue";
 import SkillTreePage from "./pages/SkillTreePage.vue";
 import BuildPage from "./pages/BuildPage.vue";
+import ExpeditionPage from "./mechanics/ExpeditionPage.vue";
 import BuildLabPage from "./pages/BuildLabPage.vue";
 import AppShell, { type NavGroup } from "./ui/AppShell.vue";
 import type { IconName } from "./ui/Icon.vue";
@@ -42,8 +43,8 @@ const searchIcons: Record<string, IconName> = {
 };
 
 // To add a page: add it to a group here and to the template below. Groups follow what a
-// player is doing: trading, planning a build, writing in-game
-// search text, quick helpers while playing, then the app's own pages.
+// player is doing: trading, planning a build, writing in-game search text, quick
+// helpers while playing, then the app's own pages.
 const groups: NavGroup[] = [
   {
     title: "",
@@ -216,7 +217,18 @@ onMounted(async () => {
         @save="patch({ ritual: $event })"
         @navigate="page = $event"
       />
-      <MechanicPage v-else-if="openMechanic" :id="openMechanic" :key="openMechanic" @navigate="page = $event">
+      <ExpeditionPage
+        v-else-if="openMechanic === 'expedition'"
+        :check-key="settings.hotkeys.runeshapePrices || settings.hotkeys.tradeSearch"
+        @navigate="page = $event"
+      />
+      <MechanicPage
+        v-else-if="openMechanic"
+        :id="openMechanic"
+        :key="openMechanic"
+        :wide-tool="openMechanic === 'temple'"
+        @navigate="page = $event"
+      >
         <template v-if="openMechanic === 'temple'" #tool><TemplePage /></template>
       </MechanicPage>
       <BuildLabPage v-else-if="page === 'lab'" :settings="settings" @navigate="page = $event" @save-ai="patch({ ai: $event })" />
