@@ -1,5 +1,6 @@
 //! OpenExile as an MCP server (build lab step 4; mechanics and crafting since 2026-12-24):
-//! the protocol part, without Tauri so it can be tested anywhere. `mcp_server` does the networking and hands tool calls to the app.
+//! the protocol part, without Tauri so it can be tested anywhere. `mcp_server` does the
+//! networking and hands tool calls to the app.
 //!
 //! MCP ("Model Context Protocol") is the standard way AI apps such as Claude Desktop,
 //! Claude Code, Codex, opencode and pi use tools. We speak its "Streamable HTTP" transport

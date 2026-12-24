@@ -137,7 +137,7 @@ export const shelves: { id: ShelfId; name: string; bosses: Boss[] }[] = [
       },
       {
         id: "aberration", name: "The Aberration", glyph: "expedition", mechanic: "expedition", place: "Ruins of Kingsmarch", points: 6,
-        pieces: [{ name: "The Triskelion Reforged", short: "Triskelion", from: "Olroth", glyph: "circles", count: 1 }],
+        pieces: [{ name: "The Triskelion Reforged", short: "Triskelion", from: "Olroth", glyph: "triskelion", count: 1 }],
         how: [
           "Open islands with Logbooks until you find Olroth.",
           "Reforge his Shattered Triskelion at the Verisium Anvil.",

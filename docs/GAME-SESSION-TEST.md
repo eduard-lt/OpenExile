@@ -25,6 +25,8 @@ can't read a crafting item saved by the new one.
 - [ ] Your saved searches, notes, favorites and hotkeys.
 - [ ] **Mechanics** in the left rail opens 18 pictures. Under **Temple** and **Ritual**, your
       board and watch list are as you left them.
+- [ ] The arrow beside **Mechanics** opens a list of all 18. Pin one and close the list: it stays
+      visible, also after a restart. Which pictures are still hard to understand?
 - [ ] **Crafting** opens. The item on the bench is empty once, because its old save no longer
       matches the new data. The base and the modifiers you want stay.
 - [ ] Open **Breach**, **Delirium**, **Essences** and **Bosses and Keys**. Prices show.
@@ -74,6 +76,9 @@ Open the mechanic's tab beside the game. No need to look for all of them.
 - [ ] **Temple Console:** move the mouse off the board and press **F2**. Do the rooms, tiers,
       Room Cards and Medallions match, and is the planner under **Temple** filled in? If not, take
       a screenshot. More steps: [Temple](TEMPLE-TEST.md)
+- [ ] **Temple, only if you use an AI app:** connect it and ask "What should I build next in my
+      Temple?" The answer matches the planner. How: **Connect an AI** in
+      [Build lab](BUILD-LAB-TEST.md).
 - [ ] **Temple:** when the Architect offers Terraforming Research, can you place one more room for
       each?
 
@@ -85,9 +90,6 @@ Open the mechanic's tab beside the game. No need to look for all of them.
       Tradition's Demand really? (guides disagree)
 - [ ] **Bosses and Keys:** tick the pieces you own. Do their names and places match the game?
 - [ ] **Atlas Masters:** pick what you farm. Can you take the four options it shows?
-
-- [ ] **Connect an AI** (only if you use an AI app): ask it "What should I build next in my
-      Temple?" Does it answer like the planner? More steps: [Connect an AI](BUILD-LAB-TEST.md)
 
 ## 7. Only if you happen to see it
 
