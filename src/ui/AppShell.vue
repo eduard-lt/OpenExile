@@ -1,16 +1,27 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import Icon, { type IconName } from "./Icon.vue";
+import PinButton from "./PinButton.vue";
 import TitleBar from "./TitleBar.vue";
+import { isPinned, readIds, saveIds } from "./pins.ts";
 
 // The main window's frame: our own title bar on top, then a rail of grouped pages on the
 // left. Narrow windows (under 760 px) hide the rail and show a page menu button in the
 // title bar that opens the same list. The GGG notice stays visible in both.
 
+/** A page listed under another. Its picture comes from the `picture` slot. */
+export interface NavChild {
+  id: string;
+  name: string;
+  /** A thin line parts one shelf from the next. */
+  shelf: string;
+}
 export interface NavPage {
   id: string;
   name: string;
   icon: IconName;
+  /** Opens and closes under the page. Pinned ones and the open one always show. */
+  children?: NavChild[];
 }
 export interface NavGroup {
   title: string;
@@ -36,16 +47,7 @@ const currentPage = computed(() =>
 // group holding the open page always shows, so the label never hides. A group with no
 // title (Start) never folds.
 const foldKey = "openexile.nav.folded.v1";
-const folded = ref<Set<string>>(readFolded());
-
-function readFolded(): Set<string> {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(foldKey) ?? "[]");
-    return new Set(Array.isArray(saved) ? saved.filter((x) => typeof x === "string") : []);
-  } catch {
-    return new Set();
-  }
-}
+const folded = ref(new Set(readIds(foldKey)));
 
 function isOpen(group: NavGroup) {
   return (
@@ -64,11 +66,36 @@ function toggle(group: NavGroup) {
   if (isOpen(group)) next.add(group.title);
   else next.delete(group.title);
   folded.value = next;
-  try {
-    localStorage.setItem(foldKey, JSON.stringify([...next]));
-  } catch {
-    // Storage full or blocked: folding still works for this run.
-  }
+  saveIds(foldKey, next);
+}
+
+// A page's own list starts closed and stays as the player left it.
+const listKey = "openexile.nav.lists-open.v1";
+const openLists = ref(new Set(readIds(listKey)));
+
+function toggleList(page: NavPage) {
+  const next = new Set(openLists.value);
+  if (!next.delete(page.id)) next.add(page.id);
+  openLists.value = next;
+  saveIds(listKey, next);
+}
+
+function shownChildren(page: NavPage) {
+  const all = page.children ?? [];
+  if (openLists.value.has(page.id)) return all;
+  return all.filter((child) => isPinned(child.id) || isCurrent(child.id));
+}
+
+function startsShelf(page: NavPage, i: number) {
+  const all = page.children!;
+  return openLists.value.has(page.id) && i > 0 && all[i].shelf !== all[i - 1].shelf;
+}
+
+/** Taking a pin off a closed list removes its row, so the keyboard moves on to the arrow. */
+async function afterPin(page: NavPage, event: Event) {
+  const row = (event.currentTarget as HTMLElement).closest("ul")?.parentElement;
+  await nextTick();
+  if (document.activeElement === document.body) row?.querySelector<HTMLElement>(".nav-open")?.focus();
 }
 
 function go(id: string) {
@@ -129,6 +156,7 @@ function closeMenu(event: KeyboardEvent) {
         <ul v-show="isOpen(group)" :id="listId(group)">
           <li v-for="page in group.pages" :key="page.id">
             <button
+              v-if="!page.children"
               type="button"
               class="nav-item"
               :aria-current="isCurrent(page.id) ? 'page' : undefined"
@@ -137,6 +165,50 @@ function closeMenu(event: KeyboardEvent) {
               <Icon :name="page.icon" />
               <span>{{ page.name }}</span>
             </button>
+            <template v-else>
+              <div class="nav-row" :class="{ current: current === page.id, inside: current !== page.id && isCurrent(page.id) }">
+                <button
+                  type="button"
+                  class="nav-item"
+                  :aria-current="current === page.id ? 'page' : undefined"
+                  @click="go(page.id)"
+                >
+                  <Icon :name="page.icon" />
+                  <span>{{ page.name }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="nav-open"
+                  :aria-expanded="openLists.has(page.id)"
+                  :aria-controls="`nav-list-${page.id}`"
+                  :aria-label="`All ${page.name.toLowerCase()}`"
+                  :title="openLists.has(page.id) ? 'Close the list' : 'Open the list'"
+                  @click="toggleList(page)"
+                >
+                  <Icon name="chevron" class="fold-chevron" />
+                </button>
+              </div>
+              <ul :id="`nav-list-${page.id}`" class="nav-children">
+                <li
+                  v-for="(child, i) in shownChildren(page)"
+                  :key="child.id"
+                  class="nav-row"
+                  :class="{ current: current === child.id, 'new-shelf': startsShelf(page, i) }"
+                >
+                  <button
+                    type="button"
+                    class="nav-item"
+                    :aria-current="current === child.id ? 'page' : undefined"
+                    :title="child.name"
+                    @click="go(child.id)"
+                  >
+                    <slot name="picture" :child="child" :current="current === child.id" />
+                    <span>{{ child.name }}</span>
+                  </button>
+                  <PinButton :id="child.id" :name="child.name" @click="afterPin(page, $event)" />
+                </li>
+              </ul>
+            </template>
           </li>
         </ul>
       </div>
@@ -260,6 +332,107 @@ ul {
   background: var(--label);
   color: var(--ink);
   font-weight: 600;
+}
+
+/* A row with a second button: the label and the hover cover both. */
+.nav-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  transition: background var(--fast) var(--ease);
+}
+
+.nav-row .nav-item {
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  border: 0;
+}
+
+.nav-row .nav-item:hover {
+  background: transparent;
+}
+
+.nav-row:hover {
+  background: var(--wood-2);
+}
+
+.nav-row.inside .nav-item {
+  color: var(--text);
+}
+
+.nav-row.current {
+  border-color: var(--label-edge);
+  background: var(--label);
+}
+
+.nav-row.current :deep(button) {
+  color: var(--ink);
+}
+
+.nav-open {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.nav-open:hover {
+  color: var(--text);
+}
+
+.nav-open[aria-expanded="false"] .fold-chevron {
+  transform: rotate(-90deg);
+}
+
+.nav-children {
+  padding-left: var(--s2);
+}
+
+.nav-children .nav-item {
+  min-height: 28px;
+  gap: var(--s2);
+  padding: 0 0 0 6px;
+  font-size: var(--text-sm);
+}
+
+/* One line each; the tip has the whole name. */
+.nav-children .nav-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-children :deep(.pin) {
+  width: 24px;
+}
+
+.nav-children .new-shelf {
+  margin-top: 9px;
+}
+
+.nav-children .new-shelf::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: 6px;
+  left: 6px;
+  border-top: 1px solid var(--grain);
+}
+
+/* A pin shows once it is set, or when the row is under the mouse or the keyboard. */
+.nav-children .nav-row:not(:hover, :focus-within, .current) :deep(.pin[aria-pressed="false"]) {
+  width: 0;
+  opacity: 0;
 }
 
 .rail-foot {

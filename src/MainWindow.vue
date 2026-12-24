@@ -46,6 +46,8 @@ import SekhemasPage from "./mechanics/SekhemasPage.vue";
 import BuildLabPage from "./pages/BuildLabPage.vue";
 import AppShell, { type NavGroup } from "./ui/AppShell.vue";
 import type { IconName } from "./ui/Icon.vue";
+import NavPicture from "./mechanics/NavPicture.vue";
+import { mechanics, pageOf } from "./mechanics/list.ts";
 import Notice from "./ui/Notice.vue";
 
 const searchIcons: Record<string, IconName> = {
@@ -53,6 +55,8 @@ const searchIcons: Record<string, IconName> = {
   tablets: "tablet",
   relics: "relic",
 };
+
+const mechanicsNav = mechanics.map((m) => ({ id: pageOf(m.id), name: m.name, shelf: m.shelf }));
 
 // To add a page: add it to a group here and to the template below. Groups follow what a
 // player is doing: trading, planning a build, writing in-game search text, quick
@@ -63,7 +67,12 @@ const groups: NavGroup[] = [
     pages: [
       { id: "start", name: "Start", icon: "home" },
       // One entry for all of them: each mechanic is a tab inside (src/mechanics/list.ts).
-      { id: "mechanics", name: "Mechanics", icon: "tiles" },
+      {
+        id: "mechanics",
+        name: "Mechanics",
+        icon: "tiles",
+        children: mechanicsNav,
+      },
     ],
   },
   {
@@ -169,6 +178,9 @@ onMounted(async () => {
 
 <template>
   <AppShell :groups="groups" :current="page" :version="version" @navigate="page = $event">
+    <template #picture="{ child, current }">
+      <NavPicture :page="child.id" :current="current" />
+    </template>
     <template #notices>
       <Notice v-if="pendingMarket" tone="warn">
         AI requested live trade listings for {{ pendingMarket.label }}.

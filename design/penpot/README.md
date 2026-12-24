@@ -7,6 +7,7 @@ from `src/mechanics/`, and writes a `.penpot` file. `trials.mjs` does the same f
 ```sh
 npm install --no-save @penpot/library
 node design/penpot/mechanics-layout.mjs mechanics-layout.penpot
+node design/penpot/mechanics-list.mjs mechanics-list.penpot # rail list, pins, pictures
 ```
 
 `waystones.mjs` draws the Waystones and Tablets tab the same way.

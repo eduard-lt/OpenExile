@@ -7,6 +7,10 @@ player guides for patch 1.0 to 1.0.1, so the most useful test is what is wrong i
 ## 1. Finding a mechanic
 
 - [ ] **Mechanics** sits under Start in the left rail and opens 18 pictures on four shelves.
+- [ ] The arrow beside **Mechanics** opens and closes a list of all 18, and stays as you left it
+      after a restart.
+- [ ] Point at a mechanic and click its pin. Close the list: the pinned one stays under Mechanics,
+      also after a restart. Click the pin again to take it off.
 - [ ] Can you tell most mechanics from the picture alone? Note the ones you can't.
 - [ ] Each picture opens its tab. The row of small pictures on top jumps to any other one, and
       shows its name under the mouse.
