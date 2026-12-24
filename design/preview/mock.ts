@@ -95,7 +95,19 @@ const icon = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/20
 
 const ago = (hours: number) => new Date(Date.now() - hours * 3600e3).toISOString();
 
-const reports: Record<string, { keys: string; message: string; item: string | null; prices?: unknown; helper?: unknown; rewards?: unknown }> = {
+const reports: Record<string, { keys: string; message: string; item: string | null; prices?: unknown; helper?: unknown; rewards?: unknown; favours?: unknown }> = {
+  favours: {
+    keys: "", message: "3 Favours named, 1 worth a frame.", item: null,
+    favours: {
+      league: "Conquerors of Wraeclast", unit: "ex", divine: 412, tribute: 4200, unnamed: 2, highlightAbove: 412,
+      grid: [0, 0, 40], fetchedAt: null, note: null,
+      hovered: { name: "Omen of Whittling", price: 1730, cost: 12000 },
+      favours: [
+        { name: "Omen of Whittling", price: 1730, column: 0, row: 1, columns: 1, rows: 1, valuable: true, watched: false, best: true, unsure: false, icon: null },
+        { name: "Omen of Refreshment", price: 12, column: 3, row: 0, columns: 1, rows: 1, valuable: false, watched: false, best: false, unsure: false, icon: null },
+      ],
+    },
+  },
   ready: { keys: "", message: "Ready.", item: null },
   runeshape: {
     keys: "",
@@ -212,6 +224,30 @@ const economyItems = (kind: string) =>
     : sampleCurrency.map(([name, baseId, price, trend, day, week, listed], i) => ({
         id: 1 + i, name, base: null, category: "currency", baseId, icon: `https://web.poecdn.com/c${i}.png`, price, listed, trend: [...trend], changeDay: day, changeWeek: week,
       }));
+/** Lists of their own for the Breach and Delirium tabs; PoE2DB's prices of 2026-12-24, rounded. */
+const mechanicPrices: Record<string, [string, number][]> = {
+  breach: [
+    ["Flesh Catalyst", 6], ["Neural Catalyst", 1.2], ["Carapace Catalyst", 2.2], ["Adaptive Catalyst", 3], ["Reaver Catalyst", 4.1],
+    ["Sibilant Catalyst", 9], ["Skittering Catalyst", 7.5], ["Xoph's Catalyst", 1.4], ["Tul's Catalyst", 1.3], ["Esh's Catalyst", 1.6],
+    ["Uul-Netol's Catalyst", 1.1], ["Chayula's Catalyst", 2.4], ["Breach Splinter", 0.9], ["Breachstone", 310],
+  ],
+  delirium: [
+    ["Diluted Liquid Ire", 0.9], ["Diluted Liquid Guilt", 2.1], ["Diluted Liquid Greed", 4.6], ["Liquid Paranoia", 7], ["Liquid Envy", 15],
+    ["Liquid Disgust", 22], ["Liquid Despair", 64], ["Concentrated Liquid Fear", 225], ["Concentrated Liquid Suffering", 631],
+    ["Concentrated Liquid Isolation", 1704], ["Potent Liquid Melancholy", 16.4], ["Potent Liquid Ferocity", 9], ["Simulacrum", 290],
+  ],
+};
+const mechanicItems = (category: string) =>
+  mechanicPrices[category]?.map(([name, price], i) => ({
+    id: 500 + i, name, base: null, category, baseId: null, icon: null, price, listed: 100, trend: [], changeDay: null, changeWeek: null,
+  }));
+// Boss keys and a few boss drops, for the Bosses and Keys tab.
+const bossItems = Object.entries({
+  "Ancient Crisis Fragment": 450, "Faded Crisis Fragment": 380, "Weathered Crisis Fragment": 520, "Origin Spark": 700, "Origin Cradle": 640,
+  "Sevira's First Signet": 1038, "Sevira's Second Signet": 1260, "Sevira's Third Signet": 1100, "Cowardly Fate": 120, "Deadly Fate": 90, "Victorious Fate": 140,
+  "Breachlord Sac": 1747, "Raven's Reflection": 1574, "An Audience with the King": 455, "Call of the Shadows": 95, "Kulemak's Invitation": 1347,
+  "Sacred Flame": 5200, "The Adorned": 3900, "Split Personality": 2100, "Controlled Metamorphosis": 1450, Periphery: 990, Pragmatism: 800,
+}).map(([name, price], i) => ({ id: 200 + i, name, base: null, category: "fragments", price, icon: null }));
 const economyHistory = (id: number) => {
   const item = [...economyItems("currency"), ...economyItems("unique")].find((i) => i.id === id);
   const base = item?.price ?? 100;
@@ -299,13 +335,14 @@ mockIPC(
           { kind: "currency", id: "runes", label: "Runes", icon: "https://web.poecdn.com/k3.png" },
           { kind: "currency", id: "essences", label: "Essences", icon: "https://web.poecdn.com/k4.png" },
           { kind: "currency", id: "breach", label: "Breach", icon: null },
+          { kind: "currency", id: "delirium", label: "Delirium", icon: null },
           { kind: "unique", id: "accessory", label: "Accessories", icon: "https://web.poecdn.com/k5.png" },
           { kind: "unique", id: "armour", label: "Armour", icon: "https://web.poecdn.com/k6.png" },
           { kind: "unique", id: "weapon", label: "Weapons", icon: null },
         ]);
       case "economy_list":
         if (empty) throw "No prices yet: could not reach poe2scout (offline).";
-        return fetched(economyItems(String(a.kind)));
+        return fetched(mechanicItems(String(a.category)) ?? economyItems(String(a.kind)));
       case "ritual_watch":
         return {
           league: "Conquerors of Wraeclast", unit: "ex", divine: 412, highlightAbove: 412, fetchedAt: Math.floor(Date.now() / 1000) - 240, note: null,
@@ -354,7 +391,7 @@ mockIPC(
       }
       case "economy_search": {
         const words = String(a.query).toLowerCase().split(/\s+/).filter(Boolean);
-        const all = [...economyItems("currency"), ...economyItems("unique")];
+        const all = [...economyItems("currency"), ...economyItems("unique"), ...bossItems];
         return fetched(
           all
             .filter((i) => words.length && words.every((w) => `${i.name} ${i.base ?? ""}`.toLowerCase().includes(w)))

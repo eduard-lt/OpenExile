@@ -27,7 +27,8 @@ can't read a crafting item saved by the new one.
       board and watch list are as you left them.
 - [ ] **Crafting** opens. The item on the bench is empty once, because its old save no longer
       matches the new data. The base and the modifiers you want stay.
-- [ ] Open **Breach** and **Essences**: **Worth money** shows prices. Note any that shows none.
+- [ ] Open **Breach**, **Delirium**, **Essences** and **Bosses and Keys**. Note every item that says
+      **No price**: the price site may spell its name differently.
 
 ## 3. The check key, in your hideout
 
@@ -53,30 +54,49 @@ Open **Mechanics, Waystones and Tablets** beside the game.
 
 ## 5. In maps, when you meet them
 
+Open the mechanic's tab beside the game. No need to look for all of them.
+
+- [ ] **Expedition:** open the reward list and press the check key. It lists what each is worth.
 - [ ] **Expedition:** put a Remnant and a red flag in the **same** blast. Do those monsters get
       the rune? (guides disagree)
-- [ ] **Expedition:** open the reward list and press the check key. It lists what each is worth.
-- [ ] **Ritual:** what does deferring a Favour cost? (10% or 15% of its price)
-- [ ] **Ritual:** with the Favours open, the check key still marks the valuable ones.
+- [ ] **Ritual:** with the Favours open, press the check key: it marks the valuable ones. Would
+      you do what **Buy, defer or reroll?** says?
+- [ ] **Ritual:** what does deferring a Favour cost, and how much cheaper does it come back?
+      (10% and 6%, or 15% and 10%)
+- [ ] **Abyss:** copy a rare ring with **Ctrl+Alt+C** and paste it in **Bone picker**. Are the item
+      and its free slots right?
 - [ ] **Conquerors:** set the enemy in **Army picker** and use its four troops. Did you win, and
       did you have those troops?
-- [ ] **Abyss:** copy a rare ring with **Ctrl+Alt+C**, paste it in **Bone picker** and use what it
-      says. Do a Necromancy Omen and a lord's Omen both count? (players disagree)
+- [ ] **Breach:** pick your Wombgift. Are the passives it names on your Genesis Tree?
+- [ ] **Delirium:** does the fog on an Atlas map grow with every Rare you kill, or only when you
+      finish a map? (guides disagree)
+- [ ] **Temple:** when the Architect offers Terraforming Research, can you place one more room for
+      each?
 
-## 6. Trials and bosses, if you run them
+## 6. Trials, bosses and the Atlas, if you run them
 
 - [ ] **Trial of Chaos:** add the three penalties on offer. Is the first one the one you would
       take?
 - [ ] **Trial of the Sekhemas:** the same with the afflictions. How bad are Golden Smoke and
       Tradition's Demand really? (guides disagree)
-- [ ] **Trial of the Sekhemas:** does All-Seeing Eye show what the Smokes hide? (only one guide
-      says so)
-- [ ] **Delirium:** how many Atlas points does Tangmazu give? (2 or 3)
+- [ ] **Bosses and Keys:** tick the pieces you own. Do their names and places match the game?
+- [ ] **Atlas Masters:** pick what you farm. Can you take the four options it shows?
+
+## 7. Only if you happen to see it
+
+- [ ] Do a Necromancy Omen and a lord's Omen both count on one bone? (players disagree)
+- [ ] Which castle drops which of Sevira's Signets after the quest? (two weak sources)
+- [ ] Does All-Seeing Eye show what the Smokes hide? (one guide says so)
+- [ ] How many Atlas points does Tangmazu give? (2 or 3)
+- [ ] Is there a Greed or a Tainted Shrine? Does a Rogue Exile's life bar show its uniques?
 
 ## Result
 
 Note the date, the patch, and what was wrong. A line per problem is enough.
 
 More detail on each part: [check key](SMART-KEY-TEST.md), [Mechanics](MECHANICS-TEST.md),
-[Expedition](EXPEDITION-TEST.md), [Waystones and Tablets](WAYSTONES-TEST.md),
-[Conquerors](CONQUERORS-TEST.md), [Abyss](ABYSS-TEST.md), [Trials](TRIALS-TEST.md).
+[Expedition](EXPEDITION-TEST.md), [Breach and Delirium](BREACH-DELIRIUM-TEST.md),
+[Ritual](RITUAL-TEST.md), [Abyss](ABYSS-TEST.md), [Temple](TEMPLE-TEST.md),
+[Conquerors](CONQUERORS-TEST.md), [map extras](EXTRAS-TEST.md), [Trials](TRIALS-TEST.md),
+[Waystones and Tablets](WAYSTONES-TEST.md), [Bosses and Keys](BOSSES-TEST.md),
+[Atlas Masters](MASTERS-TEST.md).

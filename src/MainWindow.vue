@@ -26,15 +26,22 @@ import TemplePage from "./pages/TemplePage.vue";
 import MechanicPage from "./mechanics/MechanicPage.vue";
 import MechanicsPage from "./mechanics/MechanicsPage.vue";
 import MapPlanner from "./mechanics/waystones/MapPlanner.vue";
+import TemplePicture from "./mechanics/temple/TemplePicture.vue";
 import { mechanicOfPage } from "./mechanics/list.ts";
 import CraftPage from "./pages/CraftPage.vue";
 import RitualPage from "./pages/RitualPage.vue";
 import SkillTreePage from "./pages/SkillTreePage.vue";
 import BuildPage from "./pages/BuildPage.vue";
+import BreachPage from "./mechanics/BreachPage.vue";
 import AbyssPage from "./mechanics/AbyssPage.vue";
+import BossesPage from "./mechanics/BossesPage.vue";
 import ConquerorsPage from "./mechanics/ConquerorsPage.vue";
+import DeliriumPage from "./mechanics/DeliriumPage.vue";
 import ChaosPage from "./mechanics/ChaosPage.vue";
 import ExpeditionPage from "./mechanics/ExpeditionPage.vue";
+import MastersPage from "./mechanics/MastersPage.vue";
+import ExtrasPage from "./mechanics/ExtrasPage.vue";
+import { isExtra } from "./mechanics/extras/boards.ts";
 import SekhemasPage from "./mechanics/SekhemasPage.vue";
 import BuildLabPage from "./pages/BuildLabPage.vue";
 import AppShell, { type NavGroup } from "./ui/AppShell.vue";
@@ -227,10 +234,15 @@ onMounted(async () => {
         :check-key="settings.hotkeys.runeshapePrices || settings.hotkeys.tradeSearch"
         @navigate="page = $event"
       />
+      <BreachPage v-else-if="openMechanic === 'breach'" @navigate="page = $event" />
+      <DeliriumPage v-else-if="openMechanic === 'delirium'" @navigate="page = $event" />
       <AbyssPage v-else-if="openMechanic === 'abyss'" @navigate="page = $event" />
       <ConquerorsPage v-else-if="openMechanic === 'conquerors'" @navigate="page = $event" />
       <ChaosPage v-else-if="openMechanic === 'chaos'" @navigate="page = $event" />
       <SekhemasPage v-else-if="openMechanic === 'sekhemas'" @navigate="page = $event" />
+      <MastersPage v-else-if="openMechanic === 'masters'" @navigate="page = $event" />
+      <BossesPage v-else-if="openMechanic === 'bosses'" @navigate="page = $event" />
+      <ExtrasPage v-else-if="isExtra(openMechanic)" :id="openMechanic" :key="openMechanic" @navigate="page = $event" />
       <MechanicPage
         v-else-if="openMechanic"
         :id="openMechanic"
@@ -238,6 +250,7 @@ onMounted(async () => {
         :wide-tool="openMechanic === 'temple'"
         @navigate="page = $event"
       >
+        <template v-if="openMechanic === 'temple'" #picture><TemplePicture /></template>
         <template v-if="openMechanic === 'temple'" #tool><TemplePage /></template>
         <template v-else-if="openMechanic === 'waystones'" #tool><MapPlanner /></template>
       </MechanicPage>

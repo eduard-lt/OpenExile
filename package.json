@@ -12,6 +12,7 @@
     "regex-data": "node scripts/build-regex-data.mjs",
     "trade-data": "node scripts/build-trade-data.mjs",
     "craft-data": "node scripts/build-craft-data.mjs",
+    "instil-data": "node scripts/build-instil-data.mjs",
     "abyss-data": "node scripts/build-abyss-data.mjs"
   },
   "dependencies": {

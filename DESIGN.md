@@ -160,7 +160,7 @@ shell; the ivory label carries selection and the one primary action per view.
   Nowhere else.
 - **Wing colours only on the temple.** The Temple planner colours rooms by wing (Barracks,
   Forge, Flesh, Arcane, Power, Special), so a busy board reads as neighbourhoods. These
-  muted hues live in `TemplePage.vue` and are used nowhere else.
+  muted hues live in `TemplePage.vue`, and `TemplePicture.vue` repeats them; they are used nowhere else.
 - **Good and bad runes** (2026-12-24): on the Expedition page, `ok` marks a rune worth
   passing on and `avoid` one to keep out, on the dig site and in the rune lanes. The marks
   also differ in shape (dot and diamond), so colour is never the only sign.
@@ -171,6 +171,8 @@ shell; the ivory label carries selection and the one primary action per view.
   hue in `src/mechanics/list.ts`, used for its own drawings and the ground behind them, so a
   player finds it at a glance. Never for text, buttons or states. Every hue is at least
   3.6:1 on its ground.
+- **Shard colours only in the Delirium picture** (proposal, 2026-12-24): purple, orange and red
+  copy the game's own shards, always with the words beside them.
 - **Rarity colours only on items.** They copy the game's convention so players read items at
   a glance; never use them for UI state.
 - Contrast (checked): `text` on `wood-1` 14.6:1, `text-2` 7.7:1, `text-3` 5.3:1 (4.95:1 on

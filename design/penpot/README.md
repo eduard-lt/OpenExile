@@ -14,7 +14,17 @@ node design/penpot/mechanics-layout.mjs mechanics-layout.penpot
 `conquerors.mjs` draws the Conquerors of Wraeclast tab the same way, with the army picker's own
 answers.
 
+`breach-delirium.mjs` draws the Breach and Delirium tabs, with sample prices.
+
 `abyss.mjs` draws the Abyss tab the same way, with the bone picker's own answers.
+
+`atlas.mjs` draws the Bosses and Keys and the Atlas Masters tabs from the app's own lists.
+
+`extras.mjs` draws the six map extras (Essences, Azmeri Spirits, Strongboxes, Shrines, Rogue
+Exiles, Summoning Circles) the same way, from the tables in `src/mechanics/extras/`.
+
+`ritual-temple.mjs` draws the Ritual tab and the Temple picture, with the helper's own answers. It
+also needs `npm install --no-save svgpath`.
 
 Import the file at design.penpot.app: Dashboard, project menu, Import Penpot files. The boards
 use Source Sans, because Penpot has no Segoe UI.

@@ -57,14 +57,8 @@ export const mechanics: Mechanic[] = [
     line: "Blow up a dig site in the right order",
   },
   {
-    id: "breach", name: "Breach", shelf: "encounters", colour: "#b08ac9",
+    id: "breach", name: "Breach", shelf: "encounters", colour: "#b08ac9", tool: "Wombgifts",
     line: "Kill fast enough to fill the bar",
-    picture: [
-      { glyph: "breach", name: "Touch the hand", text: "The ring opens" },
-      { glyph: "bar", name: "Fill the bar", text: "Kill fast, up to 100%" },
-      { glyph: "crown", name: "Rares appear", text: "Sometimes Vruun too" },
-      { glyph: "tree", name: "Genesis Tree", text: "Turn Wombgifts into items" },
-    ],
     steps: [
       "Clear the edge of the ring first, then the centre.",
       "Spend Hiveblood before you reach the cap.",
@@ -74,45 +68,45 @@ export const mechanics: Mechanic[] = [
     numbers: [["100k", "Hiveblood cap"], ["300", "Splinters for a Revelatory Wombgift"], ["+1", "Breach for each Breach Tablet"]],
     leads: ["Breachstone", "Hive Fortress", "Tul and Esh", "Xesht"],
     prices: /breach/i,
+    doubts: [
+      "The levels to look for, and how many passives a Wombgift opens, come from one guide. The level for caster belts is our guess.",
+      "One guide says Catalysts grow only on the Genesis Tree, another that monsters drop them too.",
+    ],
   },
   {
-    id: "delirium", name: "Delirium", shelf: "encounters", colour: "#b9b4ab",
+    id: "delirium", name: "Delirium", shelf: "encounters", colour: "#b9b4ab", tool: "Emotions",
     line: "Outrun the fog to the map boss",
-    picture: [
-      { glyph: "delirium", name: "Mirror", text: "Walk through to start" },
-      { glyph: "fog", name: "Fog", text: "Leave it and it ends" },
-      { glyph: "monster", name: "Further in", text: "Harder, and better loot" },
-      { glyph: "bosses", name: "Map boss", text: "Kill it inside the fog" },
-    ],
     steps: [
       "Keep moving, and choose open maps.",
       "Kill the map boss in the fog: it can leave fog on nearby maps.",
       "Raise that fog bank with cheap maps.",
       "Save your best Waystones for 200%.",
     ],
-    numbers: [["4 to 5 s", "outside the fog ends it"], ["300", "Splinters for a Simulacrum"], ["3 = 1", "equal Emotions make the next grade"]],
+    numbers: [["75+", "map level where Splinters drop"], ["300", "Splinters for a Simulacrum"], ["3 = 1", "equal Emotions make the next grade"]],
     leads: ["Simulacrum", "Raven's Reflection", "Tangmazu"],
     prices: /delirium/i,
-    doubts: ["Guides disagree on the Atlas points from Tangmazu: 3 or 2."],
+    doubts: [
+      "Guides disagree on the Atlas points from Tangmazu: 3 or 2.",
+      "What thickens a fog bank: one guide says every Rare and Unique you kill, another every finished map.",
+    ],
   },
   {
-    id: "ritual", name: "Ritual", shelf: "encounters", colour: "#b9637a", tool: "Prices",
+    // RitualPage.vue draws the picture and brings the tool.
+    id: "ritual", name: "Ritual", shelf: "encounters", colour: "#b9637a", tool: "Buy or defer",
     line: "Earn Tribute, then spend it well",
-    picture: [
-      { glyph: "ritual", name: "Clear the circle", text: "More monsters, more Tribute" },
-      { glyph: "pack", name: "Fight them again", text: "The altar brings them back" },
-      { glyph: "cards", name: "Favours", text: "Buy, defer or reroll" },
-      { glyph: "crown", name: "The King", text: "Give him what is left" },
-    ],
     steps: [
-      "Finish every altar on the map before you spend.",
-      "Buy or defer the valuable Favours, then reroll.",
-      "Keep 1,000 to 1,500 Tribute after the last reroll to defer once more.",
-      "Offer what is left to the King. Tribute is lost when you leave.",
+      "Finish every altar before you spend.",
+      "Buy or defer what you want, then reroll.",
+      "Defer a returning Favour again, or it gets dearer and leaves.",
+      "Keep 1,000 Tribute after the last reroll.",
+      "Give the rest to the King before you leave.",
     ],
-    numbers: [["3", "altars in a map"], ["+1", "altar for each extra Ritual Tablet"], ["79", "area level for the rarest Omens"]],
+    numbers: [["1,000", "Tribute for a reroll"], ["10-15%", "of its price to defer a Favour"], ["6-10%", "cheaper when it comes back"]],
     leads: ["Audience with the King", "Head of the King", "Five Rite maps", "The Bodach"],
-    doubts: ["What deferring costs: guides say 10% to 15% of the price."],
+    doubts: [
+      "What deferring costs: guides say 10% (back 6% cheaper) or 15% (back 10% cheaper).",
+      "That monsters pay less each time they return comes from one guide.",
+    ],
   },
   {
     id: "abyss", name: "Abyss", shelf: "encounters", colour: "#86b06a", tool: "Bone picker",
@@ -132,22 +126,21 @@ export const mechanics: Mechanic[] = [
     ],
   },
   {
+    // TemplePicture.vue draws the picture; the planner is TemplePage.vue.
     id: "temple", name: "Temple", shelf: "encounters", colour: "#c98f55", tool: "Planner",
     line: "Lay out rooms, then run them",
-    picture: [
-      { glyph: "gem", name: "Crystals", text: "From Vaal Beacons in maps" },
-      { glyph: "cards", name: "Room cards", text: "Lay them out from the Entrance" },
-      { glyph: "temple", name: "Neighbours", text: "The right ones raise a room's tier" },
-      { glyph: "bosses", name: "Atziri", text: "At the end of the road" },
-    ],
     steps: [
       "Choose one goal: loot rooms, or a straight road to Atziri.",
       "Copy your board and cards into the planner below.",
-      "Protect the room that matters with a Medallion: rooms are lost after each run.",
-      "Take Atziri's Medallion before you leave.",
+      "Protect your best room with a Medallion.",
+      "Kill the Architect in one run, Atziri in the next.",
+      "Take Atziri's Medallion before you leave: it opens her vault.",
     ],
-    numbers: [["6", "crystals a run"], ["60", "crystals you can store"], ["6", "Medallions you can store"]],
-    doubts: ["Crystals a run and Atziri's Medallion come from one guide each.", "The planner's rules still need a check on patch 1.0."],
+    numbers: [["6", "crystals a run"], ["60", "crystals you can store"], ["75", "temple level for Royal Access"]],
+    doubts: [
+      "Room upgrades match the game's data for 1.0.1, from PoE2DB. How far power reaches, Tier 4 and which rooms crowd each other are estimates.",
+      "Killing Atziri in a run of her own comes from one guide.",
+    ],
   },
   {
     id: "conquerors", name: "Conquerors of Wraeclast", shelf: "encounters", colour: "#8ea3bf", tool: "Army picker",
@@ -167,8 +160,9 @@ export const mechanics: Mechanic[] = [
       "The game draws the field at a slant, with 2 to 4 columns, says one player tool.",
     ],
   },
+  // The six map extras. ExtrasPage.vue adds their tools and draws three of the pictures.
   {
-    id: "essences", name: "Essences", shelf: "extras", colour: "#7fa3d9",
+    id: "essences", name: "Essences", shelf: "extras", colour: "#7fa3d9", tool: "Which one fits",
     line: "Free the monster, take its Essences",
     picture: [
       { glyph: "essences", name: "Crystal", text: "Shows its Essences" },
@@ -177,34 +171,33 @@ export const mechanics: Mechanic[] = [
       { glyph: "sword", name: "Your gear", text: "Magic becomes rare" },
     ],
     steps: [
-      "Use Lesser to Greater Essences on a magic item.",
-      "Use Perfect ones on a rare: they replace a random modifier.",
-      "A Vaal Orb on the monster is a gamble. Skip it when a good Greater Essence shows.",
-      "Omens of Crystallisation choose which side a Perfect Essence replaces.",
+      "Lesser to Greater: use on a magic item. It becomes rare.",
+      "Perfect and corrupted: use on a rare. They replace a random modifier.",
+      "An Omen of Crystallisation chooses the side: Sinistral prefix, Dextral suffix.",
     ],
-    numbers: [["72", "area level for Perfect Essences"]],
     prices: /essence/i,
     pages: [{ id: "craft", name: "Crafting" }],
-    doubts: ["When to use a Vaal Orb comes from one guide."],
+    doubts: [
+      "The Vaal Orb shares are the same in two guides, and neither says how they were counted.",
+      "Items and values are the game's own data, from PoE2DB. That “Armour” includes Shields and Foci is our reading.",
+    ],
   },
   {
     id: "azmeri", name: "Azmeri Spirits", shelf: "extras", colour: "#8cc0a0",
-    line: "Chase the wisp onto something big",
-    picture: [
-      { glyph: "azmeri", name: "Wisp", text: "Flees when you come near" },
-      { glyph: "pack", name: "Packs", text: "Each one makes it stronger" },
-      { glyph: "crown", name: "Rare or boss", text: "Gets possessed" },
-      { glyph: "coin", name: "Reward", text: "Grows with the chase" },
-    ],
+    line: "Chase the wisp through packs, then onto a Rare",
     steps: [
-      "Chase it through normal and magic packs first.",
-      "Then drive it onto a Rare, a Rogue Exile or a boss.",
-      "Do not leave it behind, or it fades.",
+      "Walk at it: it flees. Steer it through normal and magic packs.",
+      "Kill what it touched before you kill the Rare.",
+      "Then let it reach a Rare or a Rogue Exile.",
+      "Stay near: with nobody close, it fades.",
     ],
-    doubts: ["The kinds of spirit and the tactics come from patch 0.5.2."],
+    doubts: [
+      "How to chase comes from guides. What each kind does is the game's own data, from PoE2DB.",
+      "Map bosses are out of reach without an Atlas passive or a Tablet that sends spirits to them.",
+    ],
   },
   {
-    id: "strongboxes", name: "Strongboxes", shelf: "extras", colour: "#b39a78",
+    id: "strongboxes", name: "Strongboxes", shelf: "extras", colour: "#b39a78", tool: "Which to upgrade",
     line: "Survive the ambush, take the loot",
     picture: [
       { glyph: "strongboxes", name: "Box", text: "Read its name first" },
@@ -213,51 +206,55 @@ export const mechanics: Mechanic[] = [
       { glyph: "gem", name: "Loot", text: "The box unlocks" },
     ],
     steps: [
-      "Spend currency only on Researcher's, Cartographer's and Ornate boxes.",
-      "Kill everything that comes out: that unlocks the loot.",
-      "Reopen Ventor's Contraption once or twice, then stop.",
+      "Clear the area around it first. Then you have room to fight.",
+      "Upgrade it before you open it: afterwards it is too late.",
+      "Use a Cryptic Key on an unopened Researcher's box: it opens twice.",
     ],
-    numbers: [["200", "gold to reopen Ventor's Contraption"], ["x10", "the price each time after"]],
+    doubts: [
+      "What each box holds is the game's own data. Which are worth orbs is what three guides say.",
+      "Later prices of Ventor's Contraption are worked out from its 950 to 1,050% increase.",
+    ],
   },
   {
-    id: "shrines", name: "Shrines", shelf: "extras", colour: "#cdbb7c",
+    id: "shrines", name: "Shrines", shelf: "extras", colour: "#cdbb7c", tool: "Now or later",
     line: "Save the good ones for the boss",
     picture: [
-      { glyph: "shrines", name: "Shrine", text: "Read it, do not touch yet" },
-      { glyph: "map", name: "Clear", text: "Find the boss first" },
-      { glyph: "sword", name: "Touch", text: "The buff starts" },
+      { glyph: "shrines", name: "Shrine", text: "Read its name" },
+      { glyph: "pack", name: "Its guards", text: "They have its power: kill them" },
+      { glyph: "sword", name: "Touch it", text: "Now the power is yours, for 45 s" },
       { glyph: "bosses", name: "Boss", text: "Fight while it lasts" },
     ],
-    steps: ["Save a damage Shrine near the boss for the boss.", "Acceleration also makes your skills 60% faster."],
-    numbers: [["45 s", "each buff lasts"], ["12", "kinds"], ["+40%", "movement speed from Acceleration"]],
+    steps: [
+      "Kill all its guards, or you can't touch it.",
+      "Guards of a Divine or Enduring Shrine are hard to kill: pull them away from it.",
+      "Close to the boss? Kill the guards, find the boss, then come back and touch it.",
+    ],
+    doubts: [
+      "Effects are the game's own data, from PoE2DB. When to touch each one is our own judgement.",
+      "Some guides call Enduring “Massive”. Greed and Tainted are in the data, but not in the guides' lists.",
+    ],
   },
   {
     id: "exiles", name: "Rogue Exiles", shelf: "extras", colour: "#c08a9b",
-    line: "They drop the uniques they wear",
-    picture: [
-      { glyph: "exiles", name: "Exile", text: "Fights like a player" },
-      { glyph: "sword", name: "Real uniques", text: "Look at what it wears" },
-      { glyph: "abyss", name: "Make it stronger", text: "Next to an Abyss fissure" },
-      { glyph: "gem", name: "Loot", text: "Drops what it wore" },
-    ],
+    line: "They drop everything they wear",
     steps: [
-      "Kill it beside an Abyss fissure and it returns stronger.",
-      "Or drive an Azmeri Spirit onto it first.",
-      "Be careful: if it kills you, it leaves.",
+      "Look under its life bar: it shows the uniques it wears.",
+      "Fill your flasks and clear the area first: it dodges and fights like a player.",
+      "Drive an Azmeri Spirit onto it first, for more loot.",
+      "Next to an Abyss? It may come back stronger, but not every one does.",
     ],
-    numbers: [["+300%", "chance to meet them with Fellow Outcasts"]],
-    doubts: ["The basics come from an April 2025 guide."],
+    doubts: ["The life bar showing its uniques comes from an April 2025 guide."],
   },
   {
     id: "circles", name: "Summoning Circles", shelf: "extras", colour: "#9d8fd0",
     line: "Call a boss when you are ready",
-    picture: [
-      { glyph: "circles", name: "Circle", text: "Activate it" },
-      { glyph: "bosses", name: "Boss", text: "One comes out" },
-      { glyph: "circles", name: "More runes", text: "Start the same circle again" },
+    steps: [
+      "Clear around the circle first, then start it.",
+      "Look for runes on the map: each one brings the boss fight back.",
+      "In a Ritual circle? Do it before you use the altar.",
+      "In Delirium the fog waits while you start it, and again when the boss dies.",
     ],
-    steps: ["Do circles inside a Ritual altar before the altar.", "Take Serle's Legacy on the Atlas to see many more."],
-    numbers: [["+300%", "chance of circles with Serle's Legacy"], ["10%", "chance to make a nearby map boss Powerful"]],
+    doubts: ["Doing the circle before the Ritual altar comes from guides."],
   },
   {
     // SekhemasPage.vue draws the picture and brings the tool.
@@ -312,29 +309,41 @@ export const mechanics: Mechanic[] = [
     ],
   },
   {
+    // MastersPage.vue draws the picture and brings the tool.
     id: "masters", name: "Atlas Masters", shelf: "atlas", colour: "#a9a6d0",
-    line: "One Master at a time, free to switch",
-    picture: [
-      { glyph: "map", name: "Pick a goal", text: "What do you farm?" },
-      { glyph: "waystones", name: "Doryani", text: "Stronger Waystones, denser maps" },
-      { glyph: "monster", name: "Hilda", text: "Harder monsters, bigger rewards" },
-      { glyph: "strongboxes", name: "Jado", text: "Uniques and Strongboxes" },
+    line: "One Master at a time, free to switch", tool: "Goal picker",
+    steps: [
+      "Meet all three: each is good at something else.",
+      "Their four tasks open four rows. Each gives a point to spend in any open row.",
+      "Set all three up once, then switch before a map. It costs nothing.",
     ],
-    steps: ["Start with Doryani: a good general choice.", "Switch whenever your goal changes: it costs nothing.", "Fill all four passives of the Master you use."],
-    numbers: [["4", "passives active"], ["12", "to choose from, each Master"]],
+    numbers: [["4", "options active, any rows"], ["36", "options, 12 for each Master"], ["0", "cost to switch or change them"]],
+    doubts: [
+      "Options are from the game's data and patch notes. Which to take is our choice from four guides.",
+      "The Waystone tiers for Hilda's beasts come from one guide. No option adds Expeditions.",
+    ],
   },
   {
+    // BossesPage.vue brings the tool and the drops.
     id: "bosses", name: "Bosses and Keys", shelf: "atlas", colour: "#b98f86",
-    line: "Which key opens which fight",
+    line: "Which key opens which fight", tool: "Key checklist",
     picture: [
       { glyph: "map", name: "Farm", text: "Each boss has its own source" },
-      { glyph: "key", name: "Key", text: "Use it or sell it" },
-      { glyph: "bosses", name: "Boss", text: "Gives Atlas points" },
-      { glyph: "coin", name: "Loot", text: "What the boss drops" },
+      { glyph: "key", name: "Key", text: "Use it, or sell it" },
+      { glyph: "bosses", name: "Boss", text: "The quest version comes first" },
+      { glyph: "coin", name: "Loot", text: "Uniques nothing else drops" },
     ],
-    steps: ["Check the price of a key before you use it.", "Get the Atlas points from every league boss.", "Three Crisis Fragments open the Arbiter of Ash."],
-    numbers: [["3", "Atlas points from most league bosses"], ["6", "from the Aberration"], ["T15", "maps for the Citadels"]],
-    prices: /fragment|vault/i,
+    steps: [
+      "Follow each quest first: it hands you a key to an easier version of the boss.",
+      "After that, every fight costs a key and the boss is harder.",
+      "Look at the price before you use a key: selling it can pay more.",
+      "League bosses also give points for their part of the Atlas tree.",
+    ],
+    numbers: [["3", "Atlas points from a league boss"], ["6", "from the Aberration"], ["T15", "Waystone for a Citadel"]],
+    doubts: [
+      "Which castle drops which Signet after the quest comes from two player sites.",
+      "How often a boss drops each unique is not published.",
+    ],
   },
 ];
 
