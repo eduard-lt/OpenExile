@@ -1,0 +1,30 @@
+{
+  "at": 1,
+  "board": {
+   "atziri": 4,
+   "tiles": [
+    {"index": 13, "kind": "room", "room": "armoury", "tier": 1},
+    {"index": 21, "kind": "room", "room": "spymaster", "tier": 1},
+    {"index": 22, "kind": "room", "room": "garrison", "tier": 3},
+    {"index": 25, "kind": "architect"},
+    {"index": 30, "kind": "room", "room": "garrison", "tier": 2},
+    {"index": 39, "kind": "path", "shape": "new"},
+    {"index": 40, "kind": "path", "shape": "cross"},
+    {"index": 48, "kind": "path", "shape": "se"},
+    {"index": 49, "kind": "path", "shape": "cross"},
+    {"index": 57, "kind": "path", "shape": "cross"},
+    {"index": 66, "kind": "path", "shape": "cross"},
+    {"index": 67, "kind": "path", "shape": "cross"},
+    {"index": 76, "kind": "path", "shape": "cross"}
+   ]
+  },
+  "cards": ["path-nes", "garrison", "synthflesh", "path-ne", "sacrificial", "smithy"],
+  "medals": [
+    {"medal": "Uromoti", "room": "commander"},
+    {"medal": "Puhuarte", "room": null},
+    {"medal": "Estazunti", "room": null},
+    {"medal": "Uromoti", "room": "commander"},
+    {"medal": "Hayoxi", "room": null}
+  ],
+  "medal_count": 5
+}

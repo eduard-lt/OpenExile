@@ -6,7 +6,7 @@
 //! for another window.
 
 use crate::rewards::TextLine;
-use crate::{ritual, runeshape};
+use crate::{ritual, runeshape, temple_read};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Screen {
@@ -14,6 +14,8 @@ pub enum Screen {
     Favours,
     /// The Runeshape Combinations menu: it has reward rows ("3x Regal Orb").
     Runeshape,
+    /// The Temple Console, by its title or headings.
+    Temple,
     Unknown,
 }
 
@@ -21,6 +23,8 @@ pub fn screen(lines: &[TextLine]) -> Screen {
     // First: a favour's own description can hold text that looks like a reward row.
     if ritual::tribute(lines).is_some() {
         Screen::Favours
+    } else if temple_read::is_console(lines) {
+        Screen::Temple
     } else if runeshape::has_rewards(lines) {
         Screen::Runeshape
     } else {
@@ -54,11 +58,16 @@ mod tests {
             screen(&lines(&["1.067 TRIBUTE", "3x Regal Orb"])),
             Screen::Favours
         );
+        assert_eq!(screen(&lines(&["TEMPLE CONSOLE", "PATH"])), Screen::Temple);
+        assert_eq!(screen(&lines(&["Tempie Consoie"])), Screen::Temple);
+        assert_eq!(screen(&lines(&["ROOM CARDS", "MEDALLIONS (5/6)"])), Screen::Temple);
     }
 
     #[test]
     fn anything_else_is_unknown() {
         assert_eq!(screen(&lines(&[])), Screen::Unknown);
         assert_eq!(screen(&lines(&["STASH", "Highlight Items"])), Screen::Unknown);
+        // One heading alone could be anywhere, such as in a chat line.
+        assert_eq!(screen(&lines(&["MEDALLIONS (5/6)"])), Screen::Unknown);
     }
 }

@@ -39,4 +39,5 @@ Save a search on the Waystones page with one avoided and one wanted modifier fir
 - [ ] Point at an item and press **F2** twenty times on different items. Did the menu ever
       open instead of the price check? That would mean the game answered too slowly.
 - [ ] Runeshape Combinations and Ritual Favours still show their own prices.
+- [ ] The Temple Console fills in the Temple planner: [TEMPLE-TEST.md](TEMPLE-TEST.md).
 - [ ] **F8** opens the same menu, **F9** still shows and hides the note.

@@ -11,12 +11,14 @@ import OverlayPanel from "./ui/OverlayPanel.vue";
 import PriceList from "./PriceList.vue";
 import RewardList from "./RewardList.vue";
 import RitualList from "./RitualList.vue";
+import TempleCard from "./TempleCard.vue";
 import TradeHelpCard from "./TradeHelpCard.vue";
 import type { PriceCheck } from "./price-check.ts";
 import { checkItem } from "./regex/item-verdict.ts";
 import type { Preset } from "./regex/presets.ts";
 import type { RewardPrices } from "./rewards.ts";
 import type { FavourScan } from "./ritual.ts";
+import type { TempleReading } from "./temple/import.ts";
 import type { TradeHelp } from "./trade-helper.ts";
 import { keyHelp, reportTone } from "./ui/report-tone.ts";
 
@@ -36,9 +38,10 @@ interface Report {
   helper: TradeHelp | null;
   rewards: RewardPrices | null;
   favours: FavourScan | null;
+  temple: TempleReading | null;
 }
 
-const report = ref<Report>({ keys: "", message: "Starting...", item: null, prices: null, presets: [], checked: false, helper: null, rewards: null, favours: null });
+const report = ref<Report>({ keys: "", message: "Starting...", item: null, prices: null, presets: [], checked: false, helper: null, rewards: null, favours: null, temple: null });
 const tone = computed(() => reportTone(report.value.message));
 // The check key on a waystone, tablet or relic. The copy key only shows the item.
 const verdict = computed(() =>
@@ -78,6 +81,7 @@ onMounted(async () => {
     <TradeHelpCard v-if="report.helper" :helper="report.helper" class="prices" />
     <RewardList v-if="report.rewards" :prices="report.rewards" :aligned="aligned" :class="{ prices: !aligned }" />
     <RitualList v-if="report.favours" :scan="report.favours" class="prices" />
+    <TempleCard v-if="report.temple" :key="report.temple.at" :reading="report.temple" class="prices" />
 
     <template v-if="keys.length && !aligned" #foot>
       <ul class="keys">

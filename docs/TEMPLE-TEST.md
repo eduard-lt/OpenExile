@@ -29,6 +29,24 @@ Use a copy of the console. The planner makes no changes in the game.
 - [ ] With Secrets of the Ancients, enter each **Terraforming Research** on offer. Each adds one
       placement for any room. Does **Total placements this kill** match the console?
 
+## Read it with F2
+
+Open the Temple Console and keep the mouse off the board. Not tried in the game yet.
+
+- [ ] Press **F2**. Within about two seconds the overlay shows your board and a next move.
+- [ ] Compare the board: every room, its tier, and which way each Path opens.
+- [ ] Compare the Room Cards and the Medallions, one by one.
+- [ ] Open **Mechanics**, **Temple**: the planner holds the same. **Put back what I had** brings
+      back your old board.
+- [ ] Place a room in the game and press **F2** again: the planner follows.
+- [ ] Press **F2** while the mouse is on a tile, so its description covers the board. It should
+      say what it could not read, never show a wrong room.
+- [ ] A room of Tier IV, and a room of Tier I: is the tier right? The screenshot had neither.
+- [ ] After the Architect, with restricted cards in hand: are they read?
+- [ ] With only one or two cards, and with no Medallion: nothing is made up.
+
+If something is wrong, a screenshot of the Console at that moment is all I need.
+
 ## Medallions
 
 - [ ] Record six drops above the board, including duplicates. A seventh should be unavailable.

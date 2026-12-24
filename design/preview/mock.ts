@@ -2,6 +2,7 @@
 // browser with `npm run dev` (see design/README.md). Never part of the shipped app.
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import temple from "../../src/temple/sample-reading.json";
 
 const params = new URLSearchParams(location.search);
 /** `?state=empty` shows first-run states; anything else shows sample content. */
@@ -95,7 +96,17 @@ const icon = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/20
 
 const ago = (hours: number) => new Date(Date.now() - hours * 3600e3).toISOString();
 
-const reports: Record<string, { keys: string; message: string; item: string | null; prices?: unknown; helper?: unknown; rewards?: unknown; favours?: unknown }> = {
+const reports: Record<string, { keys: string; message: string; item: string | null; prices?: unknown; helper?: unknown; rewards?: unknown; favours?: unknown; temple?: unknown }> = {
+  temple: { keys: "", message: "Temple read. The planner is filled in.", item: null, temple },
+  // One room and one card the app did not recognise.
+  "temple-unsure": {
+    keys: "", message: "Temple read. The planner is filled in.", item: null,
+    temple: {
+      ...temple,
+      board: { ...temple.board, tiles: temple.board.tiles.map((tile, i) => (i ? tile : { index: tile.index, kind: "unknown" })) },
+      cards: temple.cards.map((card, i) => (i === 2 ? null : card)),
+    },
+  },
   favours: {
     keys: "", message: "3 Favours named, 1 worth a frame.", item: null,
     favours: {
@@ -324,6 +335,9 @@ mockIPC(
       case "save_settings":
         Object.assign(settings, a.settings as object);
         return null;
+      // `?report=temple` fills the planner, as the check key does.
+      case "temple_reading":
+        return report.temple ?? null;
       case "economy_league":
         return fetched({
           name: "Conquerors of Wraeclast", base: "Exalted Orb", baseId: exalt, divine: 412,

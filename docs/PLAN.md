@@ -41,7 +41,7 @@ built in the open.
 | Overlay at start | Hidden until its hotkey is pressed, so it costs no frame rate |
 | Ritual and Temple tabs | Ritual opens with a picture of why every altar comes before the Favours, and **Buy, defer or reroll?**: the player types Tribute and a price (the last Favours reading fills them in) and gets one answer, plus a bar of how dear a Favour still fits now and after a reroll. The overlay's Favours reading shows the same bar. Deferring is always a range, because guides disagree (10% or 15%). It never acts in the game. Temple gets a picture of three small boards; the planner's layout rules were checked against 1.0.1 and stay, and Terraforming Research was added because 1.0.1 lets each one on offer allow another placement. Proposed by Claude, 2026-12-24. Checklists: [RITUAL-TEST.md](RITUAL-TEST.md), [TEMPLE-TEST.md](TEMPLE-TEST.md) |
 | Check key | One key (default F2, away from WASD: Ctrl+D moved the character and closed menus, owner 2026-12-17) prices the hovered item, opens the price check you can click when pressed again on the same item, and reads the open Runeshape or Ritual Favours menu when no item is under the mouse. The same key again closes what it opened (owner, 2026-12-17: open and close with the left hand); on an item the second press opens the clickable check and the third closes it. At most one Ctrl+C and one picture per press. The separate keep-open, Runeshape and Favours keys stay in Settings, unset by default (owner asked for fewer keys, 2026-12-17; proposal, waiting for his pick) |
-| Smart check key | The check key works out what help to show from what the player points at (owner, 2026-12-23). Currency: exchange price first, trade listings under it, and the exchange price alone when the trade site has none. Waystones, tablets and relics: whether the item fits each saved search, then the price; an item that is unidentified or has a modifier the app cannot match is never called a fit. No item: one picture, then the help for the open window; a window the app does not know opens the quick menu (saved searches, notes, favorites, all hotkeys; the F8 list, which now also has notes and hotkeys). Still at most one Ctrl+C and one picture per press. F8 and F9 keep their keys until the owner has tried the menu. New windows go in `src-tauri/src/recognise.rs`. Next: Currency Exchange, stash and vendor, Temple Console, each needing the owner's screenshot. Checklist: [SMART-KEY-TEST.md](SMART-KEY-TEST.md) |
+| Smart check key | The check key works out what help to show from what the player points at (owner, 2026-12-23). Currency: exchange price first, trade listings under it, and the exchange price alone when the trade site has none. Waystones, tablets and relics: whether the item fits each saved search, then the price; an item that is unidentified or has a modifier the app cannot match is never called a fit. No item: one picture, then the help for the open window; a window the app does not know opens the quick menu (saved searches, notes, favorites, all hotkeys; the F8 list, which now also has notes and hotkeys). Still at most one Ctrl+C and one picture per press. F8 and F9 keep their keys until the owner has tried the menu. New windows go in `src-tauri/src/recognise.rs`. The Temple Console was added on 2026-12-24 from the owner's screenshot. Next: Currency Exchange, stash and vendor, each needing the owner's screenshot. Checklist: [SMART-KEY-TEST.md](SMART-KEY-TEST.md) |
 | Overlay place | Next to what it is about: a price check beside the inventory (item on the right half) or the stash (left half), using the game's side panel width of 986 px per 1600 px of height; Runeshape and Favours beside the menu read from the screen; other messages in the top-left corner (owner, 2026-12-17). Runeshape prices are a column of price tags, each at its line's height. Overlay zoom follows the game height (1350 unscaled px = 100 %, 75-160 %). The key list shows only the check key and ` (all keys) |
 | Installer | NSIS setup.exe, installed per user (no administrator rights), not code-signed in 0.1 (2026-12-15, see [First release result](#first-release-result)) |
 | Releases | A `v*` tag builds a draft GitHub release; the owner publishes it by hand |
@@ -723,11 +723,26 @@ exact and the board is small). Nothing is read from the game or the screen.
 - The board, hand and goal are kept between visits (in the app's own web storage, not in
   settings.json).
 - Not yet: destabilisation risk, Medallions, vaults and reward rooms (marked as "Other
-  room"), reading the Console from a screenshot on a key press (later, owner's go-ahead
-  needed).
+  room"). Reading the Console on a key press was added on 2026-12-24, see below.
 - Checked on 2026-12-16: unit tests (`src/temple/board.test.ts`), the page in a browser.
   Rules not yet checked in the game.
 - Checklist: [TEMPLE-TEST.md](TEMPLE-TEST.md).
+
+**Reading the Temple Console (owner, 2026-12-24: "press a button and upload the rooms i have
+and the medalions to the app and if possible even the layout").** Built, waiting for the
+owner's test in the game.
+- **No new key:** the check key (F2) with the Console open. One picture, as in RULES.md. The
+  overlay shows the board as read and one good next move; the planner has the board with room
+  tiers and Path shapes, the Room Cards and the Medallions.
+- It replaces the planner's board, cards and Medallions. **Put back what I had** undoes it.
+  Goal, Atlas switches and the Architect's placements stay as they were.
+- What it cannot read is never guessed: the tile or card is named as not recognised, and the
+  player sets it. Below 850 pixels of game height the tiers are left to the player.
+- How: `src-tauri/src/temple_read.rs` finds the board by its tile lines, tells rooms and
+  Medallions apart by the game's icons (`src-tauri/data/temple-*.png`, made by
+  `scripts/build-temple-icons.mjs` from PoE2DB) and counts the strokes of the tier numeral.
+  `src/temple/import.ts` turns a reading into a planner board.
+- Tested only on the owner's one screenshot, at several sizes and brightnesses.
 
 **Round 2 (owner feedback 2026-12-17: "needs more work, looks ugly, should teach us").**
 - **Connections:** a card may only go next to a joined tile it connects to (a Path only
