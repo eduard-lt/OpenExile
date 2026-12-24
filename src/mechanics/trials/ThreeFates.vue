@@ -1,12 +1,7 @@
 <script setup lang="ts">
 // Three round-10 bosses, three Fates, one door.
+import { CHAOS_FATES as FATES } from "../drawn.ts";
 import TrialArt from "./TrialArt.vue";
-
-const FATES = [
-  { boss: "Uxmal", fate: "Cowardly Fate" },
-  { boss: "Bahlak", fate: "Deadly Fate" },
-  { boss: "Chetza", fate: "Victorious Fate" },
-];
 </script>
 
 <template>

@@ -4,17 +4,9 @@
 import Group from "../../ui/Group.vue";
 import Icon from "../../ui/Icon.vue";
 import Keys from "../../ui/Keys.vue";
+import { EXPEDITION_PATH as PATH, EXPEDITION_TABLETS as TABLETS } from "../drawn.ts";
 
 defineProps<{ checkKey: string }>();
-
-const TABLETS = ["+1 Expedition", "+1 Remnant, 35% denser", "+1 Expedition", "+1 Remnant, 35% denser"];
-const PATH = [
-  { name: "Expedition in a map", what: "Flags and chests drop Logbooks" },
-  { name: "Logbook", what: "Opens a stretch of ocean" },
-  { name: "Grand Expedition", what: "A whole map, 15 charges" },
-  { name: "Olroth", what: "Drops the Shattered Triskelion" },
-  { name: "The Aberration", what: "6 Atlas points" },
-];
 </script>
 
 <template>

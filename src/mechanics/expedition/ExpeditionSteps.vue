@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import Group from "../../ui/Group.vue";
-
-const STEPS = [
-  { do: "Click every Remnant and pick its reward", why: "If you skip this, the game picks for you." },
-  { do: "Good rune in the first blasts", why: "Then the red flags. Big flags first: they can drop Logbooks." },
-  { do: "Leave bad runes outside every circle", why: "Untouched, they do nothing." },
-  { do: "Best reward last", why: "It is the longest fight, and nothing comes after it." },
-];
+import { EXPEDITION_STEPS as STEPS } from "../drawn.ts";
 </script>
 
 <template>

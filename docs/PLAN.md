@@ -1009,6 +1009,15 @@ layout overlay and hotkey editor, UI customization, tips.
   Setup snippets for Claude Code (`claude mcp add --transport http`), Claude Desktop
   (`mcp-remote`) and other apps. Checked in the cloud with the official MCP TypeScript SDK
   and mcp-remote against the protocol code.
+- Added 2026-12-24 (owner asked whether an AI can get all this information): the AI also
+  reads the rest of the app. `list_mechanics`, `get_mechanic` and `mechanic_helper` give the
+  facts and the tool of every Mechanics tab, with their doubts; `get_player_state` what the
+  player ticked; `get_temple` the Temple board and the next moves; `find_modifiers` and
+  `craft_odds` the crafting simulator; `item_prices` prices already saved on the PC (it never
+  asks a source, see RULES.md). All read-only, in `src/ai/`, and they need no Path of
+  Building. A new mechanic in `src/mechanics/list.ts` is offered by itself; its tool needs an
+  entry in `HELPERS` (`src/ai/mechanics.ts`), and a test fails until it has one. Left out:
+  personal notes and the copied item. Not tried with an AI app on the owner's PC yet.
 - Next: step 5 (AI chat inside the app with the player's own key), then step 6.
 
 ### Later (needs a server or more research)

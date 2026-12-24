@@ -85,10 +85,15 @@ Source: [GGG developer docs](https://www.pathofexile.com/developer/docs), read o
 - **Local AI connection (proposed 2026-12-18, build lab step 4; owner to confirm):** off by
   default. When the player turns it on, OpenExile listens on 127.0.0.1 only, asks for a
   secret token, and refuses web pages (any Origin header) and foreign Host names. The tools
-  read builds and try changes in Path of Building; the only write is adding a version
-  (on a new branch by default). They never delete, never touch the game, the screen, the
-  clipboard or the network. What the AI app does with the replies is up to the AI app the
-  player chose.
+  read builds and try changes in Path of Building; the only writes are creating a build and
+  adding a version (on a new branch by default). They never delete and never touch the game,
+  the screen or the clipboard. The only one that leads to a request is the trade search, and
+  only when the player clicks Search. What the AI app does with the replies is up to the AI
+  app the player chose.
+  Since 2026-12-24 (proposed too) the AI can also read the mechanics facts, what the player
+  ticked on the Mechanics tabs, the Temple board and the crafting simulator's item, and
+  change none of them. Prices come only from what is already saved on the PC, with their
+  age: an AI never causes a price request. Personal notes are not shared.
 - From poe.ninja, use only the [documented economy endpoints](https://poe.ninja/docs/api).
   Cache results and send an identifiable app User-Agent.
 

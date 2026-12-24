@@ -206,6 +206,7 @@ pub fn run() {
             economy_api::economy_icons,
             economy_api::economy_checks,
             economy_api::economy_search,
+            economy_api::economy_saved,
             my_listings::my_listings_load,
             my_listings::my_listings_more,
             my_listings::my_listings_open,

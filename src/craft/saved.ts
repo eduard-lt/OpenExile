@@ -2,11 +2,27 @@
 // index in craft-data.json, but indices move when a game update adds or removes modifiers,
 // so what is stored names each modifier by its id.
 
-import type { Action, CraftData, CraftItem, ItemMod } from "./engine.ts";
+import type { Action, CraftData, CraftItem, ItemMod, Want } from "./engine.ts";
 import type { PlanStep } from "./plan.ts";
 
 type Stored<T extends { mod?: number }> = Omit<T, "mod"> & { id?: string };
+
+/** Where the Crafting page keeps its item, the chosen weights and the recorded crafts. */
+export const STORE = "openexile.craft.v1";
+export const SOURCE_STORE = "openexile.craft.source.v1";
+export const RECORD_STORE = "openexile.craft.records.v1";
+
 export type StoredItem = Omit<CraftItem, "mods"> & { mods: Stored<ItemMod>[] };
+
+/** What is kept under STORE. */
+export interface Saved {
+  className: string;
+  base: string;
+  ilvl: number;
+  item: StoredItem | null;
+  wants: Want[];
+}
+
 export type StoredStep = Omit<PlanStep, "action"> & { action: Stored<Action> };
 
 const indexOf = (data: CraftData, id: string | undefined) => data.mods.findIndex((m) => m.id === id);

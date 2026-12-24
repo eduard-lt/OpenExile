@@ -450,6 +450,54 @@ pub async fn economy_search(
     blocking(move || search(&handle, &query)).await
 }
 
+/// The most names one `economy_saved` call looks up, and the hits kept for each.
+const SAVED_NAMES: usize = 40;
+const SAVED_HITS: usize = 5;
+
+/// Prices already on this PC. Mirrors `SavedPrices` in src/ai/prices.ts.
+#[derive(Clone, Debug, Serialize)]
+pub struct SavedPrices {
+    league: League,
+    /// One list of hits for each name asked, in the same order.
+    found: Vec<Vec<economy::Found>>,
+}
+
+/// Prices by item name from what is saved on this PC, whatever its age. For the AI
+/// connection: it never asks a source, so an AI cannot cause requests (docs/RULES.md).
+fn saved_prices(handle: &AppHandle, names: &[String]) -> Result<Fetched<SavedPrices>, String> {
+    let cache = cache(handle)?;
+    let read = |url: &str| {
+        cache
+            .get(url)
+            .ok_or_else(|| "OpenExile has no saved prices yet.".to_string())
+    };
+    let leagues: Vec<ScoutLeague> = parse(read(&economy::leagues_url())?.0, Source::Scout)?;
+    let league = economy::current_league(&leagues)
+        .ok_or_else(|| "poe2scout lists no current league.".to_string())?;
+    let (body, fetched_at) = read(&economy::all_items_url(&league.name))?;
+    let items: Vec<ScoutAnyItem> = parse(body, Source::Scout)?;
+    Ok(Fetched {
+        data: SavedPrices {
+            found: names
+                .iter()
+                .take(SAVED_NAMES)
+                .map(|name| economy::search(&items, name, SAVED_HITS))
+                .collect(),
+            league,
+        },
+        fetched_at,
+        note: None,
+    })
+}
+
+#[tauri::command]
+pub async fn economy_saved(
+    handle: AppHandle,
+    names: Vec<String>,
+) -> Result<Fetched<SavedPrices>, String> {
+    blocking(move || saved_prices(&handle, &names)).await
+}
+
 /// What the trading helper shows for one item. Mirrors `Help` in src/trade-helper.ts.
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]

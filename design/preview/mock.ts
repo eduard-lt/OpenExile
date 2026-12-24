@@ -343,6 +343,9 @@ mockIPC(
           name: "Conquerors of Wraeclast", base: "Exalted Orb", baseId: exalt, divine: 412,
           baseIcon: "https://web.poecdn.com/ex.png", divineIcon: "https://web.poecdn.com/div.png",
         });
+      // What an AI asks through the MCP server; nothing is saved in the preview.
+      case "economy_saved":
+        throw "OpenExile has no saved prices yet.";
       case "economy_categories":
         return fetched([
           { kind: "currency", id: "currency", label: "Currency", icon: "https://web.poecdn.com/k1.png" },

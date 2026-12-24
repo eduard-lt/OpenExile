@@ -1,15 +1,8 @@
 <script setup lang="ts">
 // What the markers on a dig site mean.
 import Group from "../../ui/Group.vue";
-import MarkerShape, { type Shape } from "./MarkerShape.vue";
-
-const MARKS: { shape: Shape; name: string; means: string }[] = [
-  { shape: "flags", name: "Red flags", means: "Monsters. Bigger = rarer." },
-  { shape: "pillar", name: "Rune pillar", means: "A Remnant. Click it first." },
-  { shape: "banner", name: "Banner", means: "Chest. Colour = rarity." },
-  { shape: "cave", name: "Cave", means: "Blast it to open it." },
-  { shape: "relic", name: "Relic, derrick", means: "Helps later blasts." },
-];
+import { EXPEDITION_MARKS as MARKS } from "../drawn.ts";
+import MarkerShape from "./MarkerShape.vue";
 </script>
 
 <template>
