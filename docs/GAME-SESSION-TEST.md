@@ -86,6 +86,9 @@ Open the mechanic's tab beside the game. No need to look for all of them.
 - [ ] **Bosses and Keys:** tick the pieces you own. Do their names and places match the game?
 - [ ] **Atlas Masters:** pick what you farm. Can you take the four options it shows?
 
+- [ ] **Connect an AI** (only if you use an AI app): ask it "What should I build next in my
+      Temple?" Does it answer like the planner? More steps: [Connect an AI](BUILD-LAB-TEST.md)
+
 ## 7. Only if you happen to see it
 
 - [ ] Do a Necromancy Omen and a lord's Omen both count on one bone? (players disagree)

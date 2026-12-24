@@ -1,4 +1,5 @@
-// Build lab, step 4: the AI connection's tools, carried out in the main window. The local
+// Build lab, step 4: the AI connection's build tools, carried out in the main window (mechanics,
+// Temple, prices and crafting are in src/ai). The local
 // MCP server (src-tauri/src/mcp_server.rs) sends each call as the `mcp://call` event; this
 // file runs it with the same engine commands the Build lab page uses and answers through
 // `mcp_reply`. create_build starts a plan and save_proposal adds a version (on a
@@ -8,6 +9,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { branchFrom, commit, compare, findVersion, modelWarnings, newId, readBuild, startBuild, writeBuild, type LabBuild, type Snapshot, type Summary, type Version, type VersionSource } from "./history.ts";
 import { freeBranchName, GOALS, makeGoal, type PassivePick, type RemovedPick, type SupportSwap } from "./explore.ts";
+import { GAME_TOOLS } from "../ai/tools.ts";
 import { detail, findGem, findSkill, overview, pickByName, statChanges, versionView } from "./mcp-view.ts";
 
 interface EngineReply {
@@ -370,8 +372,12 @@ const TOOLS: Record<string, (args: Args) => Promise<unknown>> = {
   save_proposal: saveProposal,
 };
 
-/** Runs one tool. Calls go one after another, since they share one Path of Building. */
+/**
+ * Runs one tool. The build tools go one after another, since they share one Path of Building;
+ * the game knowledge tools (src/ai) don't use it and answer at once.
+ */
 export function runTool(name: string, args: Args): Promise<unknown> {
+  if (Object.hasOwn(GAME_TOOLS, name)) return GAME_TOOLS[name](args ?? {});
   const tool = TOOLS[name];
   const run = () => (tool ? tool(args ?? {}) : Promise.reject(new Error(`Unknown tool: ${name}`)));
   const next = queue.then(run, run);

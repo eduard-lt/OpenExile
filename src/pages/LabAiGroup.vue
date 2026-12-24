@@ -107,8 +107,10 @@ onUnmounted(() => window.clearInterval(timer));
   <Group id="lab-ai" title="Connect an AI">
     <template #help>
       Lets an AI app on this PC (Claude Desktop, Claude Code, Codex, opencode and others that
-      speak MCP) read your builds here and try changes with Path of Building. The AI asks, Path
-      of Building does the maths. AI can create builds, add versions and prepare trade links.
+      speak MCP) use what OpenExile knows: every mechanic and its tool, what you ticked there,
+      your Temple board, crafting odds, prices already saved on this PC, and your builds. The
+      AI asks, OpenExile and Path of Building do the maths. AI can create builds, add versions
+      and prepare trade links. It cannot change your Temple, your ticks or your crafting.
       For live prices, click Search in OpenExile within 45 seconds. Only the search filters
       go to the trade site. The AI cannot buy items or contact sellers.
     </template>

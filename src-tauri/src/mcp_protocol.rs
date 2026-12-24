@@ -1,5 +1,5 @@
-//! OpenExile as an MCP server (build lab step 4): the protocol part, without Tauri so it can
-//! be tested anywhere. `mcp_server` does the networking and hands tool calls to the app.
+//! OpenExile as an MCP server (build lab step 4; mechanics and crafting since 2026-12-24):
+//! the protocol part, without Tauri so it can be tested anywhere. `mcp_server` does the networking and hands tool calls to the app.
 //!
 //! MCP ("Model Context Protocol") is the standard way AI apps such as Claude Desktop,
 //! Claude Code, Codex, opencode and pi use tools. We speak its "Streamable HTTP" transport
@@ -13,8 +13,13 @@ pub const PROTOCOL_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05
 /// Largest request body accepted. Tool arguments are small.
 pub const MAX_BODY: usize = 1_000_000;
 
-const INSTRUCTIONS: &str = "OpenExile is a Path of Exile 2 companion app on the player's PC. These tools read \
-the player's builds in OpenExile's Build lab and test changes with Path of Building's engine. \
+const INSTRUCTIONS: &str = "OpenExile is a Path of Exile 2 companion app on the player's PC. These tools know \
+the game's mechanics, the player's Temple board, crafting odds and saved prices, read the player's builds in \
+OpenExile's Build lab and test changes with Path of Building's engine. \
+For any question about a game mechanic, start with list_mechanics or get_mechanic instead of your own memory: \
+the game changes every patch. mechanic_helper gives OpenExile's own answer for one situation (which bone, \
+which penalty, which troops). These facts come from guides and game data and are not tested in the game: \
+pass on the doubts that come with them. get_player_state has what the player already ticked; ask for the rest. \
 Path of Building does the maths: never estimate damage or defence yourself, call a tool. \
 Builds have versions and branches like git. Only create_build and save_proposal write builds, \
 and saving only adds a version (or a branch); it never deletes anything. \
@@ -29,9 +34,74 @@ fn goal_schema() -> Value {
     })
 }
 
-/// The tools the app offers. The app (src/lab/mcp-tools.ts) carries them out.
+/// The tools the app offers. The app (src/lab/mcp-tools.ts, src/ai) carries them out; a test in
+/// src/ai/tools.test.ts checks that both sides name the same ones.
 pub fn tools() -> Value {
     json!([
+        {
+            "name": "list_mechanics",
+            "description": "Every Path of Exile 2 mechanic OpenExile covers (Expedition, Breach, Delirium, Ritual, Abyss, Temple, Conquerors, map extras, both Trials, Waystones, Atlas Masters, bosses and keys): id, what it is about, and what its helper answers.",
+            "inputSchema": {"type":"object","properties":{}}
+        },
+        {
+            "name": "get_mechanic",
+            "description": "Everything OpenExile knows about one mechanic for the current patch: what to do in order, numbers, tables (runes, bones, troops, penalties, boss keys...), where it leads, what is still in doubt, and the inputs of its helper.",
+            "inputSchema": {"type":"object","additionalProperties":false,"required":["mechanic"],"properties":{
+                "mechanic":{"type":"string","description":"Id or name from list_mechanics, such as abyss or Trial of Chaos"}
+            }}
+        },
+        {
+            "name": "mechanic_helper",
+            "description": "OpenExile's own answer for one situation in a mechanic, such as: which of three Trial penalties hurts least, which bone and Omens an item needs, which troops beat an army, buy or defer a Ritual Favour, which boss keys are complete, which Emotions give a passive. get_mechanic lists the inputs with an example; a wrong input is answered with the right ones.",
+            "inputSchema": {"type":"object","additionalProperties":false,"required":["mechanic"],"properties":{
+                "mechanic":{"type":"string","description":"Id or name from list_mechanics"},
+                "input":{"type":"object","description":"The helper's inputs, as get_mechanic describes them"}
+            }}
+        },
+        {
+            "name": "get_player_state",
+            "description": "What the player entered on OpenExile's Mechanics tabs: what their build relies on, boss key pieces, Conquerors army, Atlas Master rows, fog bank, Ritual reductions and the Trial run so far.",
+            "inputSchema": {"type":"object","properties":{}}
+        },
+        {
+            "name": "get_temple",
+            "description": "The player's Temple of Atziri as last read from the game or copied by hand: the board, room tiers, Room Cards in hand, Medallions, Architect rewards, and the planner's best next moves with reasons. Changes nothing.",
+            "inputSchema": {"type":"object","additionalProperties":false,"properties":{
+                "goal":{"type":"string","enum":["rush","loot","xp","craft","balanced"],"description":"Plan for this goal; the player's own goal if left out."}
+            }}
+        },
+        {
+            "name": "item_prices",
+            "description": "Market prices of currency, uniques and other named items from poe2scout, as last saved on the player's PC, with their age. It never downloads. Rare and magic items have no such price: use search_market.",
+            "inputSchema": {"type":"object","additionalProperties":false,"required":["names"],"properties":{
+                "names":{"type":"array","minItems":1,"maxItems":40,"items":{"type":"string"},"description":"Item names, or parts of names"}
+            }}
+        },
+        {
+            "name": "find_modifiers",
+            "description": "Which prefixes and suffixes an item base can roll at an item level, with tiers. Use it to turn a wish such as 'boots with movement speed' into real modifiers.",
+            "inputSchema": {"type":"object","additionalProperties":false,"required":["item_class"],"properties":{
+                "item_class":{"type":"string","description":"Plural class such as Boots, Rings, Bows or Body Armours"},
+                "base":{"type":"string","description":"Exact base name; the highest-level base of the class if left out. Armour bases differ in what they roll."},
+                "item_level":{"type":"integer","minimum":1,"maximum":100,"description":"Default 82"},
+                "search":{"type":"string","description":"Words of the modifier, such as maximum Life. Few hits show every tier."},
+                "kind":{"type":"string","enum":["prefix","suffix"]}
+            }}
+        },
+        {
+            "name": "craft_odds",
+            "description": "For an item and the modifiers the player wants: every orb, bone and Omen that can be used now, best first, with the chance to gain or lose a wanted modifier. OpenExile's crafting simulator does the maths; never estimate crafting odds yourself. Pretend only: nothing is crafted.",
+            "inputSchema": {"type":"object","additionalProperties":false,"properties":{
+                "item_text":{"type":"string","description":"The item as copied in the game with Ctrl+Alt+C"},
+                "item_class":{"type":"string","description":"Instead of item_text: start from a normal item of this class"},
+                "base":{"type":"string"},
+                "item_level":{"type":"integer","minimum":1,"maximum":100},
+                "wants":{"type":"array","minItems":1,"maxItems":6,"description":"Wanted modifiers, in the words of find_modifiers. With neither an item nor wants: the player's own item in the crafting simulator.","items":{"type":"object","additionalProperties":false,"required":["modifier"],"properties":{
+                    "modifier":{"type":"string"},
+                    "tier":{"type":"integer","minimum":1,"description":"This tier or better (1 is best); any tier if left out"}
+                }}}
+            }}
+        },
         {
             "name": "list_classes",
             "description": "List Path of Building classes and ascendancy IDs for create_build.",
@@ -350,6 +420,8 @@ mod tests {
         let names: Vec<&str> = list["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
         assert!(names.contains(&"create_build") && names.contains(&"list_classes") && names.contains(&"search_market"));
         assert!(names.contains(&"explore") && names.contains(&"save_proposal"));
+        assert!(names.contains(&"get_mechanic") && names.contains(&"get_temple") && names.contains(&"craft_odds"));
+        assert_eq!(names.iter().collect::<std::collections::HashSet<_>>().len(), names.len());
         for tool in list["result"]["tools"].as_array().unwrap() {
             assert_eq!(tool["inputSchema"]["type"], "object");
         }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The Trial of the Sekhemas tab: which path, how far a key goes, and which affliction to take.
 // Designed in Penpot (design/penpot/trials.mjs). It reads nothing from the game.
+import { SEKHEMAS_FLOORS, SEKHEMAS_KEYS as KEYS } from "./drawn.ts";
 import MechanicPage from "./MechanicPage.vue";
 import AfflictionPicker from "./trials/AfflictionPicker.vue";
 import HonourBars from "./trials/HonourBars.vue";
@@ -9,13 +10,7 @@ import PathMap from "./trials/PathMap.vue";
 
 const emit = defineEmits<{ navigate: [page: string] }>();
 
-const FLOORS = ["Rattlecage", "Hadi and Rafiq", "Ashar", "Zarokh"].map((name) => ({ boss: true, name }));
-const KEYS = [
-  { to: 1, levels: "24 to 44", gives: "1 floor" },
-  { to: 2, levels: "45 to 59", gives: "2 floors" },
-  { to: 3, levels: "60 to 74", gives: "3 floors, points 5 and 6" },
-  { to: 4, levels: "75 and up", gives: "4 floors, points 7 and 8" },
-];
+const FLOORS = SEKHEMAS_FLOORS.map((name) => ({ boss: true, name }));
 </script>
 
 <template>

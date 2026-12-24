@@ -639,7 +639,7 @@ gear. The owner also asked whether LAYA or the optional AI fits here.
 | **C2** Weights | Swappable sources and recorded crafts (done in PR 32); Craft of Exile's file if they agree, else a community file from records | Odds for 3 common crafts match real counts within a few percent |
 | **C3** More crafting | Essences, desecration and its omens, start from a copied item (done in PR 32); catalysts, Divine and Vaal (to do) | The owner's own crafts can all be replayed |
 | **C4** Plans | Run a step list many times: hit rate, average orbs (done in PR 32, 1000 tries, steps repeat once, until a wanted mod, or until done); cost in exalts from the economy prices (to do) | A plan's cost is close to the owner's real attempts |
-| **C5** AI planner | MCP tools above (needs A1) | The owner asks an AI for a plan and the numbers come from the engine |
+| **C5** AI planner | MCP tools above (needs A1); `find_modifiers` and `craft_odds` for the next step done 2026-12-24, whole plans to do | The owner asks an AI for a plan and the numbers come from the engine |
 
 ## Phases after 0.1
 
@@ -651,7 +651,7 @@ gear. The owner also asked whether LAYA or the optional AI fits here.
 | **E4** Price check | Overlay price check with search and fetch (Part 2) | The owner's in-game test |
 | **E5** Economy in other 0.2 features | Economy overlay, heatmap, top 50 investments | Per the 0.2 plan |
 | **E6** Trading helper | Hotkey helper panel and whisper pop-up (Part 2b) | The owner uses it for a few real trades |
-| **A1** MCP tools | `prices`, `copied_item`, `search_regex` for MCP apps | The owner asks Claude Desktop and one other app about a copied item |
+| **A1** MCP tools | `prices` (done 2026-12-24 as `item_prices`, saved prices only), `copied_item`, `search_regex` for MCP apps | The owner asks Claude Desktop and one other app about a copied item |
 | **A2** PoB engine | Headless PoB PoE2 runs a pasted build (shared with 1.0 PoB import) | Numbers match the PoB app for 3 builds |
 | **A3** Build tools | `load_build`, `calc_build`, `compare_builds`, `try_item` | "Is this item an upgrade?" answered with PoB numbers |
 | **A4** In-app chat | Provider picker, both adapters, keys in Credential Manager, cost shown | The owner uses it with two providers next to the game |

@@ -1,6 +1,8 @@
 // The fog bank a Grand Mirror leaves on the Atlas: how Delirious it is, after which map, and
 // what to do with it now. The player types what the game shows; nothing is read from it.
 
+/** Where the readings are kept on the PC. */
+export const STORE = "openexile.delirium.fog.v1";
 export const START = 10;
 export const FULL = 100;
 export const CAP = 200;

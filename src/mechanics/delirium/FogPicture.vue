@@ -2,18 +2,8 @@
 // The fog between the mirror and the map boss, with the shards met on the way. Placed in
 // percent, so it fits a narrow window without shrinking.
 import MechanicArt from "../MechanicArt.vue";
+import { FOG_SHARDS as SHARDS, FOG_STOPS as STOPS } from "../drawn.ts";
 
-const STOPS = [
-  { name: "Mirror", text: "Walk through to start" },
-  { name: "Stay in the fog", text: "4 to 5 seconds outside ends it" },
-  { name: "Go far", text: "Further is harder and pays more" },
-  { name: "Map boss", text: "Kill it in the fog: it can leave a Grand Mirror" },
-];
-const SHARDS = [
-  { kind: "rare", left: 55, top: 24, text: "Purple or teal: more Rares" },
-  { kind: "unique", left: 66, top: 74, text: "Orange: Kosis or Omniphobia" },
-  { kind: "mire", left: 79, top: 24, text: "Red: a side area with an amulet" },
-];
 const MONSTERS = [
   { left: 30, top: 22, size: 15 },
   { left: 40, top: 76, size: 19 },

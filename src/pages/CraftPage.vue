@@ -30,7 +30,9 @@ import {
 } from "../craft/engine.ts";
 import { pasteItem } from "../craft/paste.ts";
 import { runPlan, type PlanResult, type PlanStep, type Repeat } from "../craft/plan.ts";
-import { loadItem, loadPlan, storeItem, storePlan, type StoredItem, type StoredStep } from "../craft/saved.ts";
+import {
+  loadItem, loadPlan, RECORD_STORE, SOURCE_STORE, STORE, storeItem, storePlan, type Saved, type StoredStep,
+} from "../craft/saved.ts";
 import {
   EQUAL,
   countsFile,
@@ -59,19 +61,8 @@ import Notice from "../ui/Notice.vue";
 import PageHeader from "../ui/PageHeader.vue";
 import Select from "../ui/Select.vue";
 
-const STORE = "openexile.craft.v1";
-const SOURCE_STORE = "openexile.craft.source.v1";
-const RECORD_STORE = "openexile.craft.records.v1";
 const PLAN_STORE = "openexile.craft.plan.v1";
 const shipped = shippedSources(weightsFile as { sources?: Partial<WeightSource>[] });
-
-interface Saved {
-  className: string;
-  base: string;
-  ilvl: number;
-  item: StoredItem | null;
-  wants: Want[];
-}
 
 const data = shallowRef<CraftData | null>(null);
 const loadError = ref("");

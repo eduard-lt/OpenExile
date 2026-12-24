@@ -77,4 +77,14 @@ was checked in a browser with made-up data. Not tested on Windows or with a real
    copy the setup again.
 6. In a browser, open http://127.0.0.1:39217/mcp: it must not show your builds (you get
    "Missing or wrong token" or "Only POST").
-7. Turn the switch off: the AI app can no longer connect.
+7. The rest of the app (after an update, restart the AI app so it sees the new tools):
+   - "Which mechanics does OpenExile know?" It should list 18.
+   - "Trial of Chaos offers me Volatile Fiends, Random Projectiles and Chaotic Monsters, I play
+     melee. Which one?" It should give the same order as the Trial of Chaos tab.
+   - Fill in the Temple planner (or press F2 on the Temple Console), then "What should I build
+     next in my Temple?" The move should match the planner's.
+   - Copy an item with Ctrl+Alt+C, paste it to the AI and ask for the best next craft for a
+     modifier you want.
+   - "What is a Divine Orb worth?" It should say how old the price is, or tell you to open
+     Mechanics, Bosses and Keys first. It must not download prices itself.
+8. Turn the switch off: the AI app can no longer connect.

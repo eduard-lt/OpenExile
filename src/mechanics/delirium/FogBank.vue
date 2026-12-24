@@ -4,9 +4,8 @@
 import { computed, ref, watch } from "vue";
 import ConfirmButton from "../../ui/ConfirmButton.vue";
 import Group from "../../ui/Group.vue";
-import { advice, CAP, clamp, FULL, log, mapsDone, mapsTo, now, restore, START, type Readings } from "./fog.ts";
+import { advice, CAP, clamp, FULL, log, mapsDone, mapsTo, now, restore, START, STORE as store, type Readings } from "./fog.ts";
 
-const store = "openexile.delirium.fog.v1";
 function saved() {
   try {
     return localStorage.getItem(store);
