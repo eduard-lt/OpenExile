@@ -212,6 +212,23 @@ const economyItems = (kind: string) =>
     : sampleCurrency.map(([name, baseId, price, trend, day, week, listed], i) => ({
         id: 1 + i, name, base: null, category: "currency", baseId, icon: `https://web.poecdn.com/c${i}.png`, price, listed, trend: [...trend], changeDay: day, changeWeek: week,
       }));
+/** Lists of their own for the Breach and Delirium tabs; PoE2DB's prices of 2026-12-24, rounded. */
+const mechanicPrices: Record<string, [string, number][]> = {
+  breach: [
+    ["Flesh Catalyst", 6], ["Neural Catalyst", 1.2], ["Carapace Catalyst", 2.2], ["Adaptive Catalyst", 3], ["Reaver Catalyst", 4.1],
+    ["Sibilant Catalyst", 9], ["Skittering Catalyst", 7.5], ["Xoph's Catalyst", 1.4], ["Tul's Catalyst", 1.3], ["Esh's Catalyst", 1.6],
+    ["Uul-Netol's Catalyst", 1.1], ["Chayula's Catalyst", 2.4], ["Breach Splinter", 0.9], ["Breachstone", 310],
+  ],
+  delirium: [
+    ["Diluted Liquid Ire", 0.9], ["Diluted Liquid Guilt", 2.1], ["Diluted Liquid Greed", 4.6], ["Liquid Paranoia", 7], ["Liquid Envy", 15],
+    ["Liquid Disgust", 22], ["Liquid Despair", 64], ["Concentrated Liquid Fear", 225], ["Concentrated Liquid Suffering", 631],
+    ["Concentrated Liquid Isolation", 1704], ["Potent Liquid Melancholy", 16.4], ["Potent Liquid Ferocity", 9], ["Simulacrum", 290],
+  ],
+};
+const mechanicItems = (category: string) =>
+  mechanicPrices[category]?.map(([name, price], i) => ({
+    id: 500 + i, name, base: null, category, baseId: null, icon: null, price, listed: 100, trend: [], changeDay: null, changeWeek: null,
+  }));
 const economyHistory = (id: number) => {
   const item = [...economyItems("currency"), ...economyItems("unique")].find((i) => i.id === id);
   const base = item?.price ?? 100;
@@ -299,13 +316,14 @@ mockIPC(
           { kind: "currency", id: "runes", label: "Runes", icon: "https://web.poecdn.com/k3.png" },
           { kind: "currency", id: "essences", label: "Essences", icon: "https://web.poecdn.com/k4.png" },
           { kind: "currency", id: "breach", label: "Breach", icon: null },
+          { kind: "currency", id: "delirium", label: "Delirium", icon: null },
           { kind: "unique", id: "accessory", label: "Accessories", icon: "https://web.poecdn.com/k5.png" },
           { kind: "unique", id: "armour", label: "Armour", icon: "https://web.poecdn.com/k6.png" },
           { kind: "unique", id: "weapon", label: "Weapons", icon: null },
         ]);
       case "economy_list":
         if (empty) throw "No prices yet: could not reach poe2scout (offline).";
-        return fetched(economyItems(String(a.kind)));
+        return fetched(mechanicItems(String(a.category)) ?? economyItems(String(a.kind)));
       case "ritual_watch":
         return {
           league: "Conquerors of Wraeclast", unit: "ex", divine: 412, highlightAbove: 412, fetchedAt: Math.floor(Date.now() / 1000) - 240, note: null,

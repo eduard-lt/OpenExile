@@ -14,5 +14,7 @@ node design/penpot/mechanics-layout.mjs mechanics-layout.penpot
 `conquerors.mjs` draws the Conquerors of Wraeclast tab the same way, with the army picker's own
 answers.
 
+`breach-delirium.mjs` draws the Breach and Delirium tabs, with sample prices.
+
 Import the file at design.penpot.app: Dashboard, project menu, Import Penpot files. The boards
 use Source Sans, because Penpot has no Segoe UI.

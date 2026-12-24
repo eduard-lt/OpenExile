@@ -171,6 +171,8 @@ shell; the ivory label carries selection and the one primary action per view.
   hue in `src/mechanics/list.ts`, used for its own drawings and the ground behind them, so a
   player finds it at a glance. Never for text, buttons or states. Every hue is at least
   3.6:1 on its ground.
+- **Shard colours only in the Delirium picture** (proposal, 2026-12-24): purple, orange and red
+  copy the game's own shards, always with the words beside them.
 - **Rarity colours only on items.** They copy the game's convention so players read items at
   a glance; never use them for UI state.
 - Contrast (checked): `text` on `wood-1` 14.6:1, `text-2` 7.7:1, `text-3` 5.3:1 (4.95:1 on

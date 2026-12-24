@@ -57,14 +57,8 @@ export const mechanics: Mechanic[] = [
     line: "Blow up a dig site in the right order",
   },
   {
-    id: "breach", name: "Breach", shelf: "encounters", colour: "#b08ac9",
+    id: "breach", name: "Breach", shelf: "encounters", colour: "#b08ac9", tool: "Wombgifts",
     line: "Kill fast enough to fill the bar",
-    picture: [
-      { glyph: "breach", name: "Touch the hand", text: "The ring opens" },
-      { glyph: "bar", name: "Fill the bar", text: "Kill fast, up to 100%" },
-      { glyph: "crown", name: "Rares appear", text: "Sometimes Vruun too" },
-      { glyph: "tree", name: "Genesis Tree", text: "Turn Wombgifts into items" },
-    ],
     steps: [
       "Clear the edge of the ring first, then the centre.",
       "Spend Hiveblood before you reach the cap.",
@@ -74,26 +68,27 @@ export const mechanics: Mechanic[] = [
     numbers: [["100k", "Hiveblood cap"], ["300", "Splinters for a Revelatory Wombgift"], ["+1", "Breach for each Breach Tablet"]],
     leads: ["Breachstone", "Hive Fortress", "Tul and Esh", "Xesht"],
     prices: /breach/i,
+    doubts: [
+      "The levels to look for, and how many passives a Wombgift opens, come from one guide. The level for caster belts is our guess.",
+      "One guide says Catalysts grow only on the Genesis Tree, another that monsters drop them too.",
+    ],
   },
   {
-    id: "delirium", name: "Delirium", shelf: "encounters", colour: "#b9b4ab",
+    id: "delirium", name: "Delirium", shelf: "encounters", colour: "#b9b4ab", tool: "Emotions",
     line: "Outrun the fog to the map boss",
-    picture: [
-      { glyph: "delirium", name: "Mirror", text: "Walk through to start" },
-      { glyph: "fog", name: "Fog", text: "Leave it and it ends" },
-      { glyph: "monster", name: "Further in", text: "Harder, and better loot" },
-      { glyph: "bosses", name: "Map boss", text: "Kill it inside the fog" },
-    ],
     steps: [
       "Keep moving, and choose open maps.",
       "Kill the map boss in the fog: it can leave fog on nearby maps.",
       "Raise that fog bank with cheap maps.",
       "Save your best Waystones for 200%.",
     ],
-    numbers: [["4 to 5 s", "outside the fog ends it"], ["300", "Splinters for a Simulacrum"], ["3 = 1", "equal Emotions make the next grade"]],
+    numbers: [["75+", "map level where Splinters drop"], ["300", "Splinters for a Simulacrum"], ["3 = 1", "equal Emotions make the next grade"]],
     leads: ["Simulacrum", "Raven's Reflection", "Tangmazu"],
     prices: /delirium/i,
-    doubts: ["Guides disagree on the Atlas points from Tangmazu: 3 or 2."],
+    doubts: [
+      "Guides disagree on the Atlas points from Tangmazu: 3 or 2.",
+      "What thickens a fog bank: one guide says every Rare and Unique you kill, another every finished map.",
+    ],
   },
   {
     id: "ritual", name: "Ritual", shelf: "encounters", colour: "#b9637a", tool: "Prices",

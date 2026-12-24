@@ -31,7 +31,9 @@ import CraftPage from "./pages/CraftPage.vue";
 import RitualPage from "./pages/RitualPage.vue";
 import SkillTreePage from "./pages/SkillTreePage.vue";
 import BuildPage from "./pages/BuildPage.vue";
+import BreachPage from "./mechanics/BreachPage.vue";
 import ConquerorsPage from "./mechanics/ConquerorsPage.vue";
+import DeliriumPage from "./mechanics/DeliriumPage.vue";
 import ChaosPage from "./mechanics/ChaosPage.vue";
 import ExpeditionPage from "./mechanics/ExpeditionPage.vue";
 import SekhemasPage from "./mechanics/SekhemasPage.vue";
@@ -226,6 +228,8 @@ onMounted(async () => {
         :check-key="settings.hotkeys.runeshapePrices || settings.hotkeys.tradeSearch"
         @navigate="page = $event"
       />
+      <BreachPage v-else-if="openMechanic === 'breach'" @navigate="page = $event" />
+      <DeliriumPage v-else-if="openMechanic === 'delirium'" @navigate="page = $event" />
       <ConquerorsPage v-else-if="openMechanic === 'conquerors'" @navigate="page = $event" />
       <ChaosPage v-else-if="openMechanic === 'chaos'" @navigate="page = $event" />
       <SekhemasPage v-else-if="openMechanic === 'sekhemas'" @navigate="page = $event" />
