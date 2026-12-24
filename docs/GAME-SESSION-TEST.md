@@ -61,6 +61,10 @@ Open **Mechanics, Waystones and Tablets** beside the game.
 - [ ] **Conquerors:** set the enemy in **Army picker** and use its four troops. Did you win, and
       did you have those troops?
 
+- [ ] **Breach:** pick your Wombgift in **Breach**. Are the passives it names on your Genesis Tree?
+- [ ] **Delirium:** does a foggy map on the Atlas show how Delirious it is? Does that go up with
+      every Rare you kill, or only with a finished map? (guides disagree)
+
 ## 6. Trials and bosses, if you run them
 
 - [ ] **Trial of Chaos:** add the three penalties on offer. Is the first one the one you would
@@ -77,4 +81,5 @@ Note the date, the patch, and what was wrong. A line per problem is enough.
 
 More detail on each part: [check key](SMART-KEY-TEST.md), [Mechanics](MECHANICS-TEST.md),
 [Expedition](EXPEDITION-TEST.md), [Waystones and Tablets](WAYSTONES-TEST.md),
-[Conquerors](CONQUERORS-TEST.md), [Trials](TRIALS-TEST.md).
+[Conquerors](CONQUERORS-TEST.md), [Trials](TRIALS-TEST.md),
+[Breach and Delirium](BREACH-DELIRIUM-TEST.md).
