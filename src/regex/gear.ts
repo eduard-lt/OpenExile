@@ -64,7 +64,7 @@ export const GEAR_STATS: GearStat[] = [
   },
   { id: "attackSpeed", label: "Attack Speed", group: "Damage", lines: ["#% increased Attack Speed"], minimum: true },
   { id: "castSpeed", label: "Cast Speed", group: "Damage", lines: ["#% increased Cast Speed"], campaign: true, minimum: true },
-  { id: "critChance", label: "Critical Hit Chance", group: "Damage", lines: ["#% increased Critical Hit Chance", "+#% to Critical Hit Chance"] },
+  { id: "critChance", label: "Critical Hit Chance", group: "Damage", lines: ["#% increased Critical Hit Chance"] },
 
   { id: "rarity", label: "Rarity of Items found", group: "Other", lines: ["#% increased Rarity of Items found"], minimum: true },
 ];

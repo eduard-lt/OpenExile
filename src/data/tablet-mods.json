@@ -1,6 +1,6 @@
 {
   "notice": "Game data belongs to Grinding Gear Games and is not covered by OpenExile's GPL-3.0 license. Extracted by RePoE (https://github.com/repoe-fork/repoe, code under MIT).",
-  "source": "https://repoe-fork.github.io/poe2/ (game version 0.5.5.10)",
+  "source": "https://repoe-fork.github.io/poe2/ (game version 1.0.1.2.2)",
   "bases": [
     "Abyss Tablet",
     "Breach Tablet",
@@ -332,7 +332,7 @@
         "of Undertaking"
       ],
       "effects": [
-        "Map has # additional random Modifiers"
+        "Map has # additional random Modifier"
       ],
       "bonuses": []
     },
@@ -656,7 +656,7 @@
         "of Preservation"
       ],
       "effects": [
-        "Expeditions contain # Additional Bosses encased in ice in Map"
+        "Expeditions contain # Additional Boss encased in ice in Map"
       ],
       "bonuses": []
     },
