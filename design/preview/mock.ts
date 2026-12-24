@@ -212,6 +212,13 @@ const economyItems = (kind: string) =>
     : sampleCurrency.map(([name, baseId, price, trend, day, week, listed], i) => ({
         id: 1 + i, name, base: null, category: "currency", baseId, icon: `https://web.poecdn.com/c${i}.png`, price, listed, trend: [...trend], changeDay: day, changeWeek: week,
       }));
+// Boss keys and a few boss drops, for the Bosses and Keys tab.
+const bossItems = Object.entries({
+  "Ancient Crisis Fragment": 450, "Faded Crisis Fragment": 380, "Weathered Crisis Fragment": 520, "Origin Spark": 700, "Origin Cradle": 640,
+  "Sevira's First Signet": 1038, "Sevira's Second Signet": 1260, "Sevira's Third Signet": 1100, "Cowardly Fate": 120, "Deadly Fate": 90, "Victorious Fate": 140,
+  "Breachlord Sac": 1747, "Raven's Reflection": 1574, "An Audience with the King": 455, "Call of the Shadows": 95, "Kulemak's Invitation": 1347,
+  "Sacred Flame": 5200, "The Adorned": 3900, "Split Personality": 2100, "Controlled Metamorphosis": 1450, Periphery: 990, Pragmatism: 800,
+}).map(([name, price], i) => ({ id: 200 + i, name, base: null, category: "fragments", price, icon: null }));
 const economyHistory = (id: number) => {
   const item = [...economyItems("currency"), ...economyItems("unique")].find((i) => i.id === id);
   const base = item?.price ?? 100;
@@ -354,7 +361,7 @@ mockIPC(
       }
       case "economy_search": {
         const words = String(a.query).toLowerCase().split(/\s+/).filter(Boolean);
-        const all = [...economyItems("currency"), ...economyItems("unique")];
+        const all = [...economyItems("currency"), ...economyItems("unique"), ...bossItems];
         return fetched(
           all
             .filter((i) => words.length && words.every((w) => `${i.name} ${i.base ?? ""}`.toLowerCase().includes(w)))

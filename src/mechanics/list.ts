@@ -314,29 +314,41 @@ export const mechanics: Mechanic[] = [
     ],
   },
   {
+    // MastersPage.vue draws the picture and brings the tool.
     id: "masters", name: "Atlas Masters", shelf: "atlas", colour: "#a9a6d0",
-    line: "One Master at a time, free to switch",
-    picture: [
-      { glyph: "map", name: "Pick a goal", text: "What do you farm?" },
-      { glyph: "waystones", name: "Doryani", text: "Stronger Waystones, denser maps" },
-      { glyph: "monster", name: "Hilda", text: "Harder monsters, bigger rewards" },
-      { glyph: "strongboxes", name: "Jado", text: "Uniques and Strongboxes" },
+    line: "One Master at a time, free to switch", tool: "Goal picker",
+    steps: [
+      "Meet all three: each is good at something else.",
+      "Their four tasks open four rows. Each gives a point to spend in any open row.",
+      "Set all three up once, then switch before a map. It costs nothing.",
     ],
-    steps: ["Start with Doryani: a good general choice.", "Switch whenever your goal changes: it costs nothing.", "Fill all four passives of the Master you use."],
-    numbers: [["4", "passives active"], ["12", "to choose from, each Master"]],
+    numbers: [["4", "options active, any rows"], ["36", "options, 12 for each Master"], ["0", "cost to switch or change them"]],
+    doubts: [
+      "Options are from the game's data and patch notes. Which to take is our choice from four guides.",
+      "The Waystone tiers for Hilda's beasts come from one guide. No option adds Expeditions.",
+    ],
   },
   {
+    // BossesPage.vue brings the tool and the drops.
     id: "bosses", name: "Bosses and Keys", shelf: "atlas", colour: "#b98f86",
-    line: "Which key opens which fight",
+    line: "Which key opens which fight", tool: "Key checklist",
     picture: [
       { glyph: "map", name: "Farm", text: "Each boss has its own source" },
-      { glyph: "key", name: "Key", text: "Use it or sell it" },
-      { glyph: "bosses", name: "Boss", text: "Gives Atlas points" },
-      { glyph: "coin", name: "Loot", text: "What the boss drops" },
+      { glyph: "key", name: "Key", text: "Use it, or sell it" },
+      { glyph: "bosses", name: "Boss", text: "The quest version comes first" },
+      { glyph: "coin", name: "Loot", text: "Uniques nothing else drops" },
     ],
-    steps: ["Check the price of a key before you use it.", "Get the Atlas points from every league boss.", "Three Crisis Fragments open the Arbiter of Ash."],
-    numbers: [["3", "Atlas points from most league bosses"], ["6", "from the Aberration"], ["T15", "maps for the Citadels"]],
-    prices: /fragment|vault/i,
+    steps: [
+      "Follow each quest first: it hands you a key to an easier version of the boss.",
+      "After that, every fight costs a key and the boss is harder.",
+      "Look at the price before you use a key: selling it can pay more.",
+      "League bosses also give points for their part of the Atlas tree.",
+    ],
+    numbers: [["3", "Atlas points from a league boss"], ["6", "from the Aberration"], ["T15", "Waystone for a Citadel"]],
+    doubts: [
+      "Which castle drops which Signet after the quest comes from two player sites.",
+      "How often a boss drops each unique is not published.",
+    ],
   },
 ];
 

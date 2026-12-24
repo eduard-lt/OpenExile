@@ -69,6 +69,10 @@ Open **Mechanics, Waystones and Tablets** beside the game.
       Tradition's Demand really? (guides disagree)
 - [ ] **Trial of the Sekhemas:** does All-Seeing Eye show what the Smokes hide? (only one guide
       says so)
+- [ ] **Bosses and Keys:** tick the pieces you own. Do the names and the places to use them match
+      the game? After the quest, which castle drops which of Sevira's Signets? (two sites only)
+- [ ] **Atlas Masters:** pick what you farm. Can you take the four options it shows, also when two
+      are in the same row?
 - [ ] **Delirium:** how many Atlas points does Tangmazu give? (2 or 3)
 
 ## Result
@@ -77,4 +81,5 @@ Note the date, the patch, and what was wrong. A line per problem is enough.
 
 More detail on each part: [check key](SMART-KEY-TEST.md), [Mechanics](MECHANICS-TEST.md),
 [Expedition](EXPEDITION-TEST.md), [Waystones and Tablets](WAYSTONES-TEST.md),
-[Conquerors](CONQUERORS-TEST.md), [Trials](TRIALS-TEST.md).
+[Conquerors](CONQUERORS-TEST.md), [Trials](TRIALS-TEST.md),
+[Bosses and Keys](BOSSES-TEST.md), [Atlas Masters](MASTERS-TEST.md).

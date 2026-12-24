@@ -31,9 +31,11 @@ import CraftPage from "./pages/CraftPage.vue";
 import RitualPage from "./pages/RitualPage.vue";
 import SkillTreePage from "./pages/SkillTreePage.vue";
 import BuildPage from "./pages/BuildPage.vue";
+import BossesPage from "./mechanics/BossesPage.vue";
 import ConquerorsPage from "./mechanics/ConquerorsPage.vue";
 import ChaosPage from "./mechanics/ChaosPage.vue";
 import ExpeditionPage from "./mechanics/ExpeditionPage.vue";
+import MastersPage from "./mechanics/MastersPage.vue";
 import SekhemasPage from "./mechanics/SekhemasPage.vue";
 import BuildLabPage from "./pages/BuildLabPage.vue";
 import AppShell, { type NavGroup } from "./ui/AppShell.vue";
@@ -229,6 +231,8 @@ onMounted(async () => {
       <ConquerorsPage v-else-if="openMechanic === 'conquerors'" @navigate="page = $event" />
       <ChaosPage v-else-if="openMechanic === 'chaos'" @navigate="page = $event" />
       <SekhemasPage v-else-if="openMechanic === 'sekhemas'" @navigate="page = $event" />
+      <MastersPage v-else-if="openMechanic === 'masters'" @navigate="page = $event" />
+      <BossesPage v-else-if="openMechanic === 'bosses'" @navigate="page = $event" />
       <MechanicPage
         v-else-if="openMechanic"
         :id="openMechanic"
