@@ -23,6 +23,9 @@ import EconomyPage from "./pages/EconomyPage.vue";
 import ExchangePage from "./pages/ExchangePage.vue";
 import MyListingsPage from "./pages/MyListingsPage.vue";
 import TemplePage from "./pages/TemplePage.vue";
+import MechanicPage from "./mechanics/MechanicPage.vue";
+import MechanicsPage from "./mechanics/MechanicsPage.vue";
+import { mechanicOfPage } from "./mechanics/list.ts";
 import CraftPage from "./pages/CraftPage.vue";
 import RitualPage from "./pages/RitualPage.vue";
 import SkillTreePage from "./pages/SkillTreePage.vue";
@@ -39,10 +42,17 @@ const searchIcons: Record<string, IconName> = {
 };
 
 // To add a page: add it to a group here and to the template below. Groups follow what a
-// player is doing: trading, planning a build, running league mechanics, writing in-game
+// player is doing: trading, planning a build, writing in-game
 // search text, quick helpers while playing, then the app's own pages.
 const groups: NavGroup[] = [
-  { title: "", pages: [{ id: "start", name: "Start", icon: "home" }] },
+  {
+    title: "",
+    pages: [
+      { id: "start", name: "Start", icon: "home" },
+      // One entry for all of them: each mechanic is a tab inside (src/mechanics/list.ts).
+      { id: "mechanics", name: "Mechanics", icon: "tiles" },
+    ],
+  },
   {
     title: "Trade",
     pages: [
@@ -59,13 +69,6 @@ const groups: NavGroup[] = [
       { id: "skilltree", name: "Skill tree", icon: "tree" },
       { id: "build", name: "Build tracker", icon: "guide" },
       { id: "craft", name: "Crafting", icon: "craft" },
-    ],
-  },
-  {
-    title: "League mechanics",
-    pages: [
-      { id: "temple", name: "Temple planner", icon: "temple" },
-      { id: "ritual", name: "Ritual", icon: "ritual" },
     ],
   },
   {
@@ -98,6 +101,7 @@ const groups: NavGroup[] = [
 ];
 
 const page = ref("start");
+const openMechanic = computed(() => mechanicOfPage(page.value));
 const searchItem = computed(() => searchItems.find((item) => item.id === page.value));
 
 const status = ref<Status>();
@@ -204,9 +208,17 @@ onMounted(async () => {
         @save="patch({ trade: $event })"
       />
       <BuildPage v-else-if="page === 'build'" />
-      <TemplePage v-else-if="page === 'temple'" />
       <CraftPage v-else-if="page === 'craft'" />
-      <RitualPage v-else-if="page === 'ritual'" :settings="settings" @save="patch({ ritual: $event })" />
+      <MechanicsPage v-else-if="page === 'mechanics'" @navigate="page = $event" />
+      <RitualPage
+        v-else-if="openMechanic === 'ritual'"
+        :settings="settings"
+        @save="patch({ ritual: $event })"
+        @navigate="page = $event"
+      />
+      <MechanicPage v-else-if="openMechanic" :id="openMechanic" :key="openMechanic" @navigate="page = $event">
+        <template v-if="openMechanic === 'temple'" #tool><TemplePage /></template>
+      </MechanicPage>
       <BuildLabPage v-else-if="page === 'lab'" :settings="settings" @navigate="page = $event" @save-ai="patch({ ai: $event })" />
       <SkillTreePage v-else-if="page === 'skilltree'" :settings="settings" @save="patch({ planner: $event })" />
       <FavoritesPage

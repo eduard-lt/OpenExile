@@ -20,11 +20,16 @@ export interface NavGroup {
 const props = defineProps<{ groups: NavGroup[]; current: string; version: string }>();
 const emit = defineEmits<{ navigate: [id: string] }>();
 
+/** A page inside another, such as "mechanics/temple", keeps its parent marked in the rail. */
+function isCurrent(id: string) {
+  return props.current === id || props.current.startsWith(`${id}/`);
+}
+
 const menuOpen = ref(false);
 const menuButton = ref<HTMLButtonElement>();
 const content = ref<HTMLElement>();
 const currentPage = computed(() =>
-  props.groups.flatMap((group) => group.pages).find((page) => page.id === props.current),
+  props.groups.flatMap((group) => group.pages).find((page) => isCurrent(page.id)),
 );
 
 // Groups fold shut when their title is clicked, and stay that way on the next start. The
@@ -46,7 +51,7 @@ function isOpen(group: NavGroup) {
   return (
     !group.title ||
     !folded.value.has(group.title) ||
-    group.pages.some((page) => page.id === props.current)
+    group.pages.some((page) => isCurrent(page.id))
   );
 }
 
@@ -114,7 +119,7 @@ function closeMenu(event: KeyboardEvent) {
             class="nav-fold"
             :aria-expanded="isOpen(group)"
             :aria-controls="listId(group)"
-            :disabled="isOpen(group) && group.pages.some((page) => page.id === current)"
+            :disabled="isOpen(group) && group.pages.some((page) => isCurrent(page.id))"
             @click="toggle(group)"
           >
             <span>{{ group.title }}</span>
@@ -126,7 +131,7 @@ function closeMenu(event: KeyboardEvent) {
             <button
               type="button"
               class="nav-item"
-              :aria-current="current === page.id ? 'page' : undefined"
+              :aria-current="isCurrent(page.id) ? 'page' : undefined"
               @click="go(page.id)"
             >
               <Icon :name="page.icon" />

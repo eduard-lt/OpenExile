@@ -2,7 +2,8 @@
 // Temple Console planner (roadmap part 4a). The player copies the board and the Room Cards
 // in hand from the game by hand; plain rules rank where each card should go. Nothing is
 // read from the game or the screen, and nothing is placed in the game. A guide teaches
-// the temple and the rush to Atziri, step by step.
+// the temple and the rush to Atziri, step by step. Shown as the tool of the Temple tab
+// (src/mechanics/MechanicPage.vue).
 import { computed, reactive, ref, watch, toRaw } from "vue";
 import {
   bestSpots,
@@ -52,7 +53,6 @@ import {
 import { CAPACITY, MEDALLIONS, useOnRoom, restoreDrops, roomTargetError, type Drop, type Medal } from "../temple/medallions.ts";
 import Group from "../ui/Group.vue";
 import Icon from "../ui/Icon.vue";
-import PageHeader from "../ui/PageHeader.vue";
 
 import Toggle from "../ui/Toggle.vue";
 import RoomGuide from "./temple/RoomGuide.vue";
@@ -658,16 +658,17 @@ const info = computed(() => {
 
 <template>
   <div class="temple" @keydown.esc="closeMedal(); selectedCard = null; unpin()">
-    <PageHeader title="Temple planner">
-      Copy your layout, plan your hand or place an Architect reward.
-      <template #actions>
+    <header class="planner-head">
+      <h2>Temple planner</h2>
+      <p class="muted">Copy your layout, plan your hand or place an Architect reward.</p>
+      <div class="planner-actions">
         <button class="btn btn-sm" :disabled="!history.length" @click="undo">Undo</button>
         <button type="button" class="btn btn-sm" :aria-pressed="guide.open" @click="guide.open = !guide.open">
           <Icon name="book" /> {{ guide.open ? "Hide guide" : "Guide" }}
         </button>
         <button type="button" class="btn btn-sm" @click="resetBoard"><Icon name="trash" /> New board</button>
-      </template>
-    </PageHeader>
+      </div>
+    </header>
 
     <TempleGuide
       v-if="guide.open"
@@ -1063,6 +1064,27 @@ const info = computed(() => {
   --wing-power: #67aba1;
   --wing-special: #a99f8c;
   --wing-path: var(--grain-strong);
+}
+.planner-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  margin-bottom: var(--s3);
+}
+.planner-head h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.planner-head p {
+  margin: 0;
+}
+.planner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-left: auto;
 }
 .work {
   display:grid;
