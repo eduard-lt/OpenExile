@@ -9,6 +9,8 @@ npm install --no-save @penpot/library
 node design/penpot/mechanics-layout.mjs mechanics-layout.penpot
 ```
 
+`waystones.mjs` draws the Waystones and Tablets tab the same way.
+
 `conquerors.mjs` draws the Conquerors of Wraeclast tab the same way, with the army picker's own
 answers.
 

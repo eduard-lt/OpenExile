@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import tabletData from "../../data/tablet-mods.json" with { type: "json" };
 import { added, matching, MODIFIER_COUNTS, opensAt, preset, PRESETS, rangeText, revives, slots, TABLETS, used, type Plan } from "./plan.ts";
 
 const plan = (change: Partial<Plan>): Plan => ({ modifiers: 6, tablets: [], city: false, doryani: false, ...change });
@@ -51,4 +52,9 @@ test("a goal fits its own slots and stays marked until the plan changes", () => 
     assert.equal(matching(goal, "abyss"), id);
     assert.equal(matching({ ...goal, modifiers: 1 }, "abyss"), undefined);
   }
+});
+
+test("the planner has the same Tablets as the game data", () => {
+  const names = TABLETS.map(({ name }) => `${name} Tablet`).sort();
+  assert.deepEqual(names, [...tabletData.bases].sort());
 });

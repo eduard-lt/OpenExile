@@ -30,6 +30,7 @@ player guides for patch 1.0 to 1.0.1, so the most useful test is what is wrong i
       frames items in the game.
 - [ ] **Expedition:** see [EXPEDITION-TEST.md](EXPEDITION-TEST.md).
 - [ ] **Conquerors of Wraeclast:** see [CONQUERORS-TEST.md](CONQUERORS-TEST.md).
+- [ ] **Waystones and Tablets:** see [WAYSTONES-TEST.md](WAYSTONES-TEST.md).
 - [ ] **Trials:** see [TRIALS-TEST.md](TRIALS-TEST.md).
 
 ## 4. Against the game
