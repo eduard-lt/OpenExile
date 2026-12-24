@@ -8,7 +8,9 @@ import {
   bestOption,
   cannotUse,
   met,
+  outcomes,
   reveal,
+  revealChance,
   revealOptions,
   seeded,
   type Action,
@@ -35,6 +37,11 @@ export interface StepResult {
 
 export interface PlanResult {
   tries: number;
+  /**
+   * A bone in the plan could give a wanted modifier, but no source says how often. The
+   * numbers below then rest on a guess and must not be shown as odds.
+   */
+  unknown: boolean;
   /** Share of tries that end with every want met. */
   success: number;
   /** Share of tries that end with at least as many wants met as at the start. */
@@ -59,6 +66,15 @@ function use(ctx: Context, item: CraftItem, action: Action, wants: Want[], rng: 
   return revealBest(ctx, next, wants, action.omens?.includes("abyssalEchoes") ?? false, rng);
 }
 
+/** Whether one use may reveal a wanted modifier with a chance nobody knows. */
+function guesses(ctx: Context, item: CraftItem, action: Action, wants: Want[]): boolean {
+  if (action.currency !== "desecrate") return false;
+  const out = outcomes(ctx, item, action) ?? [];
+  return out.some(
+    ({ item: it }) => revealChance(ctx, it, (next) => met(ctx, next, wants) > met(ctx, it, wants)) === null,
+  );
+}
+
 export function runPlan(
   ctx: Context,
   start: CraftItem,
@@ -72,6 +88,7 @@ export function runPlan(
   const blocked = steps.map(() => 0);
   let success = 0;
   let noWorse = 0;
+  let unknown = false;
   const startMet = met(ctx, start, wants);
   const examples: CraftItem[] = [];
   for (let t = 0; t < tries; t++) {
@@ -84,6 +101,7 @@ export function runPlan(
           if (k === 0) blocked[n]++;
           break;
         }
+        unknown ||= guesses(ctx, item, step.action, wants);
         item = use(ctx, item, step.action, wants, rng);
         uses[n]++;
         const now = met(ctx, item, wants);
@@ -100,6 +118,7 @@ export function runPlan(
   }
   return {
     tries,
+    unknown,
     success: success / tries,
     noWorse: noWorse / tries,
     steps: steps.map((_, n) => ({ uses: uses[n] / tries, blocked: blocked[n] / tries })),

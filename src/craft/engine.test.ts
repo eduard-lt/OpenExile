@@ -10,11 +10,14 @@ import {
   newItem,
   odds,
   outcomes,
+  revealOptions,
   seeded,
+  type Action,
   type CraftData,
   type CraftItem,
   type Want,
 } from "./engine.ts";
+import type { OmenId } from "./rules.ts";
 
 const data = craftData as CraftData;
 const cls = "Body Armours";
@@ -125,7 +128,7 @@ test("essence: magic to rare with the chosen modifier; Perfect swaps one on a ra
 });
 
 test("bone: adds one hidden desecrated modifier, revealed from three options", async () => {
-  const { revealOptions, reveal } = await import("./engine.ts");
+  const { reveal } = await import("./engine.ts");
   const rng = seeded(9);
   const ringCtx = makeContext(data, "Rings", data.classes.find((c) => c.name === "Rings")!.bases.at(-1)!.name);
   let item = apply(ringCtx, newItem("Rings", ringCtx.data.classes.find((c) => c.name === "Rings")!.bases.at(-1)!.name, 82), { currency: "alchemy" }, rng);
@@ -142,4 +145,75 @@ test("bone: adds one hidden desecrated modifier, revealed from three options", a
   const light = outcomes(ringCtx, item, { currency: "annul", omens: ["light"] })!;
   assert.ok(light.every((o) => !o.item.mods.some((m) => m.desecrated)));
   assert.match(cannotUse(ringCtx, { ...item, ilvl: 70 }, { currency: "desecrate", grade: "gnawed" }) ?? "", /already|64/);
+});
+
+const rareOf = (className: string, ilvl: number) => {
+  const name = data.classes.find((c) => c.name === className)!.bases.at(-1)!.name;
+  return { ctx: makeContext(data, className, name), item: { ...newItem(className, name, ilvl), rarity: "rare" as const } };
+};
+const bone = (...omens: OmenId[]): Action => ({ currency: "desecrate", grade: "preserved", omens });
+
+test("bone: the lords' Omens are refused on armour and where the lord has nothing", () => {
+  for (const name of ["Body Armours", "Boots", "Tower Shields", "Foci", "Quivers", "Jewels"]) {
+    const { ctx, item } = rareOf(name, 82);
+    assert.equal(cannotUse(ctx, item, bone()), null, name);
+    for (const omen of ["blackblooded", "liege", "sovereign"] as OmenId[]) {
+      assert.match(cannotUse(ctx, item, bone(omen)) ?? "", /weapons and jewellery/, name);
+    }
+  }
+  const ring = rareOf("Rings", 82);
+  assert.equal(cannotUse(ring.ctx, ring.item, bone("liege")), null);
+  assert.match(cannotUse(ring.ctx, { ...ring.item, ilvl: 64 }, bone("liege")) ?? "", /No Amanamu modifier/);
+  const sceptre = rareOf("Sceptres", 82);
+  assert.match(cannotUse(sceptre.ctx, sceptre.item, bone("liege")) ?? "", /No Amanamu modifier/);
+  const charm = rareOf("Charms", 82);
+  assert.match(cannotUse(charm.ctx, charm.item, bone()) ?? "", /No bone/);
+});
+
+test("bone: ordinary modifiers are among the three options", () => {
+  const { ctx, item } = rareOf("Boots", 82);
+  const rng = seeded(4);
+  // The lords have no armour prefixes, so a prefix is always an ordinary one.
+  const prefix = apply(ctx, item, bone("sinistralNecromancy"), rng);
+  const options = revealOptions(ctx, prefix, rng);
+  assert.equal(options.length, 3);
+  assert.ok(options.every((m) => ctx.pool.includes(m) && data.mods[m].kind === "prefix"));
+  const suffix = apply(ctx, item, bone("dextralNecromancy"), rng);
+  const seen = new Set(Array.from({ length: 300 }, () => revealOptions(ctx, suffix, rng)).flat());
+  assert.ok([...seen].some((m) => ctx.pool.includes(m)));
+  assert.ok([...seen].some((m) => ctx.desecrated.includes(m)));
+  // Below the lords' item level a bone still works.
+  const low = apply(ctx, { ...item, ilvl: 40 }, bone(), rng);
+  assert.equal(revealOptions(ctx, low, rng).length, 3);
+  // A lord's Omen always brings one of that lord's.
+  const ring = rareOf("Rings", 82);
+  const forced = apply(ring.ctx, ring.item, bone("liege"), rng);
+  for (let n = 0; n < 50; n++) {
+    assert.ok(revealOptions(ring.ctx, forced, rng).some((m) => data.mods[m].lord === "Amanamu"));
+  }
+});
+
+test("bone: the gain is not known unless it is certain or impossible", () => {
+  const boots = rareOf("Boots", 82);
+  const speed: Want[] = [{ family: "MovementVelocity", kind: "prefix", tier: 99 }];
+  assert.ok(boots.ctx.pool.some((m) => data.mods[m].family === speed[0].family), "family name in the data");
+  assert.equal(odds(boots.ctx, boots.item, bone(), speed)!.better, null);
+  assert.equal(odds(boots.ctx, boots.item, bone("dextralNecromancy"), speed)!.better, 0);
+
+  // One Amanamu prefix on an axe: his Omen and a prefix Omen make it certain.
+  const axe = rareOf("One Hand Axes", 82);
+  const only = axe.ctx.desecrated.find((m) => data.mods[m].lord === "Amanamu" && data.mods[m].kind === "prefix")!;
+  const want: Want[] = [{ family: data.mods[only].family, kind: "prefix", tier: 99 }];
+  assert.equal(odds(axe.ctx, axe.item, bone("liege", "sinistralNecromancy"), want)!.better, 1);
+  assert.equal(odds(axe.ctx, axe.item, bone("sinistralNecromancy"), want)!.better, null);
+});
+
+test("bone: the chance to lose a wanted modifier on a full item is still counted", () => {
+  const { ctx, item } = rareOf("Boots", 82);
+  let full: CraftItem = item;
+  const rng = seeded(8);
+  for (let n = 0; n < 6; n++) full = apply(ctx, full, { currency: "exalt" }, rng);
+  const prefix = data.mods[full.mods.find((m) => data.mods[m.mod].kind === "prefix")!.mod];
+  const o = odds(ctx, full, bone("sinistralNecromancy"), [{ family: prefix.family, kind: "prefix", tier: 99 }])!;
+  assert.ok(Math.abs(o.worse - 1 / 3) < 1e-9);
 });

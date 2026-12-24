@@ -575,9 +575,14 @@ gear. The owner also asked whether LAYA or the optional AI fits here.
   apply.
 - Round 2 (same PR, 2026-12-17): essences (the player picks the modifier the essence
   names, because the essence list is not in RePoE's PoE2 export), Abyssal bones with a
-  hidden desecrated modifier and a reveal of three options (equal chances, no weights
-  known), the Crystallisation, Necromancy, Abyssal Echoes, lord and Light omens, and
+  hidden desecrated modifier and a reveal of three options, the Crystallisation, Necromancy, Abyssal Echoes, lord and Light omens, and
   starting from a real item pasted from an advanced copy (Ctrl+Alt+C).
+- Bones corrected (2026-12-24): the three options also hold the base's ordinary modifiers,
+  so bones work below item level 65 and on armour prefixes, and the lord Omens are refused
+  on anything but weapons and jewellery. No source says how often ordinary and lord
+  modifiers come up, so the simulator gives no odds for what a bone brings: it says "not
+  known", unless a wanted option is certain or impossible, and shows an example draw. A
+  plan with such a bone is not counted. Sources: [ABYSS-TEST.md](ABYSS-TEST.md).
 - Not yet: Divine and Vaal, catalysts, Omen of Putrefaction, essence-only modifiers, and
   multi-step plans ("cheapest way to this item").
 
