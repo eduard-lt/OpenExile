@@ -5,11 +5,12 @@
 import { computed, ref } from "vue";
 import Group from "../ui/Group.vue";
 import Icon from "../ui/Icon.vue";
+import PinButton from "../ui/PinButton.vue";
 import MechanicArt from "./MechanicArt.vue";
 import MechanicStrip from "./MechanicStrip.vue";
 import PicturePath from "./PicturePath.vue";
 import WorthList from "./WorthList.vue";
-import { mechanic, type MechanicId } from "./list.ts";
+import { mechanic, pageOf, type MechanicId } from "./list.ts";
 
 const props = defineProps<{ id: MechanicId; /** The tool may use the whole window, such as the Temple board. */ wideTool?: boolean }>();
 const emit = defineEmits<{ navigate: [page: string] }>();
@@ -47,6 +48,7 @@ function toggle() {
         <h1 tabindex="-1">{{ entry.name }}</h1>
         <p>{{ entry.line }}</p>
       </div>
+      <PinButton :id="pageOf(entry.id)" :name="entry.name" />
     </header>
 
     <section class="part">

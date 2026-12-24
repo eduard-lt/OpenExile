@@ -216,7 +216,7 @@ for anything with behaviour. The gallery shows each one in its states.
 
 | Component | Use it for |
 |---|---|
-| `AppShell` | The main window frame. Add a page to `groups` in `MainWindow.vue`. |
+| `AppShell` | The main window frame. Add a page to `groups` in `MainWindow.vue`. A page with `children` gets a list that opens and closes; pinned children and the open one always show. |
 | `TitleBar` | The main window's own title bar (walnut, never the Windows accent colour), with minimize, maximize and close. Empty parts drag the window. |
 | `AppMark` | The app icon (`src/assets/app-icon/`, master `design/icon/icon-1024.png`), the same artwork as the installer and tray icon. Do not redraw it. |
 | `PageHeader` | Top of every page: title, one or two sentences, actions on the right. |
@@ -230,8 +230,9 @@ for anything with behaviour. The gallery shows each one in its states.
 | `Notice`, `EmptyState` | App state messages; what an empty list will hold and the first step. |
 | `ConfirmButton` | Deleting in two clicks. |
 | `Icon` | Line icons drawn for the app, 16 px grid, 1.5 px stroke. |
+| `PinButton` | Keeping a page in the rail. Outline when off, filled when on; on lists it shows when the row is pointed at or already pinned. |
 | `MechanicPage` (`src/mechanics/`) | Every mechanic tab: strip of mechanics, picture, do this, tool, worth money, patch and doubts. |
-| `MechanicArt` (`src/mechanics/`) | Our own two-tone pictures from `glyphs.ts`, on a 32 px grid. |
+| `MechanicArt` (`src/mechanics/`) | Our own two-tone pictures from `glyphs.ts`, on a 32 px grid. A mechanic's picture is one thing you can name (bomb, hand, wolf), readable at 20 px, never an abstract sign. |
 | `OverlayPanel` | Every window over the game: fixed width, reports its size. |
 | `ItemCard` | A copied item laid out by rarity and blocks (for 0.2 price check). |
 
