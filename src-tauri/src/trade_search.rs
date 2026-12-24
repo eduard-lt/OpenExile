@@ -237,7 +237,8 @@ fn run(handle: &AppHandle) -> Option<Done> {
 
 /// The check key with no item under the mouse: one picture of the game, then the help for
 /// the game window that is open (recognise.rs), or the quick menu when it is none of them
-/// (owner, 2026-12-23). Off the main thread; the overlay must already be hidden. Gives what to run on the main thread.
+/// (owner, 2026-12-23). Off the main thread; the overlay must already be hidden. Gives what
+/// to run on the main thread.
 fn read_menu(handle: &AppHandle) -> Box<dyn FnOnce() + Send> {
     let main = handle.clone();
     let reading = match screen::read_game() {
@@ -349,8 +350,8 @@ fn currency_warning(market: Option<f64>, cheapest: Option<f64>) -> &'static str 
 /// `pinned`: the keep-open key, which opens the price check you can click. The check key
 /// (`pinned` false) prices the hovered item; pressed again on the same item it opens the
 /// price check you can click; with no item under the mouse it reads the open Runeshape or
-/// Ritual Favours menu, or opens the quick menu. Each press sends at most one Ctrl+C and takes at most one picture
-/// (docs/RULES.md). Call on the main thread (the hotkey handler).
+/// Ritual Favours menu, or opens the quick menu. Each press sends at most one Ctrl+C and
+/// takes at most one picture (docs/RULES.md). Call on the main thread (the hotkey handler).
 pub fn on_hotkey(handle: AppHandle, pinned: bool) {
     // Either key again, while the price check you can click is open, closes it: one key
     // opens and closes (owner, 2026-12-17).

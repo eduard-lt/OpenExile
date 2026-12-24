@@ -19,7 +19,7 @@ const now = Date.now();
     <MarketLine v-if="check.currency && check.market" :help="check.market" class="exchange" />
     <p v-if="!check.currency" class="summary">{{ summary(check) }}</p>
     <ListAtLine :check="check" />
-    <p v-if="check.currency && listings.length" class="summary">Trade site: {{ summary(check) }}</p>
+    <p v-if="check.currency && (listings.length || !check.market)" class="summary">Trade site: {{ summary(check) }}</p>
     <ol v-if="listings.length" class="rows" :class="{ sellers }">
       <li v-for="(listing, index) in listings" :key="index" :class="{ first: index === 0 && !check.currency }">
         <span class="amount">{{ formatAmount(listing) }}</span>

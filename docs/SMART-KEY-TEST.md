@@ -20,6 +20,9 @@ Save a search on the Waystones page with one avoided and one wanted modifier fir
 - [ ] An unidentified waystone: **Check it**, never **Fits**.
 - [ ] Any **Check it** with "Could not match": note the line. It means the app reads that
       modifier differently from the game, and I need the exact text.
+- [ ] A waystone with a desecrated modifier: it is judged like the others, or says
+      **Check it**.
+- [ ] A tablet with "2 additional" of something you want: **Fits**.
 - [ ] The same with a tablet and a relic. With no saved search of that kind, one line says
       where to make one.
 
@@ -30,6 +33,8 @@ Save a search on the Waystones page with one avoided and one wanted modifier fir
 - [ ] Click a search, then Ctrl+V in the stash search box: the search is pasted.
 - [ ] Click a note: it shows over the game. **F2**, click it again: it goes.
 - [ ] **F2** or Esc closes the menu, and the game has the focus at once (move with WASD).
+- [ ] Press **F2** and tap Space (dodge roll) as the menu opens: nothing is picked and the
+      menu stays. The arrow keys, then Enter, still pick.
 - [ ] Press **F2** and switch to another program within a second: no menu pops up there.
 - [ ] Point at an item and press **F2** twenty times on different items. Did the menu ever
       open instead of the price check? That would mean the game answered too slowly.

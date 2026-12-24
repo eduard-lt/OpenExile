@@ -5,7 +5,7 @@
 import relicData from "../data/relic-mods.json" with { type: "json" };
 import tabletData from "../data/tablet-mods.json" with { type: "json" };
 import waystoneData from "../data/waystone-mods.json" with { type: "json" };
-import { parseItem } from "../ui/item-text.ts";
+import { parseItem, type ParsedItem } from "../ui/item-text.ts";
 import type { Preset } from "./presets.ts";
 
 interface Family {
@@ -65,6 +65,55 @@ export function shape(line: string): string {
     .trim();
 }
 
+/**
+ * The shape without plurals. The game writes "1 additional Shrine" and "2 additional
+ * Shrines", while the data has only one of them for some modifiers.
+ */
+function singular(text: string): string {
+  return shape(text)
+    .replace(/(ss|x)es\b/g, "$1")
+    .replace(/([^s\s])s\b/g, "$1");
+}
+
+/** Finds the modifier a line belongs to: by its exact text, else apart from plurals. */
+function matcher(families: Family[]): (text: string) => string | undefined {
+  const exact = new Map<string, string>();
+  /** Undefined when two modifiers differ only in a plural: then only exact text counts. */
+  const loose = new Map<string, string | undefined>();
+  for (const { id, effects } of families) {
+    for (const effect of effects) {
+      exact.set(shape(effect), id);
+      const key = singular(effect);
+      loose.set(key, loose.has(key) && loose.get(key) !== id ? undefined : id);
+    }
+  }
+  return (text) => exact.get(shape(text)) ?? loose.get(singular(text));
+}
+
+/** Lines that are no modifier the player rolls: properties, and what the base comes with. */
+const BUILT_IN = new Set(["implicit", "enchant", "augmented"]);
+
+/**
+ * The lines that may be modifiers, with those that certainly are one marked. A modifier
+ * without a number looks like a description, so it is told apart by its place: beside
+ * other modifiers, or in a block of its own between the item level and the last block,
+ * which is the description.
+ */
+function candidates(item: ParsedItem, known: (text: string) => boolean): { text: string; sure: boolean }[] {
+  const sections = item.sections.map((section) =>
+    section.filter(
+      (line) => !line.state && !line.key && !BUILT_IN.has(line.tag ?? "") && !line.text.startsWith("{"),
+    ),
+  );
+  const level = item.sections.findIndex((section) => section.some((line) => line.key === "Item Level"));
+  const last = sections.reduce((at, section, index) => (section.length > 0 ? index : at), -1);
+  return sections.flatMap((section, index) => {
+    const alone = item.rarity !== "unique" && level !== -1 && index > level && index < last;
+    const sure = alone || section.some((line) => line.tag || /\d/.test(line.text) || known(line.text));
+    return section.map(({ text }) => ({ text, sure }));
+  });
+}
+
 const list = (texts: string[]) => texts.join("; ");
 
 function judge(
@@ -111,24 +160,18 @@ export function checkItem(raw: string, presets: Preset[]): ItemCheck | null {
   const kind = KINDS.find((each) => each.classes.includes(itemClass));
   if (!kind) return null;
 
-  const byShape = new Map(kind.families.flatMap((family) => family.effects.map((text) => [shape(text), family.id])));
+  const modifier = matcher(kind.families);
   const bonuses = new Set(kind.families.flatMap((family) => family.bonuses.map(shape)));
   /** Modifier id to the line as the item shows it. */
   const found = new Map<string, string>();
   const unknown: string[] = [];
-  let unidentified = false;
-  for (const line of item.sections.flat()) {
-    if (line.state) {
-      unidentified ||= line.text.toLowerCase() === "unidentified";
-      continue;
-    }
-    const id = byShape.get(shape(line.text));
-    if (id) found.set(id, line.text);
-    // Lines with a number that are no property and no built-in line are modifiers we do
-    // not know. One of them could be one the player avoids, so never call that a fit.
-    else if (!line.key && !line.tag && /\d/.test(line.text) && !bonuses.has(shape(line.text))) {
-      unknown.push(line.text);
-    }
+  const unidentified = item.sections.flat().some((line) => line.state && line.text.toLowerCase() === "unidentified");
+  const isBonus = (text: string) => bonuses.has(shape(text));
+  for (const { text, sure } of candidates(item, (line) => modifier(line) !== undefined || isBonus(line))) {
+    const id = modifier(text);
+    if (id) found.set(id, text);
+    // A modifier we do not know could be one the player avoids, so never call that a fit.
+    else if (sure && !isBonus(text)) unknown.push(text);
   }
   const verdicts = presets
     .filter((preset) => preset.item === kind.id && Object.keys(preset.choices).length > 0)

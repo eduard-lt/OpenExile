@@ -51,6 +51,42 @@ test("never a fit when something could not be read", () => {
   assert.deepEqual(outcome(waystone(DAMAGE, "Monsters explode for 40% of Life"), preset("Safe", avoids)), ["avoid"]);
 });
 
+test("an unknown modifier without a number is not a fit either", () => {
+  const safe = preset("Safe", avoids);
+  // Beside a known modifier, and as the only modifier.
+  assert.deepEqual(outcome(waystone(LIFE, "Monsters are Hexproof"), safe), ["unsure"]);
+  assert.deepEqual(outcome(waystone("Monsters are Hexproof"), safe), ["unsure"]);
+});
+
+test("an unknown desecrated, fractured or crafted modifier is not a fit", () => {
+  for (const tag of ["desecrated", "fractured", "crafted"]) {
+    assert.deepEqual(outcome(waystone(LIFE, `Monsters explode for 40% of Life (${tag})`), preset("Safe", avoids)), ["unsure"]);
+    assert.deepEqual(outcome(waystone(`${DAMAGE} (${tag})`), preset("Safe", avoids)), ["avoid"]);
+  }
+});
+
+test("descriptions, built-in lines and states are no unknown modifiers", () => {
+  const raw = waystone(LIFE).replace("Item Level: 79", "Item Level: 79\r\n--------\r\nPlayers in Area are 20% Delirious (enchant)");
+  assert.deepEqual(outcome(`${raw}\r\n--------\r\nCorrupted\r\n--------\r\nNote: ~b/o 5 exalted`, preset("Safe", avoids)), ["fits"]);
+  // A white waystone has no modifiers at all.
+  const white = ["Item Class: Waystones", "Rarity: Normal", "Waystone (Tier 15)", "--------", "Waystone Tier: 15", "--------",
+    "Item Level: 79", "--------", "Can be used in a Map Device, allowing you to enter a Map."].join("\n");
+  assert.deepEqual(outcome(white, preset("Safe", avoids)), ["fits"]);
+});
+
+test("one or several of something is the same modifier", () => {
+  const tablet = (mod: string) =>
+    ["Item Class: Tablet", "Rarity: Magic", "Breach Tablet", "--------", "Item Level: 79", "--------", mod, "--------",
+      "Can be used in a Map Device."].join("\n");
+  const exile = preset("Exiles", { TowerAdditionalExile: "want" }, false, "tablets");
+  assert.deepEqual(outcome(tablet("Map is inhabited by an additional Rogue Exile"), exile), ["fits"]);
+  assert.deepEqual(outcome(tablet("Map is inhabited by 2 additional Rogue Exiles"), exile), ["fits"]);
+  // Two modifiers differ only in the plural here, so each keeps its own text.
+  const shrines = preset("Shrines", { TowerMapBossAdditionalShrine: "want" }, false, "tablets");
+  assert.deepEqual(outcome(tablet("Map contains 2 additional Shrines"), shrines), ["fits"]);
+  assert.deepEqual(outcome(tablet("Map contains an additional Shrine"), shrines), ["missing"]);
+});
+
 test("what fits comes first", () => {
   assert.deepEqual(outcome(waystone(DAMAGE), preset("Safe", avoids), preset("Juicy", wants)), ["fits", "avoid"]);
 });

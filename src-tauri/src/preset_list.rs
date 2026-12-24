@@ -26,9 +26,11 @@ use crate::{clipboard, game, hotkeys, notes, overlay, App};
 #[derive(Default)]
 pub struct ListState {
     open: AtomicBool,
-    /// Whether the open list has been the active window. Only then does losing the focus
-    /// close it; if Windows refused to activate it, it stays up until the hotkey.
+    /// Whether the open list has been the active window, so losing the focus closes it. If
+    /// Windows refused to activate it, it stays up over the game until the hotkey.
     had_focus: AtomicBool,
+    /// Whether neither the list nor the game was active at the last look.
+    away: AtomicBool,
     /// Size of the list as its page last measured it, in unscaled (CSS) pixels.
     panel: Mutex<Option<(f64, f64)>>,
 }
@@ -137,6 +139,7 @@ fn open(handle: &AppHandle, from_check: bool) {
     }
     let list = state(handle);
     list.had_focus.store(false, Ordering::SeqCst);
+    list.away.store(false, Ordering::SeqCst);
     list.open.store(true, Ordering::SeqCst);
     let window = window(handle);
     let panel = list.panel.lock().unwrap().unwrap_or(FIRST_SIZE);
@@ -195,7 +198,12 @@ pub fn lost_focus(handle: &AppHandle) -> bool {
         list.had_focus.store(true, Ordering::SeqCst);
         return false;
     }
-    list.had_focus.load(Ordering::SeqCst)
+    // A list that never got the focus must not stay on top of another program, where the
+    // hotkey that closes it is released. Two looks in a row, because for a moment while
+    // the list opens no window is active.
+    let away = !game::is_foreground();
+    let still_away = list.away.swap(away, Ordering::SeqCst) && away;
+    list.had_focus.load(Ordering::SeqCst) || still_away
 }
 
 #[tauri::command]

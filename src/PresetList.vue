@@ -74,8 +74,10 @@ function onKey(event: KeyboardEvent) {
     event.preventDefault();
     const list = items();
     const at = list.indexOf(document.activeElement as HTMLButtonElement);
-    const step = event.key === "ArrowDown" ? 1 : -1;
-    list[(at + step + list.length) % list.length]?.focus();
+    const down = event.key === "ArrowDown";
+    // With nothing picked yet, down starts at the first and up at the last.
+    const next = at === -1 ? (down ? 0 : -1) : (at + (down ? 1 : -1)) % list.length;
+    list.at(next)?.focus();
   }
 }
 
@@ -83,8 +85,11 @@ async function showList(next: ListContent) {
   content.value = next;
   error.value = "";
   await nextTick();
-  // Enter picks the first search at once; Tab or the arrow keys move through the others.
-  items()[0]?.focus();
+  // On its own key, Enter picks the first search at once; Tab or the arrow keys move
+  // through the others. The check key opens the menu a moment after the press, while the
+  // player may be playing: Space (dodge roll) or Enter must not pick anything then.
+  if (next.checked) (document.activeElement as HTMLElement | null)?.blur();
+  else items()[0]?.focus();
 }
 
 onMounted(async () => {
