@@ -27,7 +27,7 @@ player guides for patch 1.0 to 1.0.1, so the most useful test is what is wrong i
 - [ ] **Temple:** your board, cards and Medallions are still there. Undo, Guide and New board
       work. Does the planner sit too low with How it works open?
 - [ ] **Ritual:** the highlight price and watch list are still there, and the Favours key still
-      frames items in the game.
+      frames items in the game. See [RITUAL-TEST.md](RITUAL-TEST.md).
 - [ ] **Expedition:** see [EXPEDITION-TEST.md](EXPEDITION-TEST.md).
 - [ ] **Conquerors of Wraeclast:** see [CONQUERORS-TEST.md](CONQUERORS-TEST.md).
 - [ ] **Waystones and Tablets:** see [WAYSTONES-TEST.md](WAYSTONES-TEST.md).

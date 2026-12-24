@@ -14,5 +14,8 @@ node design/penpot/mechanics-layout.mjs mechanics-layout.penpot
 `conquerors.mjs` draws the Conquerors of Wraeclast tab the same way, with the army picker's own
 answers.
 
+`ritual-temple.mjs` draws the Ritual tab and the Temple picture, with the helper's own answers. It
+also needs `npm install --no-save svgpath`.
+
 Import the file at design.penpot.app: Dashboard, project menu, Import Penpot files. The boards
 use Source Sans, because Penpot has no Segoe UI.

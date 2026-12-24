@@ -24,6 +24,20 @@ export function hasRoyal(board: Board) {
   return board.tiles.some(t => t.kind === "room" && t.room === "royal");
 }
 
+/**
+ * Records what an offer holds. With "Secrets of the Ancients", every Terraforming Research
+ * room on offer allows one more placement, of any room (patch 1.0.1), so it counts as soon
+ * as it is entered.
+ */
+export function chooseOffer(state: ConsoleState, k: number, room: RoomId | null): ConsoleState {
+  const old = state.offers[k];
+  if (!old || old.placed !== undefined || old.room === room) return { ...state, selected: k };
+  const change = Number(room === "terraforming") - Number(old.room === "terraforming");
+  const used = state.offers.filter(o => o.placed !== undefined).length;
+  const extra = Math.min(5, Math.max(0, used - 1, state.extra + change));
+  return { offers: state.offers.map((o, i) => (i === k ? { room, targets: [] } : o)), extra, selected: k };
+}
+
 // The game rolls the allowed squares. Only rank those the player copied.
 // Estimate how many path cards would reach the reward using ideal exits.
 // Never traverse the reward, other rooms or hidden squares.

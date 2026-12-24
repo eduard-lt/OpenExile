@@ -13,6 +13,8 @@ import Group from "../ui/Group.vue";
 import Keys from "../ui/Keys.vue";
 import Notice from "../ui/Notice.vue";
 import LeadsTo from "../mechanics/LeadsTo.vue";
+import AltarPicture from "../mechanics/ritual/AltarPicture.vue";
+import SpendHelper from "../mechanics/ritual/SpendHelper.vue";
 import MechanicPage from "../mechanics/MechanicPage.vue";
 import { mechanic } from "../mechanics/list.ts";
 
@@ -98,7 +100,11 @@ onMounted(load);
 
 <template>
   <MechanicPage id="ritual" @navigate="emit('navigate', $event)">
+    <template #picture><AltarPicture /></template>
+
     <template #tool>
+      <SpendHelper class="spend" />
+
       <div class="notices">
         <Notice v-if="error" tone="error">
           {{ error }}
@@ -111,7 +117,8 @@ onMounted(load);
         <template #help>With the Favours window open in the game, press
           <Keys :keys="settings.hotkeys.favoursHighlight || settings.hotkeys.tradeSearch" size="sm" />
           with the mouse off the items. Favours worth this much or more get a frame. It never buys,
-          defers or rerolls for you. Hover a Favour first to see its value per 1,000 Tribute.</template>
+          defers or rerolls for you.<template v-if="settings.hotkeys.favoursHighlight"> Hover a Favour first
+          to see whether to buy or defer it, and its value per 1,000 Tribute.</template></template>
         <label class="field">
           <input
             v-model="highlightText"
@@ -215,6 +222,11 @@ onMounted(load);
 <style scoped>
 .notices:empty {
   display: none;
+}
+
+.spend,
+.notices {
+  margin-bottom: var(--s4);
 }
 
 .field {

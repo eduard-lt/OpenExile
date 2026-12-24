@@ -26,6 +26,9 @@ Use a copy of the console. The planner makes no changes in the game.
 - [ ] Use Estazunti for a second placement. Copy the new highlights from the game. Choose **New kill** and check that placed rooms remain.
 - [ ] Check that ordinary Cards excludes restricted rewards and Board → Copy rewards can reproduce a room from a previous visit.
 
+- [ ] With Secrets of the Ancients, enter each **Terraforming Research** on offer. Each adds one
+      placement for any room. Does **Total placements this kill** match the console?
+
 ## Medallions
 
 - [ ] Record six drops above the board, including duplicates. A seventh should be unavailable.
@@ -41,5 +44,17 @@ Use a copy of the console. The planner makes no changes in the game.
 [Room Upgrades and Power](https://poe2db.tw/us/Room_Upgrades) describes power delivery and matching tiers.
 [Atziri’s Temple](https://poe2db.tw/us/Atziris_Temple) lists per-tier values, transformed barracks, medallions and capacity changes.
 [The community wiki](https://www.poe2wiki.net/wiki/Temple_of_Atziri) describes generator distance and placement restrictions.
+
+Checked again for patch 1.0.1 on 2026-12-24. Tiers, upgraders, power and room effects on PoE2DB
+match the planner, so its layout rules stay. What changed or was added:
+
+- [Secrets of the Ancients](https://poe2db.tw/us/Secrets_of_the_Ancients) (1.0.1): each Terraforming
+  Research on offer allows one more restricted room, of any kind. The planner now has that reward and
+  counts it.
+- Royal Access needs a temple of level 75 or higher, and rewards you can reach are always lost after
+  the run ([PoE2DB](https://poe2db.tw/us/Atziris_Temple)).
+- Lost first: rooms at the end of a chain ([Raiddex](https://raiddex.com/en/path-of-exile-2/guides/atziris-temple)).
+- Architect and Atziri in separate runs ([Guides Factory](https://guides-factory.com/guides/poe2-temple-guide)); one
+  source, and the rush video the guide uses kills both.
 
 Compare the in-app **Planner assumptions and limits** against a live console. Record the patch, Atlas passives and screenshots for disagreements, especially range endpoints and Tier IV thresholds.

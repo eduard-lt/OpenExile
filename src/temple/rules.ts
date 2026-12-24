@@ -5,7 +5,8 @@
 // (room families, tier names, which rooms upgrade which), poe2temple.blog's guide (grid,
 // neighbour counts, Generator range, forbidden neighbours), mobalytics and akrpg cheat
 // sheets, and the 0.5.0 patch notes (Tier 4 from the Temple Atlas, rooms that cannot be
-// removed become Paths). The sources disagree in places; every value marked `checked:
+// removed become Paths). Read again for patch 1.0.1 on 2026-12-24: tiers, upgraders and
+// room effects are the same; new is the extra placement for Terraforming Research. The sources disagree in places; every value marked `checked:
 // false` is our best reading and must be checked by the owner in the game.
 
 /** A room family. The game names each tier differently: the Room Card shows the Tier 1 name. */
@@ -45,6 +46,7 @@ export const VAULTS = {
   tablets: ["Tablet Research Vault", "Tablet corruption"],
   uniques: ["Ancient Reliquary Vault", "Unique item"],
   extraction: ["Extraction Chamber", "Extraction workbench"],
+  terraforming: ["Terraforming Research", "Adds a biome bonus; on offer, it allows one more placement"],
 };
 
 export type RoomId =
@@ -316,7 +318,7 @@ export const SHORT: Record<RoomId, string> = {
   sacrificial: "Sac",
   spymaster: "Spy",
   royal: "Royal",
-  currency: "Cur", lineage: "Gem", augments: "Rune", tablets: "Tab", uniques: "Uni", extraction: "Ext",
+  currency: "Cur", lineage: "Gem", augments: "Rune", tablets: "Tab", uniques: "Uni", extraction: "Ext", terraforming: "Terra",
   other: "Room",
 };
 

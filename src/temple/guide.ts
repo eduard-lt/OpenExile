@@ -95,7 +95,7 @@ export const CHAPTERS: GuideChapter[] = [
       {
         title: "The temple destabilises",
         text: [
-          "Destabilisation can remove rooms at the end of a run. Killing the Architect or Atziri increases losses.",
+          "Destabilisation removes rooms at the end of a run, the ends of your chains first. Killing the Architect or Atziri increases losses.",
           "A room that would disconnect the temple can turn into a Path instead. Update the board to match what survived.",
         ],
       },
@@ -104,7 +104,7 @@ export const CHAPTERS: GuideChapter[] = [
         text: [
           "Use Record drop above the board to track up to six medallions. Select Quipolatl or Juatalotli and click a highlighted room to preview the upgrade or protection. Apply it before opening the temple.",
           "For Uromoti, pick the room printed on the medallion. Click a green tile to place it immediately or use Add to hand to plan it with your other cards.",
-          "Set Total placements this kill to the number allowed by the console. Use Estazunti only if the extra placement is not yet included in that total.",
+          "Set Total placements this kill to the number allowed by the console. Every Terraforming Research on offer adds one, for any room; entering it counts it for you. Use Estazunti only if the extra placement is not yet included in that total.",
           "The Sacrificial Chamber grants Sacrifice Room cards. Play it on any dead end of the temple (a room or Path joined to one tile only; the game lights them green): that tile is removed and the Chamber gains a tier. Pick the dead end you miss least.",
           "Save a lock for the room that matters most, for example the one that joins your road to Atziri, or a Tier 3 Corruption Chamber.",
         ],
@@ -113,7 +113,8 @@ export const CHAPTERS: GuideChapter[] = [
         title: "The Architect",
         text: [
           "Choose Architect defeated. Enter a reward, then mark the green squares shown for that card. Each of the six offers can have different targets. A second copy can go in its own slot.",
-          "Restricted rooms such as Royal Access Chamber can destabilise once accessible. Complete Royal Access to unlock Atziri.",
+          "Restricted rooms such as Royal Access Chamber are lost after the run in which you can reach them. Complete Royal Access to unlock Atziri.",
+          "Royal Access is only offered in a temple of level 75 or higher.",
         ],
         points: ["Gold dots estimate a Path route. Use New kill to clear the offers for the next Architect without removing placed rooms."],
         shows: "board",
@@ -151,7 +152,8 @@ export const CHAPTERS: GuideChapter[] = [
       {
         title: "Run B: Atziri",
         text: [
-          "Join the road to the Royal Access Chamber and to Atziri's door. Clear the rooms the Access Chamber asks for, kill the Architect again and place the next Royal Access Chamber, then kill Atziri.",
+          "Join the road to the Royal Access Chamber and to Atziri's door. Clear the rooms the Access Chamber asks for, then kill Atziri.",
+          "Leave the Architect alone in this run: each of the two kills costs extra rooms. Some players kill both to place the next Royal Access Chamber at once, and accept the loss.",
           "This is a routing strategy. Timing depends on your draws and which rooms survive.",
         ],
         points: ["Lock the room that joins the road to Atziri if you have a Medallion for it."],

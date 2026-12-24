@@ -26,6 +26,7 @@ import TemplePage from "./pages/TemplePage.vue";
 import MechanicPage from "./mechanics/MechanicPage.vue";
 import MechanicsPage from "./mechanics/MechanicsPage.vue";
 import MapPlanner from "./mechanics/waystones/MapPlanner.vue";
+import TemplePicture from "./mechanics/temple/TemplePicture.vue";
 import { mechanicOfPage } from "./mechanics/list.ts";
 import CraftPage from "./pages/CraftPage.vue";
 import RitualPage from "./pages/RitualPage.vue";
@@ -236,6 +237,7 @@ onMounted(async () => {
         :wide-tool="openMechanic === 'temple'"
         @navigate="page = $event"
       >
+        <template v-if="openMechanic === 'temple'" #picture><TemplePicture /></template>
         <template v-if="openMechanic === 'temple'" #tool><TemplePage /></template>
         <template v-else-if="openMechanic === 'waystones'" #tool><MapPlanner /></template>
       </MechanicPage>
