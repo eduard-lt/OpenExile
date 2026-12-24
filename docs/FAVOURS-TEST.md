@@ -37,7 +37,8 @@ saved. Write down anything that looks wrong, with a screenshot of the game
 - [ ] Hover a favour so its description shows, then press the key. The overlay says
       "Under the mouse: ..." with its price, its Tribute price and the value per 1,000
       Tribute. Note what the description's Tribute line says if it is not read.
-- [ ] "You have N Tribute" matches the window.
+- [ ] The Tribute above the bar matches the window. With a hovered Favour you want, one line says
+      whether to buy or defer it.
 
 ## 4. Odd cases
 

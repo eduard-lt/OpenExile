@@ -61,7 +61,7 @@ import RoomIcon from "./temple/RoomIcon.vue";
 import TempleBoard from "./temple/TempleBoard.vue";
 import TempleGuide from "./temple/TempleGuide.vue";
 
-import { hasRoyal, newConsole, placeReward, rankTargets, remaining, type ConsoleState } from "../temple/architect.ts";
+import { chooseOffer, hasRoyal, newConsole, placeReward, rankTargets, remaining, type ConsoleState } from "../temple/architect.ts";
 
 const STORE = "openexile.temple.v1";
 
@@ -163,8 +163,7 @@ const recommendation = computed(() => ranked.value.find(t => t.index === target.
 const copyingRewards = ref(false);
 function selectOffer(k: number, room: string) {
   closeMedal();
-  architect.value.selected = k;
-  if (offer.value.room !== room) architect.value.offers[k] = { room: room as RoomId || null, targets: [] };
+  architect.value = chooseOffer(architect.value, k, room as RoomId || null);
   target.value = null;
   note.value = "";
 }
@@ -693,7 +692,7 @@ const info = computed(() => {
             <h3>Xipocado’s Console</h3>
             <button class="btn btn-sm" @click="architect = newConsole(); target = null; note = ''">New kill</button>
           </div>
-          <p class="small faint">Choose the reward you want. Fill the other offers only if you want to compare them.</p>
+          <p class="small faint">Choose the reward you want. Enter every Terraforming Research on offer: each adds a placement.</p>
           <label class="placement-count">Total placements this kill
             <select class="input" :value="architect.extra + 1" @change="architect.extra = Number(($event.target as HTMLSelectElement).value) - 1">
               <option v-for="n in 6" :key="n" :value="n" :disabled="n < usedPlacements">{{ n }}</option>

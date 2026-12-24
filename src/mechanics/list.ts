@@ -91,23 +91,22 @@ export const mechanics: Mechanic[] = [
     ],
   },
   {
-    id: "ritual", name: "Ritual", shelf: "encounters", colour: "#b9637a", tool: "Prices",
+// RitualPage.vue draws the picture and brings the tool.
+    id: "ritual", name: "Ritual", shelf: "encounters", colour: "#b9637a", tool: "Buy or defer",
     line: "Earn Tribute, then spend it well",
-    picture: [
-      { glyph: "ritual", name: "Clear the circle", text: "More monsters, more Tribute" },
-      { glyph: "pack", name: "Fight them again", text: "The altar brings them back" },
-      { glyph: "cards", name: "Favours", text: "Buy, defer or reroll" },
-      { glyph: "crown", name: "The King", text: "Give him what is left" },
-    ],
     steps: [
-      "Finish every altar on the map before you spend.",
-      "Buy or defer the valuable Favours, then reroll.",
-      "Keep 1,000 to 1,500 Tribute after the last reroll to defer once more.",
-      "Offer what is left to the King. Tribute is lost when you leave.",
+      "Finish every altar before you spend.",
+      "Buy or defer what you want, then reroll.",
+      "Defer a returning Favour again, or it gets dearer and leaves.",
+      "Keep 1,000 Tribute after the last reroll.",
+      "Give the rest to the King before you leave.",
     ],
-    numbers: [["3", "altars in a map"], ["+1", "altar for each extra Ritual Tablet"], ["79", "area level for the rarest Omens"]],
+    numbers: [["1,000", "Tribute for a reroll"], ["10-15%", "of its price to defer a Favour"], ["6-10%", "cheaper when it comes back"]],
     leads: ["Audience with the King", "Head of the King", "Five Rite maps", "The Bodach"],
-    doubts: ["What deferring costs: guides say 10% to 15% of the price."],
+    doubts: [
+      "What deferring costs: guides say 10% (back 6% cheaper) or 15% (back 10% cheaper).",
+      "That monsters pay less each time they return comes from one guide.",
+    ],
   },
   {
     id: "abyss", name: "Abyss", shelf: "encounters", colour: "#86b06a", tool: "Bone picker",
@@ -127,22 +126,21 @@ export const mechanics: Mechanic[] = [
     ],
   },
   {
+// TemplePicture.vue draws the picture; the planner is TemplePage.vue.
     id: "temple", name: "Temple", shelf: "encounters", colour: "#c98f55", tool: "Planner",
     line: "Lay out rooms, then run them",
-    picture: [
-      { glyph: "gem", name: "Crystals", text: "From Vaal Beacons in maps" },
-      { glyph: "cards", name: "Room cards", text: "Lay them out from the Entrance" },
-      { glyph: "temple", name: "Neighbours", text: "The right ones raise a room's tier" },
-      { glyph: "bosses", name: "Atziri", text: "At the end of the road" },
-    ],
     steps: [
       "Choose one goal: loot rooms, or a straight road to Atziri.",
       "Copy your board and cards into the planner below.",
-      "Protect the room that matters with a Medallion: rooms are lost after each run.",
-      "Take Atziri's Medallion before you leave.",
+      "Protect your best room with a Medallion.",
+      "Kill the Architect in one run, Atziri in the next.",
+      "Take Atziri's Medallion before you leave: it opens her vault.",
     ],
-    numbers: [["6", "crystals a run"], ["60", "crystals you can store"], ["6", "Medallions you can store"]],
-    doubts: ["Crystals a run and Atziri's Medallion come from one guide each.", "The planner's rules still need a check on patch 1.0."],
+    numbers: [["6", "crystals a run"], ["60", "crystals you can store"], ["75", "temple level for Royal Access"]],
+    doubts: [
+      "Room upgrades match the game's data for 1.0.1, from PoE2DB. How far power reaches, Tier 4 and which rooms crowd each other are estimates.",
+      "Killing Atziri in a run of her own comes from one guide.",
+    ],
   },
   {
     id: "conquerors", name: "Conquerors of Wraeclast", shelf: "encounters", colour: "#8ea3bf", tool: "Army picker",

@@ -1,15 +1,38 @@
 <script setup lang="ts">
+import { computed } from "vue";
+import TributeReach from "./mechanics/ritual/TributeReach.vue";
+import { advise, feeShare, readCuts, REROLL } from "./mechanics/ritual/spend.ts";
 import { perThousand, place, tribute, unnamedText, worth, type FavourScan } from "./ritual.ts";
 
 // The Ritual Favours reading in the overlay: the named items, most valuable first, with
 // where they are on the grid. The frames over the grid itself are FavourFrames.vue.
 // Read-only; the player buys, defers or rerolls in the game.
-defineProps<{ scan: FavourScan }>();
+const props = defineProps<{ scan: FavourScan }>();
+
+/** What the player ticked on the Ritual tab; read again for every reading. */
+const cuts = computed(() => (void props.scan, readCuts()));
+const share = computed(() => feeShare(cuts.value));
+/** Buy or defer, for a hovered Favour worth having. Rerolls left are not on the picture. */
+const advice = computed(() => {
+  const { hovered, tribute: have, favours, highlightAbove } = props.scan;
+  if (!hovered?.cost || !have) return null;
+  const want = (hovered.price ?? 0) >= highlightAbove || favours.some((f) => f.watched && f.name === hovered.name);
+  return want ? advise({ ...cuts.value, tribute: have, cost: hovered.cost, want, rerolls: 0, rerollCost: REROLL }) : null;
+});
 </script>
 
 <template>
   <section class="ritual-list" aria-label="Ritual favours">
-    <p v-if="scan.tribute != null" class="tribute">You have {{ tribute(scan.tribute) }} Tribute.</p>
+    <TributeReach
+      v-if="scan.tribute"
+      class="tribute"
+      :label="`${tribute(scan.tribute)} Tribute`"
+      :tribute="scan.tribute"
+      :share="share"
+      :cost="scan.hovered?.cost"
+    />
+    <p v-else-if="scan.tribute === 0" class="tribute">You have no Tribute.</p>
+    <p v-if="advice" class="advice"><strong>{{ advice.title }}.</strong> {{ advice.why }}</p>
     <p v-if="scan.hovered" class="hovered">
       Under the mouse: <strong>{{ scan.hovered.name }}</strong>, {{ worth(scan.hovered.price, scan) }}<template v-if="scan.hovered.cost != null">
         for {{ tribute(scan.hovered.cost) }} Tribute ({{ perThousand(scan.hovered, scan) }})</template>.
@@ -37,6 +60,15 @@ defineProps<{ scan: FavourScan }>();
 .tribute,
 .hovered {
   margin: 0 0 var(--s2);
+  font-size: var(--text-sm);
+}
+
+.advice {
+  margin: 0 0 var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius-sm);
+  background: var(--label);
+  color: var(--ink);
   font-size: var(--text-sm);
 }
 

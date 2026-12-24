@@ -95,7 +95,19 @@ const icon = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/20
 
 const ago = (hours: number) => new Date(Date.now() - hours * 3600e3).toISOString();
 
-const reports: Record<string, { keys: string; message: string; item: string | null; prices?: unknown; helper?: unknown; rewards?: unknown }> = {
+const reports: Record<string, { keys: string; message: string; item: string | null; prices?: unknown; helper?: unknown; rewards?: unknown; favours?: unknown }> = {
+  favours: {
+    keys: "", message: "3 Favours named, 1 worth a frame.", item: null,
+    favours: {
+      league: "Conquerors of Wraeclast", unit: "ex", divine: 412, tribute: 4200, unnamed: 2, highlightAbove: 412,
+      grid: [0, 0, 40], fetchedAt: null, note: null,
+      hovered: { name: "Omen of Whittling", price: 1730, cost: 12000 },
+      favours: [
+        { name: "Omen of Whittling", price: 1730, column: 0, row: 1, columns: 1, rows: 1, valuable: true, watched: false, best: true, unsure: false, icon: null },
+        { name: "Omen of Refreshment", price: 12, column: 3, row: 0, columns: 1, rows: 1, valuable: false, watched: false, best: false, unsure: false, icon: null },
+      ],
+    },
+  },
   ready: { keys: "", message: "Ready.", item: null },
   runeshape: {
     keys: "",

@@ -56,7 +56,12 @@ Open **Mechanics, Waystones and Tablets** beside the game.
 - [ ] **Expedition:** put a Remnant and a red flag in the **same** blast. Do those monsters get
       the rune? (guides disagree)
 - [ ] **Expedition:** open the reward list and press the check key. It lists what each is worth.
-- [ ] **Ritual:** what does deferring a Favour cost? (10% or 15% of its price)
+- [ ] **Ritual:** what does deferring a Favour cost, and how much cheaper is it when it comes
+      back? (10% and 6%, or 15% and 10%)
+- [ ] **Ritual:** type your Tribute and a Favour's price in **Buy, defer or reroll?**. Would you do
+      what it says?
+- [ ] **Temple:** when the Architect offers Terraforming Research, does the console allow one more
+      placement for each?
 - [ ] **Ritual:** with the Favours open, the check key still marks the valuable ones.
 - [ ] **Conquerors:** set the enemy in **Army picker** and use its four troops. Did you win, and
       did you have those troops?
@@ -97,3 +102,4 @@ More detail on each part: [check key](SMART-KEY-TEST.md), [Mechanics](MECHANICS-
 [Bosses and Keys](BOSSES-TEST.md), [Atlas Masters](MASTERS-TEST.md).
 [Conquerors](CONQUERORS-TEST.md), [Trials](TRIALS-TEST.md),
 [map extras](EXTRAS-TEST.md).
+[Conquerors](CONQUERORS-TEST.md), [Ritual](RITUAL-TEST.md), [Temple](TEMPLE-TEST.md), [Trials](TRIALS-TEST.md).
