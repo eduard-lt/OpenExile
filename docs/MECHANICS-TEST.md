@@ -17,15 +17,15 @@ player guides for patch 1.0 to 1.0.1, so the most useful test is what is wrong i
 - [ ] Click **How it works**: the picture and steps fold away, and stay folded for that mechanic
       after a restart.
 - [ ] **Worth money** lists the five dearest drops with today's prices on Breach, Delirium,
-      Abyss, Essences, Trial of Chaos, Bosses and Keys. If a tab
-      shows no prices at all, note which: poe2scout may name that list differently.
+      Abyss, Essences and Trial of Chaos. Bosses and Keys has its own list of boss drops. If a
+      tab shows no prices at all, note which: poe2scout may name that list differently.
 - [ ] Waystones and Tablets, Essences and Trial of the Sekhemas have buttons that open the
       matching search or crafting page.
 
 ## 3. What moved
 
 - [ ] **Temple:** your board, cards and Medallions are still there. Undo, Guide and New board
-      work. Does the planner sit too low with How it works open?
+      work. See [TEMPLE-TEST.md](TEMPLE-TEST.md). Does the planner sit too low with How it works open?
 - [ ] **Ritual:** the highlight price and watch list are still there, and the Favours key still
       frames items in the game. See [RITUAL-TEST.md](RITUAL-TEST.md).
 - [ ] **Expedition:** see [EXPEDITION-TEST.md](EXPEDITION-TEST.md).
@@ -34,6 +34,8 @@ player guides for patch 1.0 to 1.0.1, so the most useful test is what is wrong i
 - [ ] **Breach and Delirium:** see [BREACH-DELIRIUM-TEST.md](BREACH-DELIRIUM-TEST.md).
 - [ ] **Abyss:** see [ABYSS-TEST.md](ABYSS-TEST.md).
 - [ ] **Trials:** see [TRIALS-TEST.md](TRIALS-TEST.md).
+- [ ] **Bosses and Keys** and **Atlas Masters:** see [BOSSES-TEST.md](BOSSES-TEST.md) and
+      [MASTERS-TEST.md](MASTERS-TEST.md).
 - [ ] **Map extras** (Essences to Summoning Circles): see [EXTRAS-TEST.md](EXTRAS-TEST.md).
 
 ## 4. Against the game

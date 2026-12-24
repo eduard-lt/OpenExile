@@ -91,7 +91,7 @@ export const mechanics: Mechanic[] = [
     ],
   },
   {
-// RitualPage.vue draws the picture and brings the tool.
+    // RitualPage.vue draws the picture and brings the tool.
     id: "ritual", name: "Ritual", shelf: "encounters", colour: "#b9637a", tool: "Buy or defer",
     line: "Earn Tribute, then spend it well",
     steps: [
@@ -126,7 +126,7 @@ export const mechanics: Mechanic[] = [
     ],
   },
   {
-// TemplePicture.vue draws the picture; the planner is TemplePage.vue.
+    // TemplePicture.vue draws the picture; the planner is TemplePage.vue.
     id: "temple", name: "Temple", shelf: "encounters", colour: "#c98f55", tool: "Planner",
     line: "Lay out rooms, then run them",
     steps: [
