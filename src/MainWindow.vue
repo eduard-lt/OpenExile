@@ -25,6 +25,7 @@ import MyListingsPage from "./pages/MyListingsPage.vue";
 import TemplePage from "./pages/TemplePage.vue";
 import MechanicPage from "./mechanics/MechanicPage.vue";
 import MechanicsPage from "./mechanics/MechanicsPage.vue";
+import MapPlanner from "./mechanics/waystones/MapPlanner.vue";
 import { mechanicOfPage } from "./mechanics/list.ts";
 import CraftPage from "./pages/CraftPage.vue";
 import RitualPage from "./pages/RitualPage.vue";
@@ -230,6 +231,7 @@ onMounted(async () => {
         @navigate="page = $event"
       >
         <template v-if="openMechanic === 'temple'" #tool><TemplePage /></template>
+        <template v-else-if="openMechanic === 'waystones'" #tool><MapPlanner /></template>
       </MechanicPage>
       <BuildLabPage v-else-if="page === 'lab'" :settings="settings" @navigate="page = $event" @save-ai="patch({ ai: $event })" />
       <SkillTreePage v-else-if="page === 'skilltree'" :settings="settings" @save="patch({ planner: $event })" />
