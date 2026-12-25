@@ -744,6 +744,9 @@ owner's test in the game.
   `scripts/build-temple-icons.mjs` from PoE2DB) and counts the strokes of the tier numeral.
   `src/temple/import.ts` turns a reading into a planner board.
 - Tested only on the owner's one screenshot, at several sizes and brightnesses.
+- The owner's screenshot is not in the repository (owner, 2026-12-25). The tests draw a
+  console instead (`temple_drawn.rs`); after a change to the reader, also run the ignored test
+  `reads_the_owners_temple` with a real picture.
 
 **Round 2 (owner feedback 2026-12-17: "needs more work, looks ugly, should teach us").**
 - **Connections:** a card may only go next to a joined tile it connects to (a Path only
