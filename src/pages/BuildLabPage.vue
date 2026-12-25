@@ -1,1196 +1,558 @@
 <script lang="ts">
-// Keep the draft across sidebar navigation until the window closes.
-interface Draft { base: Version; reply: Character; catalog: Catalog; changes: string[] }
-let suspended: { id: string; branch: string; draft: Draft; undo: Character[]; note: string } | undefined;
+// The build that was open, so coming back to the page returns to it.
+let lastOpen = "";
+// Path of Building is checked for a newer version once, the first time the page opens.
+let checkedForUpdate = false;
 </script>
 
 <script setup lang="ts">
+// My builds and the build page. There is no edit mode: every change goes through the engine
+// and is saved as a step (src/lab/steps.ts), so it can be undone, compared or branched from.
 import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 import { parseBuild } from "../build/build-file.ts";
 import { loadLibrary, STORE } from "../build/tracker.ts";
-import {
-  branchFrom,
-  changeText,
-  checkBranchName,
-  commit,
-  compare,
-  deleteBranch,
-  dropVersions,
-  findVersion,
-  headVersion,
-  history,
-  MAIN,
-  merge,
-  modelWarnings,
-  newId,
-  readBuild,
-  startBuild,
-  switchBranch,
-  unreachable,
-  writeBuild,
-  type LabBuild,
-  type Snapshot,
-  type Summary,
-  type Version,
-  type VersionSource,
-} from "../lab/history.ts";
-import { inputKind, parseLevels, plannerRequest } from "../lab/import.ts";
-import {
-  brokenText,
-  freeBranchName,
-  gainText,
-  GOALS,
-  makeGoal,
-  pathText,
-  planNote,
-  respecNote,
-  swapNote,
-  type RemovedPick,
-  type PassiveCandidate,
-  type PassivePick,
-  type SupportSwap,
-} from "../lab/explore.ts";
-import { LAB_CHANGED, setLabEditing } from "../lab/mcp-tools.ts";
-import CharacterEditor from "./CharacterEditor.vue";
-import { character, type Character, type Catalog } from "../lab/character.ts";
+import { character, type Catalog, type Character } from "../lab/character.ts";
+import { exclusive, refreshVersion, storedBuilds, updateBuild } from "../lab/engine-queue.ts";
+import { branchFrom, changeText, commit, compare, deleteBranch, dropVersions, formatStat, history, MAIN, merge, newId, startBuild, switchBranch, unreachable, writeBuild, type LabBuild, type Snapshot, type Version, type VersionSource } from "../lab/history.ts";
+import { plannerRequest } from "../lab/import.ts";
+import { LAB_CHANGED } from "../lab/mcp-tools.ts";
+import { carryNumbers, lacksStats, snapshotOf, spiritCheck, type EngineReply, type Numbers } from "../lab/numbers.ts";
+import { branchLabel, comparedWith, nextBranchName, pointCheck, record, renameBranch, select, stepBack, stepForward, togglePin, viewed } from "../lab/steps.ts";
 import type { ClassInfo, PobStatus } from "../planner/engine.ts";
 import type { Settings } from "../settings.ts";
-import LabAiGroup from "./LabAiGroup.vue";
 import ConfirmButton from "../ui/ConfirmButton.vue";
-import EmptyState from "../ui/EmptyState.vue";
-import Group from "../ui/Group.vue";
+import Icon from "../ui/Icon.vue";
 import Notice from "../ui/Notice.vue";
-import PageHeader from "../ui/PageHeader.vue";
-import Row from "../ui/Row.vue";
-import Select from "../ui/Select.vue";
-import Toggle from "../ui/Toggle.vue";
+import BuildGear from "./BuildGear.vue";
+import BuildHistory from "./BuildHistory.vue";
+import BuildHome from "./BuildHome.vue";
+import BuildImprove from "./BuildImprove.vue";
+import BuildSkills from "./BuildSkills.vue";
+import BuildStats from "./BuildStats.vue";
+import CharacterTree from "./CharacterTree.vue";
+import ClassArt from "./ClassArt.vue";
+import EngineGroup from "./EngineGroup.vue";
 
 defineProps<{ settings: Settings }>();
-const emit = defineEmits<{ navigate: [page: string]; saveAi: [ai: Settings["ai"]] }>();
+const emit = defineEmits<{ navigate: [page: string]; savePlanner: [planner: Settings["planner"]] }>();
 
-/** What the engine replies to load_xml and from_planner. */
-interface EngineReply {
-  version?: string;
-  class?: string;
-  ascendancy?: string;
-  level?: number;
-  stats: Record<string, number>;
-  summary: Summary;
+interface ImportReply extends EngineReply {
   missingPassives?: string[];
   missingGems?: string[];
   unreachedPassives?: string[];
 }
 
+const TABS = ["Gear and skills", "Passive tree", "All stats"] as const;
+const tab = ref<(typeof TABS)[number]>("Gear and skills");
 const pob = ref<PobStatus>();
-const builds = ref<LabBuild[]>([]);
-const selectedId = ref("");
-const folder = ref("");
+const classes = ref<ClassInfo[]>([]);
+const guides = loadLibrary(localStorage.getItem(STORE)).builds;
+const builds = shallowRef<LabBuild[]>([]);
+const openId = ref("");
 const error = ref("");
 const notes = ref<string[]>([]);
 const working = ref("");
+const copied = ref("");
+const engine = computed(() => !!pob.value?.installed && !!pob.value?.runtimeReady);
 
-// New build
-const importText = ref("");
-const importName = ref("");
-const guides = loadLibrary(localStorage.getItem(STORE)).builds;
-const guideId = ref(guides[0]?.id ?? "");
-const guideLevels = ref("");
-const levelCheck = computed(() => parseLevels(guideLevels.value));
+const build = computed(() => builds.value.find((b) => b.id === openId.value));
+const step = computed(() => build.value && viewed(build.value));
+const compared = computed(() => (build.value && comparedWith(build.value)) ?? step.value);
+const first = computed(() => build.value && history(build.value).at(-1));
+const back = computed(() => build.value && stepBack(build.value));
+const forward = computed(() => build.value && stepForward(build.value));
 
-// Selected build
-const build = computed(() => builds.value.find((b) => b.id === selectedId.value));
-const versions = computed(() => (build.value ? history(build.value) : []));
-const head = computed(() => (build.value ? headVersion(build.value) : undefined));
-const newText = ref("");
-const newNote = ref("");
-const branchName = ref("");
-const branchProblem = computed(() => (build.value && branchName.value ? checkBranchName(build.value, branchName.value) : ""));
-const compareFrom = ref("");
-const compareTo = ref("");
-const copiedId = ref("");
+// ---- Saving ----
 
-const engineReady = computed(() => !!pob.value?.installed && !!pob.value?.runtimeReady);
-
-const comparison = computed(() => {
-  const b = build.value;
-  if (!b) return undefined;
-  const from = findVersion(b, compareFrom.value);
-  const to = findVersion(b, compareTo.value);
-  return from && to && from.id !== to.id ? { from, to, result: compare(from, to) } : undefined;
-});
-const warnings = computed(() => (comparison.value ? modelWarnings(comparison.value.to) : head.value ? modelWarnings(head.value) : []));
-
-watch(
-  () => [selectedId.value, build.value?.current, head.value?.id],
-  () => {
-    const v = head.value;
-    compareTo.value = v?.id ?? "";
-    compareFrom.value = v?.parent ?? v?.id ?? "";
-  },
-);
-
-function snapshot(reply: EngineReply): Snapshot {
-  return {
-    className: reply.class,
-    ascendancy: reply.ascendancy,
-    level: reply.level,
-    pobVersion: reply.version,
-    stats: reply.stats ?? {},
-    summary: reply.summary ?? { passives: [], skills: [], items: [] },
-  };
-}
+const reason = (e: unknown) => String(e instanceof Error ? e.message : e);
 
 async function run(what: string, task: () => Promise<void>) {
+  if (working.value) return;
   working.value = what;
   error.value = "";
   notes.value = [];
   try {
-    await task();
-  } catch (reason) {
-    error.value = String(reason instanceof Error ? reason.message : reason);
+    // One at a time with the background numbers and the AI connection.
+    await exclusive(task);
+  } catch (e) {
+    error.value = reason(e);
   } finally {
     working.value = "";
   }
 }
 
-async function load() {
-  const texts = await invoke<string[]>("lab_list");
-  const list: LabBuild[] = [];
-  for (const text of texts) {
-    try {
-      list.push(readBuild(text));
-    } catch {
-      // A damaged or newer file stays on disk untouched.
-    }
-  }
-  builds.value = list.sort((a, b) => b.updated - a.updated);
-  if (!builds.value.some((b) => b.id === selectedId.value)) selectedId.value = builds.value[0]?.id ?? "";
+function put(next: LabBuild) {
+  builds.value = [next, ...builds.value.filter((b) => b.id !== next.id)].sort((a, b) => b.updated - a.updated);
 }
-
 async function save(next: LabBuild) {
   await invoke("lab_write", { id: next.id, json: writeBuild(next) });
-  builds.value = [next, ...builds.value.filter((b) => b.id !== next.id)];
-  selectedId.value = next.id;
+  put(next);
+}
+async function saveXml(id: string, xml: string): Promise<string> {
+  const version = newId();
+  await invoke("lab_write_xml", { id, version, xml });
+  return version;
+}
+async function load() {
+  builds.value = (await storedBuilds()).sort((a, b) => b.updated - a.updated);
+  if (!build.value) openId.value = "";
 }
 
-/** A pasted code or link, opened in the engine: its XML and what the engine says about it. */
-async function openText(text: string): Promise<{ xml: string; reply: EngineReply; source: VersionSource; site: string | null }> {
-  const resolved = await invoke<{ xml: string; site: string | null }>("lab_resolve", { text });
-  const reply = await invoke<EngineReply>("pob_load_xml", { xml: resolved.xml });
-  return { xml: resolved.xml, reply, source: resolved.site ? "link" : "code", site: resolved.site };
+/** Changes the open build's history. This does not wait for the engine. */
+async function arrange(change: (b: LabBuild) => LabBuild | undefined) {
+  if (working.value) return;
+  error.value = "";
+  try {
+    const next = await updateBuild(openId.value, change);
+    if (next) put(next);
+  } catch (e) {
+    error.value = reason(e);
+    void load();
+  }
 }
 
+/** Saves what the engine made of a step as the next step. */
+async function keep(id: string, from: string, reply: EngineReply & { xml: string }, note: string, source: VersionSource, topic?: string) {
+  const version = await saveXml(id, reply.xml);
+  const next = await updateBuild(id, (b) => record(b, snapshotOf(reply), version, Date.now(), note, source, topic, from));
+  if (next) put(next);
+  return version;
+}
+
+// ---- The open character ----
+
+// What the engine said about the last few steps, so going back to one is immediate.
+const characters = shallowRef(new Map<string, Character>());
+const catalog = shallowRef<Catalog>();
+const live = computed(() => (step.value ? characters.value.get(step.value.id) : undefined));
+// While another step opens, the tree stays with the last one instead of jumping away.
+const shownTree = shallowRef<Character>();
+watch(live, (now) => now && (shownTree.value = now));
+function remember(id: string, reply: Character) {
+  characters.value = new Map([...characters.value, [id, reply] as const].slice(-20));
+}
+
+async function openCharacter() {
+  const id = openId.value, at = step.value?.id;
+  if (!engine.value || !at || characters.value.has(at)) return;
+  try {
+    await exclusive(async () => {
+      if (openId.value !== id || step.value?.id !== at || characters.value.has(at)) return;
+      const xml = await invoke<string>("lab_read_xml", { id, version: at });
+      const { catalog: found, ...reply } = await character<Character & { catalog: Catalog }>("open", xml);
+      catalog.value = found;
+      remember(at, { ...reply, xml });
+    });
+  } catch (e) {
+    error.value = `Could not open this step in Path of Building: ${reason(e)}`;
+  }
+}
+
+function edit(op: string, args: Record<string, unknown>, note: string, topic: string) {
+  const id = openId.value, from = step.value;
+  if (!from) return;
+  void run("Calculating…", async () => {
+    const xml = characters.value.get(from.id)?.xml ?? (await invoke<string>("lab_read_xml", { id, version: from.id }));
+    const reply = await character(op, xml, args);
+    // Gear says what went on and came off, since a pasted or copied item has no name before.
+    const gear = op === "equip" ? compare(from, { ...from, stats: reply.stats, summary: reply.summary }).itemsChanged.find((i) => i.to) : undefined;
+    const said = note || (gear ? `Equipped ${gear.to}` : "Changed an item");
+    remember(await keep(id, from.id, reply, said, "edit", topic || (gear && `gear:${gear.slot}`)), reply);
+  });
+}
+
+function take(reply: EngineReply & { xml: string }, note: string, from: string) {
+  const id = openId.value;
+  void run("Saving…", async () => void (await keep(id, from, reply, note.replace(/^Explorer: /, ""), "explorer")));
+}
+
+// ---- Numbers of every skill, a few seconds behind the change ----
+
+let known: { build: string; numbers: Numbers; summary: Version["summary"] } | undefined;
+const settled = computed(() => !!step.value?.numbers);
+const numbers = computed<Numbers>(() => {
+  const at = step.value;
+  if (!at) return { skills: [], slots: [], inventory: [], assumptions: [] };
+  if (at.numbers) known = { build: openId.value, numbers: at.numbers, summary: at.summary };
+  return at.numbers ?? carryNumbers(known?.build === openId.value ? known : undefined, at.summary);
+});
+const gear = computed(() => live.value ?? numbers.value);
+
+const failed = new Set<string>();
+let refreshing = false;
+let alive = true;
+let timer: number | undefined;
+
+async function refreshNumbers() {
+  if (refreshing) return;
+  refreshing = true;
+  try {
+    while (alive && engine.value && !working.value) {
+      const b = build.value, at = step.value;
+      if (!b || !at) break;
+      const full = (!at.numbers || lacksStats(at)) && !failed.has(at.id);
+      const target = full ? at : b.versions.find((v) => lacksStats(v) && !failed.has(v.id));
+      if (!target) break;
+      try {
+        await exclusive(async () => {
+          // The player went on while this waited for its turn.
+          if (full && step.value?.id !== target.id) return;
+          const next = await refreshVersion(b.id, target.id, full, true);
+          if (next === "later") return;
+          if (next) put(next);
+          const done = next?.versions.find((v) => v.id === target.id);
+          if (!done || lacksStats(done)) failed.add(target.id);
+        });
+      } catch (e) {
+        failed.add(target.id);
+        error.value = `Could not work out the numbers of "${target.note}": ${reason(e)}`;
+      }
+    }
+  } finally {
+    refreshing = false;
+  }
+}
+
+watch(
+  () => [openId.value, step.value?.id, engine.value, working.value],
+  () => {
+    lastOpen = openId.value;
+    clearTimeout(timer);
+    if (working.value) return;
+    void openCharacter();
+    // Waits a moment, so several changes in a row do not each wait for every skill.
+    timer = window.setTimeout(() => void refreshNumbers(), step.value?.stats.MainDamage === undefined ? 0 : 1500);
+  },
+);
+
+// ---- Number bar ----
+
+const bar = computed(() => {
+  const now = step.value, before = compared.value;
+  if (!now || !before) return [];
+  const changes = compare(before, now).stats;
+  const main = numbers.value.skills.find((s) => s.main)?.name;
+  const tile = (key: string, label: string) => {
+    const change = changes.find((c) => c.key === key);
+    const text = now.id === before.id ? "" : !change ? "counted another way" : changeText(change).replace(/^same$/, "no change");
+    return { label, value: formatStat(key, now.stats[key]), change: text, tone: change?.better === undefined ? "" : change.better ? "good" : "bad" };
+  };
+  const tiles = [
+    now.stats.FightDamage && (now.stats.ImpaleDamage || now.stats.WhispersDamage || !now.stats.MainPerUse || numbers.value.fight?.second)
+      ? tile("FightDamage", numbers.value.fight?.second ? "Damage, both skills" : main ? `${main}, all damage` : "All damage")
+      : tile("MainDamage", `${main ? `${main} damage` : "Damage"}${now.stats.MainPerUse ? " per use" : ""}`),
+    tile("TotalEHP", "Effective life"),
+    tile("Life", "Life"),
+    tile("EnergyShield", "Energy shield"),
+  ];
+  const spirit = spiritCheck(now);
+  if (spirit) tiles.push({ label: "Spirit needed", value: `${Math.round(spirit.needed)} of ${Math.round(spirit.have)}`, change: spirit.short ? `${Math.round(spirit.short)} too much` : "fits", tone: spirit.short ? "warn" : "good" });
+  return tiles;
+});
+const points = computed(() => step.value && pointCheck(step.value, first.value));
+const lostRewards = computed(() => {
+  const free = (v?: Version) => v?.summary.passives.filter((p) => p.free).length ?? 0;
+  return Math.max(0, free(first.value) - free(step.value));
+});
+
+// ---- Build actions ----
+
+function rename(event: Event) {
+  const field = event.target as HTMLInputElement;
+  const name = field.value.trim();
+  if (name && name !== build.value?.name) arrange((b) => ({ ...b, name, updated: Date.now() }));
+  else field.value = build.value?.name ?? "";
+}
+function setLevel(event: Event) {
+  const level = (event.target as HTMLInputElement).valueAsNumber;
+  if (level >= 1 && level <= 100 && level !== step.value?.level) edit("set_level", { level }, `Level ${level}`, "level");
+}
+async function copyCode(v: Version) {
+  const id = openId.value;
+  await run("Copying…", async () => {
+    const xml = await invoke<string>("lab_read_xml", { id, version: v.id });
+    await navigator.clipboard.writeText(await invoke<string>("lab_code", { xml }));
+    copied.value = v.id;
+    setTimeout(() => (copied.value = ""), 2000);
+  });
+}
+function promote() {
+  const id = openId.value;
+  const from = build.value?.current ?? MAIN, head = build.value?.branches[from];
+  if (from === MAIN || !head) return;
+  void run("Saving…", async () => {
+    const version = await saveXml(id, await invoke<string>("lab_read_xml", { id, version: head }));
+    const next = await updateBuild(id, (b) => merge(b, from, MAIN, version, Date.now(), `Took over ${from}`));
+    if (next) put(next);
+  });
+}
+function removeBranch() {
+  const id = openId.value, name = build.value?.current ?? MAIN;
+  if (name === MAIN) return;
+  void run("Deleting…", async () => {
+    let gone: string[] = [];
+    // The history first: a leftover file does no harm, a step without its file would.
+    const next = await updateBuild(id, (b) => {
+      const rest = deleteBranch(b, name);
+      gone = unreachable(rest);
+      return dropVersions(rest, gone);
+    });
+    if (next) put(next);
+    if (gone.length) await invoke("lab_delete_xml", { id, versions: gone });
+  });
+}
+function removeBuild() {
+  const id = openId.value;
+  void run("Deleting…", async () => {
+    await invoke("lab_delete", { id });
+    builds.value = builds.value.filter((b) => b.id !== id);
+    openId.value = "";
+  });
+}
+function duplicate() {
+  const b = build.value, at = step.value;
+  if (!b || !at) return;
+  void run("Copying…", async () => {
+    const xml = await invoke<string>("lab_read_xml", { id: b.id, version: at.id });
+    const { className, ascendancy, level, pobVersion, stats, summary } = at;
+    const copy: Snapshot = { className, ascendancy, level, pobVersion, stats, summary, numbers: at.numbers };
+    await create(`${b.name} copy`, copy, xml, at.source, `Copied from ${b.name}: ${at.note}`);
+  });
+}
+
+async function create(name: string, snapshot: Snapshot, xml: string, source: VersionSource, note: string) {
+  const id = newId();
+  const version = await saveXml(id, xml);
+  await save(startBuild(id, name, Date.now(), snapshot, version, source, note));
+  open(id);
+  return version;
+}
+function open(id: string) {
+  // Passives differ by class, so another build needs its own list.
+  if (id !== openId.value) {
+    characters.value = new Map();
+    shownTree.value = undefined;
+  }
+  openId.value = id;
+  tab.value = "Gear and skills";
+}
 function defaultName(reply: EngineReply): string {
   const who = reply.ascendancy ?? reply.class ?? "Build";
   const main = reply.summary?.skills.find((s) => s.main)?.gems.find((g) => !g.support)?.name;
   return main ? `${who} ${main}` : who;
 }
-
-function importCode() {
+async function openText(text: string) {
+  const { xml, site } = await invoke<{ xml: string; site: string | null }>("lab_resolve", { text });
+  return { xml, site, reply: await invoke<ImportReply>("pob_load_xml", { xml }) };
+}
+function importCode(text: string) {
   void run("Importing…", async () => {
-    const { xml, reply, source, site } = await openText(importText.value);
-    const id = newId();
-    const vid = newId();
-    await invoke("lab_write_xml", { id, version: vid, xml });
-    const note = site ? `Imported from ${site}` : "Imported from a Path of Building code";
-    await save(startBuild(id, importName.value || defaultName(reply), Date.now(), snapshot(reply), vid, source, note));
-    importText.value = "";
-    importName.value = "";
+    const { xml, site, reply } = await openText(text);
+    await create(defaultName(reply), snapshotOf(reply), xml, site ? "link" : "code", site ? `Imported from ${site}` : "Imported from a Path of Building code");
   });
 }
-
-function importGuide() {
-  const entry = guides.find((g) => g.id === guideId.value);
-  if (!entry || levelCheck.value.error) return;
+function pasteStep(text: string, note: string) {
+  const id = openId.value, from = step.value?.id;
+  if (!from) return;
+  void run("Reading the code…", async () => {
+    const { xml, site, reply } = await openText(text);
+    await keep(id, from, { ...reply, xml }, note.trim() || "Changed in Path of Building", site ? "link" : "paste");
+  });
+}
+function createBlank(className: string, ascendancy: string) {
+  void run("Creating…", async () => {
+    const { catalog: found, ...reply } = await character<Character & { catalog: Catalog }>("open", undefined, { class: className, ascendancy: ascendancy || undefined });
+    catalog.value = found;
+    remember(await create(defaultName(reply), snapshotOf(reply), reply.xml, "blank", "New character"), reply);
+  });
+}
+function importGuide(guideId: string, levels: (number | undefined)[]) {
+  const entry = guides.find((g) => g.id === guideId);
+  if (!entry) return;
   void run("Placing the guide's passives and gems…", async () => {
     const guide = parseBuild(entry.file);
-    let next: LabBuild | undefined;
     const id = newId();
     const problems = new Set<string>();
-    for (const level of levelCheck.value.levels) {
-      const reply = await invoke<EngineReply>("pob_from_planner", { request: plannerRequest(guide, level) });
-      const xml = await invoke<string>("pob_save_xml");
-      const vid = newId();
-      await invoke("lab_write_xml", { id, version: vid, xml });
+    let next: LabBuild | undefined;
+    for (const level of levels) {
+      const reply = await invoke<ImportReply>("pob_from_planner", { request: plannerRequest(guide, level as number) });
+      const version = await saveXml(id, await invoke<string>("pob_save_xml"));
       const note = `Guide at level ${level}`;
-      next = next
-        ? commit(next, snapshot(reply), vid, Date.now(), note, "guide")
-        : startBuild(id, importName.value || guide.name || defaultName(reply), Date.now(), snapshot(reply), vid, "guide", note);
+      next = next ? commit(next, snapshotOf(reply), version, Date.now(), note, "guide") : startBuild(id, guide.name || defaultName(reply), Date.now(), snapshotOf(reply), version, "guide", note);
       if (reply.missingPassives?.length) problems.add(`${reply.missingPassives.length} passives in the file are not on Path of Building's tree.`);
       if (reply.unreachedPassives?.length) problems.add(`Some passives do not connect to the rest of the tree, so they were left out: ${reply.unreachedPassives.slice(0, 5).join(", ")}.`);
       if (reply.missingGems?.length) problems.add(`Path of Building does not know these gems: ${reply.missingGems.join(", ")}.`);
     }
-    if (next) await save(next);
-    notes.value = [...problems, "Guide files hold no rare gear, so damage and defences are without items until you add them in Path of Building."];
-    importName.value = "";
-  });
-}
-
-function addVersion() {
-  const b = build.value;
-  if (!b) return;
-  void run("Saving the version…", async () => {
-    const { xml, reply, source } = await openText(newText.value);
-    const vid = newId();
-    await invoke("lab_write_xml", { id: b.id, version: vid, xml });
-    await save(commit(b, snapshot(reply), vid, Date.now(), newNote.value, source === "link" ? "link" : "paste"));
-    newText.value = "";
-    newNote.value = "";
-  });
-}
-
-function makeBranch(from?: string) {
-  const b = build.value;
-  if (!b || branchProblem.value || !branchName.value.trim()) return;
-  void run("", async () => {
-    await save(branchFrom(b, branchName.value, from, Date.now()));
-    branchName.value = "";
-  });
-}
-
-function pickBranch(name: string) {
-  const b = build.value;
-  if (b) void run("", () => save(switchBranch(b, name)));
-}
-
-function mergeIntoMain() {
-  const b = build.value;
-  if (!b || b.current === MAIN) return;
-  void run("", async () => {
-    const vid = newId();
-    const from = b.branches[b.current];
-    const xml = await invoke<string>("lab_read_xml", { id: b.id, version: from });
-    await invoke("lab_write_xml", { id: b.id, version: vid, xml });
-    await save(merge(b, b.current, MAIN, vid, Date.now(), ""));
-  });
-}
-
-function removeBranch() {
-  const b = build.value;
-  if (!b || b.current === MAIN) return;
-  void run("", async () => {
-    let next = deleteBranch(b, b.current);
-    const gone = unreachable(next);
-    if (gone.length) {
-      await invoke("lab_delete_xml", { id: b.id, versions: gone });
-      next = dropVersions(next, gone);
-    }
+    if (!next) return;
     await save(next);
+    open(id);
+    notes.value = [...problems, "Guide files hold no rare gear, so damage and defences are without items until you add them."];
   });
 }
 
-function removeBuild() {
-  const b = build.value;
-  if (!b) return;
-  void run("", async () => {
-    await invoke("lab_delete", { id: b.id });
-    builds.value = builds.value.filter((x) => x.id !== b.id);
-    selectedId.value = builds.value[0]?.id ?? "";
-  });
+const move = (next?: LabBuild) => next && arrange((b) => ({ ...b, current: next.current, at: next.at }));
+function keys(e: KeyboardEvent) {
+  if (!build.value || !(e.ctrlKey || e.metaKey) || (e.target as HTMLElement).closest("input, textarea, select")) return;
+  const key = e.key.toLowerCase();
+  const redo = key === "y" || (key === "z" && e.shiftKey);
+  if (!redo && key !== "z") return;
+  e.preventDefault();
+  move(redo ? forward.value : back.value);
 }
 
-function rename(event: Event) {
-  const b = build.value;
-  const name = (event.target as HTMLInputElement).value.trim();
-  if (b && name && name !== b.name) void run("", () => save({ ...b, name, updated: Date.now() }));
+async function openEngine() {
+  pob.value = await invoke<PobStatus>("pob_status");
+  if (!engine.value) return;
+  classes.value = (await exclusive(() => invoke<{ classes: ClassInfo[] }>("pob_classes"))).classes;
+  if (checkedForUpdate) return;
+  checkedForUpdate = true;
+  // Downloads a newer copy in the background, if the player left that on. Offline is fine.
+  void invoke("pob_auto_update").catch(() => undefined);
 }
 
-async function copyCode(v: Version) {
-  const b = build.value;
-  if (!b) return;
-  await run("", async () => {
-    const xml = await invoke<string>("lab_read_xml", { id: b.id, version: v.id });
-    await navigator.clipboard.writeText(await invoke<string>("lab_code", { xml }));
-    copiedId.value = v.id;
-    setTimeout(() => (copiedId.value = ""), 2000);
-  });
-}
+// An AI saved a step through the AI connection.
+const reload = () => void load().catch((e) => (error.value = reason(e)));
 
-function when(ms: number): string {
-  return new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-}
-
-function who(v: Version | undefined): string {
-  if (!v) return "";
-  const parts = [v.ascendancy ?? v.className ?? "No class"];
-  if (v.level) parts.push(`level ${v.level}`);
-  parts.push(`${v.summary.passives.length} passives`);
-  return parts.join(", ");
-}
-
-function stat(v: Version, key: string): string {
-  const value = v.stats[key];
-  if (value === undefined) return "–";
-  if (key.endsWith("Resist")) return `${Math.round(value)}%`;
-  return Math.abs(value) >= 1000 ? Math.round(value).toLocaleString("en") : value.toFixed(Math.abs(value) < 10 ? 1 : 0);
-}
-
-function versionLabel(v: Version): string {
-  return `${v.note} (${when(v.created)})`;
-}
-
-const SOURCE_TEXT: Record<VersionSource, string> = {
-  code: "code",
-  link: "link",
-  guide: "guide",
-  blank: "blank",
-  paste: "pasted",
-  merge: "merged",
-  explorer: "explorer",
-  edit: "edited here",
-  ai: "proposed by an AI",
-};
-
-// ---- Explorer ----
-
-type PlanKind = "passives" | "ascendancy" | "respec";
-
-interface PassiveReply {
-  kind: PlanKind;
-  start: number;
-  finish?: number;
-  removed?: RemovedPick[];
-  pointsFreed?: number;
-  improved?: boolean;
-  ascendancy?: string;
-  plan: PassivePick[];
-  firstRound: PassiveCandidate[];
-  pointsSpent: number;
-  tried: number;
-  timedOut: boolean;
-  result?: EngineReply & { xml: string };
-}
-
-interface SupportReply {
-  start: number;
-  skill?: string;
-  swaps: SupportSwap[];
-  tried: number;
-  timedOut: boolean;
-}
-
-const goalStat = ref("CombinedDPS");
-const keepResists = ref(true);
-const keepLife = ref(true);
-const points = ref(5);
-const movePoints = ref(5);
-const depth = ref(3);
-const passiveResult = ref<PassiveReply & { versionId: string }>();
-const supportResult = ref<SupportReply & { versionId: string }>();
-const goalLabel = computed(() => GOALS.find((g) => g.stat === goalStat.value)?.label ?? goalStat.value);
-
-watch(selectedId, () => {
-  passiveResult.value = undefined;
-  supportResult.value = undefined;
-});
-
-/** Opens the newest version of the current branch in the engine. */
-async function openHead(): Promise<Version> {
-  const b = build.value;
-  const v = head.value;
-  if (!b || !v) throw new Error("Pick a build first.");
-  const xml = await invoke<string>("lab_read_xml", { id: b.id, version: v.id });
-  await invoke("pob_load_xml", { xml });
-  return v;
-}
-
-function currentGoal(v: Version) {
-  return makeGoal(goalStat.value, { keepResists: keepResists.value, keepLife: keepLife.value }, v.stats);
-}
-
-const PLAN_WAIT: Record<PlanKind, string> = {
-  passives: "Trying passives in Path of Building… (up to a minute)",
-  ascendancy: "Trying ascendancy passives…",
-  respec: "Taking back weak passives and spending the points again… (up to a minute)",
-};
-
-function explorePlan(kind: PlanKind) {
-  editing.value = undefined;
-  void run(PLAN_WAIT[kind], async () => {
-    const v = await openHead();
-    const count = kind === "respec" ? movePoints.value : points.value;
-    const reply = await invoke<Omit<PassiveReply, "kind">>("pob_explore", {
-      kind,
-      goal: currentGoal(v),
-      points: kind === "ascendancy" ? null : Math.max(1, Math.min(40, Math.round(count))),
-      depth: Math.max(1, Math.min(6, Math.round(depth.value))),
-    });
-    passiveResult.value = { ...reply, kind, versionId: v.id };
-  });
-}
-
-function planGain(r: PassiveReply): number {
-  return r.kind === "respec" ? (r.finish ?? r.start) - r.start : r.plan.reduce((n, p) => n + p.gain, 0);
-}
-
-function exploreSupports() {
-  editing.value = undefined;
-  void run("Trying support gems in Path of Building…", async () => {
-    const v = await openHead();
-    const reply = await invoke<SupportReply>("pob_explore", { kind: "supports", goal: currentGoal(v) });
-    supportResult.value = { ...reply, versionId: v.id };
-  });
-}
-
-/** Saves an explorer result on the current branch, or on a new "explorer" branch. */
-async function saveResult(reply: EngineReply & { xml: string }, note: string, onBranch: boolean) {
-  let b = build.value;
-  if (!b) return;
-  if (onBranch) b = branchFrom(b, freeBranchName(Object.keys(b.branches)), undefined, Date.now());
-  const vid = newId();
-  await invoke("lab_write_xml", { id: b.id, version: vid, xml: reply.xml });
-  await save(commit(b, snapshot(reply), vid, Date.now(), note, "explorer"));
-}
-
-function savePlan(onBranch: boolean) {
-  const r = passiveResult.value;
-  if (!r?.result) return;
-  void run("Saving…", async () => {
-    const note =
-      r.kind === "respec"
-        ? respecNote(goalLabel.value, r.removed ?? [], r.plan, r.start, r.finish ?? r.start)
-        : planNote(goalLabel.value, r.plan, r.start, r.kind === "ascendancy");
-    await saveResult(r.result!, note, onBranch);
-    passiveResult.value = undefined;
-  });
-}
-
-function useSwap(swap: SupportSwap, onBranch: boolean) {
-  const r = supportResult.value;
-  if (!r) return;
-  editing.value = undefined;
-  void run("Saving…", async () => {
-    await openHead();
-    const reply = await invoke<EngineReply & { xml: string }>("pob_apply_support", { group: swap.group, slot: swap.slot, gemId: swap.gemId });
-    await saveResult(reply, swapNote(swap, r.start), onBranch);
-    supportResult.value = undefined;
-  });
-}
-
-const classes = ref<ClassInfo[]>([]);
-const chosen = ref("");
-const asc = ref("");
-const editing = shallowRef<Draft>();
-const undo = shallowRef<Character[]>([]);
-const editNote = ref("");
-
-watch(editing, (e) => setLabEditing(!!e), { immediate: true });
-
-function startEditing(blank = false) {
-  void run("Opening character…", async () => {
-    let v = head.value;
-    const xml = blank ? undefined : await invoke<string>("lab_read_xml", { id: build.value!.id, version: v!.id });
-    const { catalog, ...reply } = await character<Character & { catalog: Catalog }>("open", xml,
-      blank ? { class: chosen.value, ascendancy: asc.value || undefined } : {});
-    if (blank) {
-      const id = newId();
-      const vid = newId();
-      await invoke("lab_write_xml", { id, version: vid, xml: reply.xml });
-      const next = startBuild(id, importName.value.trim() || defaultName(reply), Date.now(), snapshot(reply), vid, "blank", "Created character");
-      await save(next);
-      v = headVersion(next);
-      importName.value = "";
-    }
-    passiveResult.value = undefined;
-    supportResult.value = undefined;
-    editing.value = { base: v!, reply, catalog, changes: [] };
-    undo.value = [];
-    editNote.value = "";
-  });
-}
-
-function edit(op: string, args: Record<string, unknown>, change: string) {
-  const e = editing.value;
-  if (!e || working.value) return;
-  void run("Calculating…", async () => {
-    const reply = await character(op, e.reply.xml, args);
-    undo.value = [...undo.value.slice(-29), e.reply];
-    editing.value = { ...e, reply, changes: [...e.changes, change] };
-  });
-}
-
-function undoEdit() {
-  const e = editing.value;
-  const reply = undo.value.at(-1);
-  if (!e || !reply) return;
-  undo.value = undo.value.slice(0, -1);
-  editing.value = { ...e, reply, changes: e.changes.slice(0, -1) };
-}
-
-function saveEdits(onBranch: boolean) {
-  const e = editing.value;
-  let b = build.value;
-  if (!e || !b || !e.changes.length) return;
-  void run("Saving…", async () => {
-    const xml = e.reply.xml;
-    if (onBranch) b = branchFrom(b!, freeBranchName(Object.keys(b!.branches), "edit"), undefined, Date.now());
-    const vid = newId();
-    await invoke("lab_write_xml", { id: b!.id, version: vid, xml });
-    const note = editNote.value.trim() || `Edited: ${e.changes.join(", ")}`.slice(0, 200);
-    await save(commit(b!, snapshot(e.reply), vid, Date.now(), note, "edit"));
-    editing.value = undefined;
-  });
-}
-
-const staleResult = computed(
-  () =>
-    (passiveResult.value && passiveResult.value.versionId !== head.value?.id) ||
-    (supportResult.value && supportResult.value.versionId !== head.value?.id),
-);
-
-// An AI saved a version through the AI connection.
-const reload = () => void load().catch((reason) => (error.value = String(reason)));
-
+let unlisten: UnlistenFn | undefined;
 onUnmounted(() => {
+  alive = false;
+  unlisten?.();
+  clearTimeout(timer);
   window.removeEventListener(LAB_CHANGED, reload);
-  if (editing.value && build.value) {
-    suspended = { id: build.value.id, branch: build.value.current, draft: editing.value, undo: undo.value, note: editNote.value };
-  }
-  setLabEditing(false);
+  window.removeEventListener("keydown", keys);
 });
-
 onMounted(async () => {
   window.addEventListener(LAB_CHANGED, reload);
+  window.addEventListener("keydown", keys);
+  unlisten = await listen<boolean>("pob://updated", ({ payload: ok }) => {
+    // The newer copy may know other passives and numbers, so nothing is kept from the old one.
+    if (ok) characters.value = new Map();
+    void openEngine();
+    void openCharacter();
+  });
   try {
-    pob.value = await invoke<PobStatus>("pob_status");
-    folder.value = await invoke<string>("lab_folder");
+    openId.value = lastOpen;
     await load();
-    if (suspended && builds.value.some(b => b.id === suspended?.id && b.current === suspended.branch && headVersion(b)?.id === suspended.draft.base.id)) {
-      selectedId.value = suspended.id;
-      editing.value = suspended.draft;
-      undo.value = suspended.undo;
-      editNote.value = suspended.note;
-    }
-    suspended = undefined;
-    if (engineReady.value) {
-      classes.value = (await invoke<{ classes: ClassInfo[] }>("pob_classes")).classes;
-      chosen.value = classes.value[0]?.name ?? "";
-    }
-  } catch (reason) {
-    error.value = String(reason);
+    await openEngine();
+  } catch (e) {
+    error.value = reason(e);
   }
 });
 </script>
 
 <template>
-  <PageHeader v-if="!editing" title="Build lab">
-    Create a character or import a build. Try changes with Path of Building and save the versions you want to keep.
-  </PageHeader>
-
   <div class="notices">
-    <Notice v-if="pob && !engineReady" tone="warn">
-      The build lab uses Path of Building to read builds.
-      <button type="button" class="inline-link" @click="emit('navigate', 'skilltree')">Download it on the Skill tree page</button>
-      first.
-    </Notice>
+    <EngineGroup v-if="pob && !engine" :settings="settings" @save="emit('savePlanner', $event)" @installed="openEngine" />
     <Notice v-if="error" tone="error">{{ error }}</Notice>
     <Notice v-for="n in notes" :key="n" tone="warn">{{ n }}</Notice>
-    <p v-if="working" class="muted" role="status">{{ working }}</p>
   </div>
 
-  <Group v-if="editing && build" id="lab-edit" :title="build.name">
-    <template #help>{{ editing.reply.ascendancy || editing.reply.class }} · {{ build.current }} · Draft compared with your saved version</template>
-    <template #actions>
-      <button class="btn" :disabled="!!working || !undo.length" @click="undoEdit">Undo</button>
-      <button class="btn btn-quiet" :disabled="!!working" @click="editing = undefined">Discard draft</button>
-    </template>
-    <CharacterEditor :draft="editing.reply" :catalog="editing.catalog" :base="editing.base" :busy="!!working" :copy-key="settings.hotkeys.copyItem" @edit="edit" />
-    <div class="pad acts">
-      <input v-model="editNote" aria-label="Version note" class="input" maxlength="200" placeholder="Version note (optional)" />
-      <button class="btn btn-primary" :disabled="!!working || !editing.changes.length" @click="saveEdits(false)">Save on {{ build.current }}</button>
-      <button class="btn" :disabled="!!working || !editing.changes.length" @click="saveEdits(true)">Save on a new branch</button>
-    </div>
-  </Group>
-  <template v-else>
-  <Group v-if="build" id="lab-selected" :title="build.name">
-    <template #help>{{ who(head) }} · {{ build.current }}</template>
-    <template #actions>
-      <button class="btn btn-primary" :disabled="!!working || !engineReady" @click="startEditing()">Edit character</button>
-    </template>
-  </Group>
-  <Group id="lab-new" title="New build">
-    <Row label="Name" for="lab-name">
-      <template #help>Optional. Without one, the build is named after its class and main skill.</template>
-      <input id="lab-name" v-model="importName" class="input" maxlength="80" placeholder="Assassin poison" />
-    </Row>
-
-    <Row label="Start from scratch" for="lab-class">
-      <select id="lab-class" v-model="chosen" class="select" @change="asc = ''">
-        <option v-for="c in classes" :key="c.name">{{ c.name }}</option>
-      </select>
-      <select v-model="asc" aria-label="Ascendancy" class="select">
-        <option value="">No ascendancy</option>
-        <option v-for="a in classes.find(c => c.name === chosen)?.ascendancies" :key="a.id" :value="a.name">{{ a.name }}</option>
-      </select>
-      <button class="btn btn-primary" :disabled="!!working || !chosen" @click="startEditing(true)">Create character</button>
-    </Row>
-    <details class="imports"><summary>Import a build or guide</summary>
-    <Row label="Path of Building code or share link" for="lab-import">
-      <template #help>
-        A code from Path of Building's Import/Export tab, or a link from pobb.in, pob.codes,
-        poe2db or Maxroll's Path of Building links.
-      </template>
-    </Row>
-    <div class="code">
-      <textarea
-        id="lab-import"
-        v-model="importText"
-        class="textarea"
-        rows="3"
-        spellcheck="false"
-        placeholder="eNrtfXtz2zay… or https://pobb.in/…"
-      ></textarea>
-      <button type="button" class="btn btn-primary" :disabled="!!working || !engineReady || inputKind(importText) === 'empty'" @click="importCode">
-        {{ inputKind(importText) === "link" ? "Download and add" : "Add" }}
-      </button>
-    </div>
-
-    <Row label="Guide from the Build tracker" for="lab-guide">
-      <template #help>
-        <template v-if="guides.length">
-          Places the guide's passives and gems at each level you list (for example 30, 60, 90);
-          each level becomes a version. Empty means the endgame tree.
-        </template>
-        <template v-else>
-          Add a Mobalytics or Maxroll build file on the
-          <button type="button" class="inline-link" @click="emit('navigate', 'build')">Build tracker</button>
-          page first.
-        </template>
-      </template>
-      <template v-if="guides.length">
-        <Select id="lab-guide" :value="guideId" @change="guideId = ($event.target as HTMLSelectElement).value">
-          <option v-for="g in guides" :key="g.id" :value="g.id">{{ g.fileName }}</option>
-        </Select>
-        <input
-          v-model="guideLevels"
-          class="input levels"
-          placeholder="Levels: 30, 60, 90"
-          aria-label="Levels"
-          :aria-invalid="!!levelCheck.error"
-        />
-        <button type="button" class="btn" :disabled="!!working || !engineReady || !!levelCheck.error" @click="importGuide">Add</button>
-      </template>
-    </Row>
-    <p v-if="levelCheck.error" class="field-error">{{ levelCheck.error }}</p>
-    </details>
-  </Group>
-
-  <Group id="lab-builds" title="Your builds">
-    <template #help>Saved in {{ folder }}, one folder per build.</template>
-    <EmptyState v-if="!builds.length" icon="note" title="No builds yet">
-      Add one above. Every change you save later becomes a version you can go back to.
-    </EmptyState>
-    <ul v-else class="build-list">
-      <li v-for="b in builds" :key="b.id">
-        <button type="button" class="build-pick" :disabled="!!working" :class="{ on: b.id === selectedId }" :aria-pressed="b.id === selectedId" @click="selectedId = b.id">
-          <strong>{{ b.name }}</strong>
-          <span class="muted">{{ who(headVersion(b)) }} · {{ b.versions.length }} version{{ b.versions.length === 1 ? "" : "s" }} · {{ Object.keys(b.branches).length }} branch{{ Object.keys(b.branches).length === 1 ? "" : "es" }}</span>
-        </button>
-      </li>
-    </ul>
-  </Group>
-
-  <template v-if="build">
-    <Group id="lab-build" :title="build.name">
-      <template #help>{{ who(head) }}</template>
-      <template #actions>
-        <ConfirmButton what="this build" small @confirm="removeBuild" />
-      </template>
-
-      <Row label="Name" for="lab-rename">
-        <input id="lab-rename" class="input" :value="build.name" maxlength="80" @change="rename" />
-      </Row>
-
-      <Row label="Branch" for="lab-branch">
-        <template #help>
-          A branch is a variant you can try without touching the others. "main" is the build you
-          play.
-        </template>
-        <Select id="lab-branch" :value="build.current" @change="pickBranch(($event.target as HTMLSelectElement).value)">
-          <option v-for="(_, name) in build.branches" :key="name" :value="name">{{ name }}</option>
-        </Select>
-        <button v-if="build.current !== MAIN" type="button" class="btn" :disabled="!!working" @click="mergeIntoMain">
-          Make this the main build
-        </button>
-        <ConfirmButton v-if="build.current !== MAIN" what="this branch" small @confirm="removeBranch" />
-      </Row>
-
-      <Row label="New branch" for="lab-new-branch">
-        <template #help>Starts from the newest version of "{{ build.current }}".</template>
-        <input id="lab-new-branch" v-model="branchName" class="input" maxlength="40" placeholder="sandstorm" :aria-invalid="!!branchProblem" @keydown.enter="makeBranch()" />
-        <button type="button" class="btn" :disabled="!!working || !branchName.trim() || !!branchProblem" @click="makeBranch()">Create</button>
-      </Row>
-      <p v-if="branchProblem" class="field-error">{{ branchProblem }}</p>
-
-      <Row label="Save a new version" for="lab-version">
-        <template #help>
-          Change the build in Path of Building, then paste its code here with a note on what you
-          changed. It goes on top of "{{ build.current }}".
-        </template>
-      </Row>
-      <div class="code">
-        <textarea id="lab-version" v-model="newText" class="textarea" rows="2" spellcheck="false" placeholder="Path of Building code or share link"></textarea>
-        <div class="stack">
-          <input v-model="newNote" class="input" maxlength="200" placeholder="What changed" aria-label="What changed" />
-          <button type="button" class="btn btn-primary" :disabled="!!working || !engineReady || inputKind(newText) === 'empty'" @click="addVersion">Save version</button>
-        </div>
-      </div>
-    </Group>
-
-    <Group id="lab-history" :title="`History of ${build.current}`">
-      <template #help>Newest first. Damage is for the main skill, as Path of Building calculates it.</template>
-      <ol class="history">
-        <li v-for="v in versions" :key="v.id" :class="{ head: v.id === head?.id }">
-          <div class="what">
-            <strong>{{ v.note }}</strong>
-            <span class="muted">
-              {{ when(v.created) }} · {{ SOURCE_TEXT[v.source] }}<template v-if="v.branch !== build.current"> · from {{ v.branch }}</template>
-            </span>
-          </div>
-          <dl class="mini">
-            <dt>DPS</dt>
-            <dd>{{ stat(v, "CombinedDPS") }}</dd>
-            <dt>Life</dt>
-            <dd>{{ stat(v, "Life") }}</dd>
-            <dt>Passives</dt>
-            <dd>{{ v.summary.passives.length }}</dd>
-          </dl>
-          <div class="acts">
-            <button type="button" class="btn btn-sm btn-quiet" @click="compareTo = v.id; compareFrom = v.parent ?? v.id">Compare</button>
-            <button type="button" class="btn btn-sm btn-quiet" @click="copyCode(v)">{{ copiedId === v.id ? "Copied" : "Copy code" }}</button>
-          </div>
-        </li>
-      </ol>
-    </Group>
-
-    <Group id="lab-explore" title="Explorer">
-      <template #help>
-        Path of Building tries changes on the newest version of "{{ build.current }}" and ranks them
-        by your goal. It only knows what Path of Building models, so check a result in game before
-        you spend currency on it.
-      </template>
-
-      <Row label="Improve" for="lab-goal">
-        <template #help>{{ GOALS.find((g) => g.stat === goalStat)?.help }}</template>
-        <Select id="lab-goal" :value="goalStat" @change="goalStat = ($event.target as HTMLSelectElement).value">
-          <option v-for="g in GOALS" :key="g.stat" :value="g.stat">{{ g.label }}</option>
-        </Select>
-      </Row>
-      <Row label="Keep resistances">
-        <template #help>Fire, cold and lightning stay at 75%, or where they are now if lower.</template>
-        <Toggle :checked="keepResists" label="Keep resistances" @change="keepResists = $event" />
-      </Row>
-      <Row label="Keep life">
-        <template #help>Life does not drop below what this version has.</template>
-        <Toggle :checked="keepLife" label="Keep life" @change="keepLife = $event" />
-      </Row>
-
-      <Row label="Next passive points" for="lab-points">
-        <template #help>
-          Picks the best passive one at a time, counting the points on the way to it (up to
-          {{ depth }} away), until the points are spent.
-        </template>
-        <input id="lab-points" v-model.number="points" class="input num" type="number" min="1" max="40" aria-label="Points to spend" />
-        <button type="button" class="btn btn-primary" :disabled="!!working || !engineReady" @click="explorePlan('passives')">Find passives</button>
-      </Row>
-      <Row label="Ascendancy points">
-        <template #help>Plans the ascendancy points this version has left, best first.</template>
-        <button type="button" class="btn" :disabled="!!working || !engineReady" @click="explorePlan('ascendancy')">Find ascendancy</button>
-      </Row>
-      <Row label="Move spent points" for="lab-move">
-        <template #help>
-          Takes back the passives that give the least for your goal and spends those points again.
-          Shown only if the result is better.
-        </template>
-        <input id="lab-move" v-model.number="movePoints" class="input num" type="number" min="1" max="30" aria-label="Points to move" />
-        <button type="button" class="btn" :disabled="!!working || !engineReady" @click="explorePlan('respec')">Find a better layout</button>
-      </Row>
-      <Row label="Support gems">
-        <template #help>Tries every support that fits the main skill in each support slot.</template>
-        <button type="button" class="btn btn-primary" :disabled="!!working || !engineReady" @click="exploreSupports">Find supports</button>
-      </Row>
-
-      <div v-if="staleResult" class="pad"><Notice tone="warn">These results are for an older version. Run the explorer again.</Notice></div>
-
-      <div v-if="passiveResult" class="results">
-        <h3>
-          <template v-if="passiveResult.kind === 'respec'">Moved {{ passiveResult.pointsFreed }} points</template>
-          <template v-else-if="passiveResult.kind === 'ascendancy'">{{ passiveResult.ascendancy }}: {{ passiveResult.pointsSpent }} ascendancy point{{ passiveResult.pointsSpent === 1 ? "" : "s" }}</template>
-          <template v-else>Passive plan: {{ passiveResult.pointsSpent }} point{{ passiveResult.pointsSpent === 1 ? "" : "s" }}</template>,
-          {{ goalLabel.toLowerCase() }} {{ gainText(planGain(passiveResult), passiveResult.start) }}
-        </h3>
-        <p v-if="passiveResult.kind === 'respec' && !passiveResult.improved" class="muted">
-          No better layout found: every passive taken back cost more than the points bought back.
-        </p>
-        <p v-else-if="!passiveResult.plan.length" class="muted">
-          No passive within reach improves this goal<template v-if="keepResists || keepLife"> without breaking a limit</template>.
-        </p>
-        <template v-else>
-          <template v-if="passiveResult.removed?.length">
-            <p class="sub">Take back</p>
-            <ul class="plan">
-              <li v-for="r in passiveResult.removed" :key="r.id" class="remove">
-                {{ r.passives.join(", ") }}
-                <span class="muted"> · {{ r.cost }} point{{ r.cost === 1 ? "" : "s" }}</span>
-                <span class="gain">{{ gainText(-r.loss, passiveResult.start) }}</span>
-              </li>
-            </ul>
-            <p class="sub">Spend on</p>
-          </template>
-          <ol class="plan">
-            <li v-for="p in passiveResult.plan" :key="p.id">
-              <strong>{{ p.name }}</strong>
-              <span class="muted"> · {{ p.cost }} point{{ p.cost === 1 ? "" : "s" }}<template v-if="p.cost > 1">: {{ pathText(p.path) }}</template></span>
-              <span class="good gain">{{ gainText(p.gain, passiveResult.start) }}</span>
-            </li>
-          </ol>
-        </template>
-        <p class="muted small">
-          {{ passiveResult.tried.toLocaleString("en") }} tries<template v-if="passiveResult.timedOut">, stopped at the time limit</template>.
-        </p>
-        <div v-if="passiveResult.result" class="acts">
-          <button type="button" class="btn" :disabled="!!working" @click="savePlan(false)">Save on {{ build.current }}</button>
-          <button type="button" class="btn" :disabled="!!working" @click="savePlan(true)">Save on a new branch</button>
-        </div>
-      </div>
-
-      <div v-if="supportResult" class="results">
-        <h3>Supports for {{ supportResult.skill ?? "the main skill" }}</h3>
-        <p v-if="!supportResult.swaps.length" class="muted">No support fits the main skill.</p>
-        <ol v-else class="swaps">
-          <li v-for="s in supportResult.swaps.slice(0, 10)" :key="s.slot + s.gemId">
-            <span>
-              <strong>{{ s.to }}</strong> instead of {{ s.from }}
-              <span :class="{ good: s.gain > 0, bad: s.gain < 0 }"> {{ gainText(s.gain, supportResult.start) }}</span>
-              <span v-if="s.lineage" class="muted"> · lineage gem (rare)</span>
-              <span v-if="s.broken.length" class="bad"> · {{ brokenText(s.broken) }}</span>
-            </span>
-            <span class="acts">
-              <button type="button" class="btn btn-sm btn-quiet" :disabled="!!working" @click="useSwap(s, false)">Use</button>
-              <button type="button" class="btn btn-sm btn-quiet" :disabled="!!working" @click="useSwap(s, true)">Use on a branch</button>
-            </span>
-          </li>
-        </ol>
-        <p class="muted small">
-          {{ supportResult.tried.toLocaleString("en") }} tries<template v-if="supportResult.timedOut">, stopped at the time limit</template>.
-        </p>
-      </div>
-    </Group>
-
-    <Group id="lab-compare" title="Compare two versions">
-      <template #help>Any two versions, from any branch.</template>
-      <Row label="From" for="lab-from">
-        <Select id="lab-from" :value="compareFrom" @change="compareFrom = ($event.target as HTMLSelectElement).value">
-          <option v-for="v in build.versions" :key="v.id" :value="v.id">{{ v.branch }}: {{ versionLabel(v) }}</option>
-        </Select>
-      </Row>
-      <Row label="To" for="lab-to">
-        <Select id="lab-to" :value="compareTo" @change="compareTo = ($event.target as HTMLSelectElement).value">
-          <option v-for="v in build.versions" :key="v.id" :value="v.id">{{ v.branch }}: {{ versionLabel(v) }}</option>
-        </Select>
-      </Row>
-
-      <p v-if="!comparison" class="muted pad">Pick two different versions.</p>
-      <div v-else class="diff">
-        <table class="stats">
-          <thead>
-            <tr><th scope="col">Stat</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Change</th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="s in comparison.result.stats" :key="s.key">
-              <th scope="row">{{ s.label }}</th>
-              <td>{{ s.from === undefined ? "–" : stat(comparison.from, s.key) }}</td>
-              <td>{{ s.to === undefined ? "–" : stat(comparison.to, s.key) }}</td>
-              <td :class="{ good: s.better === true, bad: s.better === false }">{{ changeText(s) }}</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <p v-if="comparison.result.same" class="muted">Same passives, skills and items.</p>
-        <div v-else class="lists">
-          <section v-if="comparison.result.passivesAdded.length || comparison.result.passivesRemoved.length">
-            <h3>Passives ({{ comparison.result.pointsFrom }} → {{ comparison.result.pointsTo }})</h3>
-            <ul>
-              <li v-for="p in comparison.result.passivesAdded" :key="'+' + p.name" class="add">+ {{ p.name }}<template v-if="p.count > 1"> ×{{ p.count }}</template></li>
-              <li v-for="p in comparison.result.passivesRemoved" :key="'-' + p.name" class="remove">− {{ p.name }}<template v-if="p.count > 1"> ×{{ p.count }}</template></li>
-            </ul>
-          </section>
-          <section v-if="comparison.result.skillsAdded.length || comparison.result.skillsRemoved.length || comparison.result.supportsChanged.length">
-            <h3>Skills</h3>
-            <ul>
-              <li v-for="s in comparison.result.skillsAdded" :key="'+' + s" class="add">+ {{ s }}</li>
-              <li v-for="s in comparison.result.skillsRemoved" :key="'-' + s" class="remove">− {{ s }}</li>
-              <li v-for="s in comparison.result.supportsChanged" :key="'~' + s.skill">
-                {{ s.skill }}:
-                <span v-for="a in s.added" :key="'+' + a" class="add sep">+ {{ a }}</span>
-                <span v-for="r in s.removed" :key="'-' + r" class="remove sep">− {{ r }}</span>
-              </li>
-            </ul>
-          </section>
-          <section v-if="comparison.result.itemsChanged.length">
-            <h3>Items</h3>
-            <ul>
-              <li v-for="i in comparison.result.itemsChanged" :key="i.slot">
-                {{ i.slot }}: {{ i.from ?? "empty" }} → {{ i.to ?? "empty" }}
-              </li>
-            </ul>
-          </section>
-        </div>
-      </div>
-      <div v-if="warnings.length" class="pad">
-        <Notice tone="warn">
-          Path of Building does not count everything in this version, so its numbers are lower or
-          higher than in the game:
-          <ul class="warn-list">
-            <li v-for="w in warnings" :key="w">{{ w }}</li>
-          </ul>
-        </Notice>
-      </div>
-    </Group>
+  <template v-if="!build || !step || !compared">
+    <BuildHome :builds="builds" :guides="guides" :classes="classes" :busy="!!working" :engine="engine" @open="open" @code="importCode" @guide="importGuide" @blank="createBlank" @navigate="emit('navigate', $event)" />
+    <p v-if="working" class="muted" role="status">{{ working }}</p>
   </template>
 
-  <LabAiGroup :settings="settings" @save="emit('saveAi', $event)" />
-  </template>
+  <div v-else class="page">
+    <button type="button" class="btn btn-quiet btn-sm" @click="openId = ''"><Icon name="left" /> My builds</button>
+    <header>
+      <ClassArt :name="step.ascendancy" :fallback="step.className" />
+      <div class="name">
+        <h1><input :value="build.name" maxlength="80" aria-label="Name of the build" spellcheck="false" @change="rename" @keydown.enter="($event.target as HTMLInputElement).blur()" /></h1>
+        <p>
+          {{ step.ascendancy ?? step.className ?? "No class" }}, level
+          <input class="input level" type="number" min="1" max="100" aria-label="Level" :value="step.level" :disabled="!!working || !live" @change="setLevel" />
+          on <strong>{{ branchLabel(build.current) }}</strong>
+        </p>
+      </div>
+      <span class="status" role="status">{{ working || (live || !engine ? "" : "Opening…") }}</span>
+      <div class="acts">
+        <button type="button" class="btn" title="Ctrl+Z" :disabled="!!working || !back" @click="move(back)">Undo</button>
+        <button type="button" class="btn" title="Ctrl+Y" :disabled="!!working || !forward" @click="move(forward)">Redo</button>
+        <ConfirmButton what="this build and its whole history" label="Delete build" @confirm="removeBuild" />
+      </div>
+    </header>
+
+    <dl class="bar">
+      <div v-for="t in bar" :key="t.label"><dt>{{ t.label }}</dt><dd>{{ t.value }}</dd><small :class="t.tone">{{ t.change || "\u00a0" }}</small></div>
+    </dl>
+    <Notice v-if="points?.over" tone="warn">
+      <strong>Not possible in game.</strong> This step spends {{ points.spent }} passive points and this character has {{ points.limit }}, so its numbers are off.
+    </Notice>
+    <Notice v-if="lostRewards" tone="warn">{{ lostRewards }} campaign reward{{ lostRewards === 1 ? " that your first step had is" : "s that your first step had are" }} missing here.</Notice>
+
+    <div class="body">
+      <div class="main">
+        <nav aria-label="Build pages">
+          <button v-for="name in TABS" :key="name" type="button" :aria-current="tab === name ? 'page' : undefined" @click="tab = name">{{ name }}</button>
+        </nav>
+        <div v-if="tab === 'Gear and skills'" class="two">
+          <BuildGear :gear="gear" :live="live" :summary="step.summary" :catalog="catalog" :busy="!!working" :copy-key="settings.hotkeys.copyItem" @edit="edit" />
+          <BuildSkills :key="build.id" :step="step" :numbers="numbers" :settled="settled" :live="live" :catalog="catalog" :busy="!!working" @edit="edit">
+            <template #main><BuildImprove kind="supports" :build-id="build.id" :step="step" :busy="!!working" :engine="engine" @take="take" /></template>
+          </BuildSkills>
+        </div>
+        <section v-else-if="tab === 'Passive tree'" class="tree">
+          <p v-if="points" class="muted">{{ points.spent }} of {{ points.limit }} points spent. Points for weapon sets I and II are spent together.</p>
+          <CharacterTree v-if="shownTree && catalog" :key="build.id" :nodes="catalog.nodes" :draft="shownTree" :compared="compared" :same="compared.id === step.id" :limit="points?.limit" :busy="!!working || !live" @edit="(op, args, note) => edit(op, args, note, 'tree')">
+            <span class="mini"><span v-if="points" :class="{ warn: points.over }">{{ points.spent }} of {{ points.limit }} points</span><template v-for="t in bar.slice(0, 2)" :key="t.label"> · {{ t.label }} {{ t.value }} <small :class="t.tone">{{ t.change }}</small></template></span>
+          </CharacterTree>
+          <p v-else class="muted">{{ engine ? "Opening the tree…" : "The tree needs Path of Building." }}</p>
+          <BuildImprove kind="passives" :build-id="build.id" :step="step" :busy="!!working" :engine="engine" @take="take" />
+        </section>
+        <BuildStats v-else :step="step" :compared="compared" :numbers="numbers" />
+      </div>
+      <BuildHistory
+        :build="build" :step="step" :compared="compared" :busy="!!working" :copied="copied" :engine="engine"
+        @select="(id) => arrange((b) => select(b, id))"
+        @compare="(id) => arrange((b) => ({ ...b, compared: id }))"
+        @pin="(id) => arrange((b) => togglePin(b, id))"
+        @branch="(name) => arrange((b) => switchBranch(b, name))"
+        @rename="(name) => arrange((b) => renameBranch(b, b.current, name))"
+        @start="arrange((b) => branchFrom(b, nextBranchName(b), viewed(b)?.id, Date.now()))"
+        @copy="copyCode" @promote="promote" @remove="removeBranch" @duplicate="duplicate" @paste="pasteStep"
+      />
+    </div>
+  </div>
 </template>
 
 <style scoped>
-.imports { padding-block: var(--s3); border-top: 1px solid var(--grain); }
-.imports summary { cursor: pointer; }
-
-.notices:empty {
-  display: none;
-}
-
-.notices {
-  display: grid;
-  gap: var(--s2);
-  margin-bottom: var(--s4);
-}
-
-.code {
-  display: flex;
-  gap: var(--s2);
-  align-items: flex-start;
-  padding: 0 var(--s4) var(--s3);
-}
-
-.code .textarea {
-  flex: 1;
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-}
-
-.stack {
-  display: grid;
-  gap: var(--s2);
-  min-width: 220px;
-}
-
-.levels {
-  width: 160px;
-}
-
-.field-error {
-  margin: 0 var(--s4) var(--s3);
-  color: var(--avoid);
-}
-
-.build-list,
-.history {
-  list-style: none;
-  margin: 0;
-  padding: 0 var(--s4) var(--s3);
-  display: grid;
-  gap: var(--s2);
-}
-
-.build-pick {
-  display: grid;
-  gap: 2px;
-  width: 100%;
-  text-align: left;
-  padding: var(--s2) var(--s3);
-  border: 1px solid var(--grain);
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--text);
-  cursor: pointer;
-}
-
-.build-pick.on {
-  background: var(--label);
-  color: var(--ink);
-  border-color: var(--label);
-}
-
-.build-pick.on .muted {
-  color: inherit;
-  opacity: 0.75;
-}
-
-.history li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2) var(--s4);
-  padding: var(--s2) 0;
-  border-top: 1px solid var(--grain);
-}
-
-.history li.head .what strong::after {
-  content: " · newest";
-  font-weight: 400;
-  color: var(--text-2);
-}
-
-.what {
-  flex: 1 1 240px;
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.mini {
-  display: grid;
-  grid-template-columns: repeat(3, max-content max-content);
-  gap: 0 var(--s2);
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.mini dt {
-  color: var(--text-2);
-}
-
-.mini dd {
-  margin: 0 var(--s3) 0 0;
-}
-
-.acts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s1);
-}
-
-.pad {
-  padding: 0 var(--s4) var(--s3);
-}
-
-.diff {
-  padding: var(--s2) var(--s4) var(--s3);
-  display: grid;
-  gap: var(--s4);
-}
-
-.stats {
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-
-.stats th,
-.stats td {
-  padding: var(--s1) var(--s3) var(--s1) 0;
-  text-align: right;
-}
-
-.stats th[scope="row"],
-.stats thead th:first-child {
-  text-align: left;
-  font-weight: 400;
-  color: var(--text-2);
-}
-
-.good {
-  color: var(--ok);
-}
-
-.bad {
-  color: var(--avoid);
-}
-
-.lists {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--s4);
-}
-
-.lists h3 {
-  margin: 0 0 var(--s1);
-  font-size: var(--text-sm);
-  color: var(--text-2);
-}
-
-.lists ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 2px;
-}
-
-.add {
-  color: var(--ok);
-}
-
-.remove {
-  color: var(--avoid);
-}
-
-.sep + .sep::before {
-  content: ", ";
-  color: var(--text-2);
-}
-
-.num {
-  width: 80px;
-}
-
-.results {
-  padding: var(--s2) var(--s4) var(--s3);
-  border-top: 1px solid var(--grain);
-}
-
-.results h3 {
-  margin: 0 0 var(--s2);
-  font-size: var(--text-md);
-}
-
-.plan,
-.swaps {
-  margin: 0 0 var(--s2);
-  padding-left: var(--s4);
-  display: grid;
-  gap: var(--s1);
-}
-
-.swaps li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--s2);
-}
-
-.gain {
-  margin-left: var(--s2);
-}
-
-.sub {
-  margin: var(--s2) 0 var(--s1);
-  color: var(--text-2);
-  font-size: var(--text-sm);
-}
-
-.small {
-  font-size: var(--text-sm);
-}
-
-.warn-list {
-  margin: var(--s1) 0 0;
-  padding-left: var(--s4);
-}
-
-.muted {
-  color: var(--text-2);
-}
+.notices { display: grid; gap: var(--s2); margin-bottom: var(--s3); }
+.notices:empty { display: none; }
+.page { container-type: inline-size; display: grid; gap: var(--s3); }
+.page > .btn { justify-self: start; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.name { flex: 1 1 220px; min-width: 0; }
+h1 { margin: 0; }
+h1 input { width: 100%; margin-left: -6px; padding: 0 5px; border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--text); font: 600 var(--text-xl) var(--font-display); text-overflow: ellipsis; }
+h1 input:hover, h1 input:focus { border-color: var(--grain-strong); background: var(--wood-2); }
+.name p { margin: 0; color: var(--text-2); }
+.name strong { color: var(--text); }
+.level { width: 60px; height: 26px; padding-inline: 6px; }
+.status { color: var(--text-2); font-size: var(--text-sm); }
+.acts { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 1px; margin: 0; border: 1px solid var(--grain); border-radius: var(--radius); background: var(--wood-2); overflow: hidden; }
+.bar div { min-width: 0; box-shadow: 0 0 0 1px var(--grain); padding: var(--s2) var(--s3); background: var(--wood-2); }
+.bar dt { overflow: hidden; font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
+.bar dd { margin: 0; font-size: var(--text-xl); font-weight: 600; font-variant-numeric: tabular-nums; }
+.bar small { color: var(--text-2); font-size: var(--text-xs); }
+.bar .good { color: var(--ok); }
+.bar .bad { color: var(--avoid); }
+.bar .warn { color: var(--warn); }
+.body { display: grid; gap: var(--s3); align-items: start; }
+.main { min-width: 0; }
+nav { display: flex; flex-wrap: wrap; gap: var(--s1); margin-bottom: var(--s3); }
+nav button { padding: var(--s2) var(--s3); border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--text-2); font: inherit; cursor: pointer; }
+nav button:hover { color: var(--text); }
+nav button[aria-current] { border-color: var(--grain-strong); background: var(--wood-3); color: var(--text); font-weight: 600; }
+.two { display: grid; gap: var(--s3); align-items: start; }
+.tree { container-type: inline-size; display: grid; gap: var(--s3); min-width: 0; }
+.tree > .muted { margin: 0; }
+.mini { padding: 3px 10px; border: 1px solid var(--grain-strong); border-radius: var(--radius-sm); background: var(--wood-1); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.mini .warn { color: var(--warn); }
+.mini .good { color: var(--ok); }
+.mini .bad { color: var(--avoid); }
+@container (min-width: 620px) { .body { grid-template-columns: minmax(0, 1fr) 210px; } }
+@container (min-width: 880px) { .two { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); } .body { grid-template-columns: minmax(0, 1fr) 230px; } }
 </style>

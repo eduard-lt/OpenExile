@@ -4,8 +4,8 @@ import { brokenText, freeBranchName, gainText, makeGoal, pathText, planNote, res
 
 test("limits come from the build's current stats", () => {
   const now = { FireResist: 75, ColdResist: 60.4, LightningResist: 80, Life: 4210.7 };
-  assert.deepEqual(makeGoal("CombinedDPS", { keepResists: true, keepLife: true }, now), {
-    stat: "CombinedDPS",
+  assert.deepEqual(makeGoal("MainDamage", { keepResists: true, keepLife: true }, now), {
+    stat: "MainDamage",
     limits: [
       { stat: "FireResist", min: 75 },
       { stat: "ColdResist", min: 60 },

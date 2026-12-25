@@ -2,6 +2,7 @@
 // browser with `npm run dev` (see design/README.md). Never part of the shipped app.
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import { labPreview } from "./lab.ts";
 import temple from "../../src/temple/sample-reading.json";
 
 const params = new URLSearchParams(location.search);
@@ -319,10 +320,13 @@ const myListings = [
 
 const fetched = <T>(data: T) => ({ data, fetchedAt: Math.floor(Date.now() / 1000) - 240, note: null });
 
+const lab = labPreview(empty);
 mockWindows("main");
 mockIPC(
   (cmd, args) => {
     const a = args as Record<string, unknown>;
+    const answer = lab(cmd, a ?? {});
+    if (answer !== undefined) return answer;
     switch (cmd) {
       case "plugin:app|version":
         return "0.1.0";

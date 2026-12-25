@@ -54,6 +54,7 @@ import {
   type RoomId,
 } from "../temple/rules.ts";
 import { CAPACITY, MEDALLIONS, useOnRoom, roomTargetError, type Drop, type Medal } from "../temple/medallions.ts";
+import { medallionAdvice, type Advice } from "../temple/advice.ts";
 import Group from "../ui/Group.vue";
 import Icon from "../ui/Icon.vue";
 import Keys from "../ui/Keys.vue";
@@ -154,7 +155,8 @@ function selectDrop(k: number) {
 function recordDrop(m: Medal) {
   if (medals.value.length >= CAPACITY) return;
   medals.value.push({ medal:m });
-  selectDrop(medals.value.length - 1);
+  if (medals.value.length === CAPACITY && m !== "Uromoti") closeMedal();
+  else selectDrop(medals.value.length - 1);
 }
 function removeDrop() {
   if (slot.value >= 0) medals.value.splice(slot.value, 1);
@@ -364,6 +366,15 @@ const planAt = computed(() => {
 const hasEntrance = computed(() => board.value.tiles.some((tile) => tile.kind === "entrance"));
 const broken = computed(() => [...states.value.values()].filter((state) => state.broken));
 const goal = computed(() => GOALS.find((g) => g.id === options.goal)!);
+const advice = computed(() => medallionAdvice({
+  board: toRaw(board.value), options: { ...options }, drops: medals.value.map(d => ({ ...d })),
+  hand: [...hand.value], modifiers: modifiers.value, architect: architect.value, atArchitect: mode.value === "architect",
+}));
+const tip = computed(() => slot.value < 0 ? advice.value[0] : advice.value.find(a => a.slot === slot.value));
+function reviewTip(item: Advice) {
+  if (slot.value !== item.slot) selectDrop(item.slot);
+  if (item.target !== undefined) pinned.value = item.target;
+}
 const shows = computed(() => (guide.open ? CHAPTERS[guide.chapter]?.steps[guide.step]?.shows : undefined));
 
 /** A line or two about the board as it stands, for the strip above it. */
@@ -824,7 +835,7 @@ const info = computed(() => {
         </header>
         <div class="inventory" aria-label="Medallions">
           <div class="belt">
-            <strong>Medallions {{ medals.length }}/{{ CAPACITY }}</strong>
+            <strong :class="{warning: medals.length === CAPACITY}">Medallions {{ medals.length }}/{{ CAPACITY }}{{ medals.length === CAPACITY ? ' · Full' : '' }}</strong>
             <button v-for="(drop,k) in medals" :key="k" class="chip" :class="{on:slot === k}" :aria-pressed="slot === k"
               :title="drop.medal + ' · ' + MEDALLIONS[drop.medal]" @click="selectDrop(k)">
               <RoomIcon v-if="drop.room" :room="drop.room" />
@@ -840,10 +851,24 @@ const info = computed(() => {
               <strong>{{ m }}</strong> {{ action }}
             </button>
           </div>
+          <div v-if="tip && !adding && !(mode === 'hand' && !medal && tip.when === 'Play first' && !selected)" class="advice" aria-live="polite">
+            <div>
+              <span class="timing">{{ tip.when }} · {{ medals[tip.slot].medal }} · {{ goal.name }}</span>
+              <strong>{{ tip.action }}</strong>
+              <p>{{ tip.reason }}</p>
+              <p v-if="medals.length === CAPACITY && !medal" class="capacity">
+                {{ tip.when === 'Before opening' || tip.when === 'After the Architect' ? 'Using one frees a slot for your next drop.' : 'No free slots. Check your options before spending.' }}
+              </p>
+            </div>
+            <button v-if="tip.target !== undefined && (!medal || pinned !== tip.target)" class="btn btn-sm" @click="reviewTip(tip)">Show tile</button>
+            <button v-else-if="!medal && tip.when !== 'Save' && tip.when !== 'Play first'" class="btn btn-sm" @click="reviewTip(tip)">Review</button>
+            <button v-else-if="tip.when === 'Play first' || (!medal && !hand.length && medals[tip.slot].medal === 'Puhuarte')" class="btn btn-sm" @click="closeMedal(); mode = 'hand'">View cards</button>
+          </div>
           <div v-if="medal" class="medal-use">
             <div class="belt">
               <strong>{{ medal }}</strong>
               <span class="faint">{{ MEDALLIONS[medal] }}</span>
+              <button v-if="advice[0]?.slot !== slot" class="btn btn-sm" @click="reviewTip(advice[0])">Top suggestion</button>
               <button class="btn btn-quiet btn-sm" @click="removeDrop">Remove</button>
               <button class="btn btn-quiet btn-sm" aria-label="Cancel medallion" @click="closeMedal"><Icon name="close"/></button>
             </div>
@@ -924,7 +949,7 @@ const info = computed(() => {
             :pinned="pinned"
             :route="medal ? [] : (mode === 'architect' && left ? recommendation : pendingReward)?.route ?? []"
             :targets="!medal && mode === 'architect' ? ranked.map(t => t.index) : []"
-            :current="medal ? bonusSpot?.index ?? null : mode === 'architect' ? recommendation?.index ?? null : next?.index ?? null"
+            :current="medal ? bonusSpot?.index ?? (roomAction && pinned !== null && medalTargets.has(pinned) ? pinned : tip?.target ?? null) : mode === 'architect' ? recommendation?.index ?? null : next?.index ?? null"
             @draw="clickTile"
             @clear="clearTile"
             @point="hovered = $event"
@@ -1636,5 +1661,21 @@ const info = computed(() => {
 .drops button:hover { background:var(--wood-4); }
 .drops strong { display:block; color:var(--text); }
 .medal-use { display:grid; gap:6px; }
+.advice {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:8px 10px;
+  background:var(--wood-1);
+  border-left:3px solid var(--brass);
+}
+.advice > div { flex:1; }
+.advice strong,.timing { display:block; }
+.timing { color:var(--brass); font-size:12px; }
+.advice p { color:var(--text-2); margin:2px 0 0; }
+.advice .capacity { color:var(--text); }
+.board-panel:has(.advice) .board-scroll :deep(.console) {
+  zoom:clamp(.55, min(calc(100cqw / 560px), calc((100vh - 465px) / 522px)), 1);
+}
 .placement-count { font-size:13px; }
 </style>

@@ -25,6 +25,10 @@ can't read a crafting item saved by the new one.
 - [ ] Your saved searches, notes, favorites and hotkeys.
 - [ ] **Mechanics** in the left rail opens 18 pictures. Under **Temple** and **Ritual**, your
       board and watch list are as you left them.
+- [ ] **My builds** (was Build lab) shows a card per build. The build from 23 December has all 5
+      steps, and one added in the test build of 24 December is there too. The Skill tree page is
+      gone on purpose: the tree is a tab of each build. More steps:
+      [My builds](BUILD-LAB-TEST.md)
 - [ ] The arrow beside **Mechanics** opens a list of all 18. Pin one and close the list: it stays
       visible, also after a restart. Which pictures are still hard to understand?
 - [ ] **Crafting** opens. The item on the bench is empty once, because its old save no longer
