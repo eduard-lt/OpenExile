@@ -25,9 +25,24 @@ built in the open.
 | Closing the main window | Keeps the app in the tray (can be turned off) |
 | Main window size and place | Remembered: it reopens where it was left, maximized or not (`.window-state.json` next to the settings, 2026-12-17) |
 | Main window title bar | Drawn by the app in the walnut look, so Windows' accent colour never shows (owner, 2026-12-16) |
-| Main window pages | Grouped in the left rail by what the player is doing: Trade, Builds, League mechanics, Search builders, Quick tools, App, with Start on top. A group folds shut when its title is clicked and stays folded on the next start; the group of the open page always shows (owner asked for categories, 2026-12-18; group names are a proposal for him to change) |
+| Mechanics list | The arrow beside Mechanics in the left rail opens and closes a list of all 18, by shelf; it starts closed and stays as left. A pin on a row, on an overview tile or beside a mechanic's title keeps that mechanic under Mechanics when the list is closed (owner, 2026-12-24). The open mechanic always shows too. 14 of the 18 pictures were redrawn as things you can name at a glance, close to what the player meets in the game, because the first ones were hard to understand (owner, 2026-12-24) |
+| Main window pages | Grouped in the left rail by what the player is doing: Trade, Builds, Search builders, Quick tools, App, with Start and Mechanics on top. A group folds shut when its title is clicked and stays folded on the next start; the group of the open page always shows (owner asked for categories, 2026-12-18; group names are a proposal for him to change) |
+| Mechanics | One rail entry opens an overview of 18 mechanics on four shelves; each is a tab with the same parts in the same order: picture, do this, tool, worth money, patch and doubts (owner asked for a tab for every mechanic, visual, with little text, 2026-12-24; the layout is Claude's proposal). Every tab has its own tool or picture (2026-12-24). All 18 are in `src/mechanics/list.ts`; a tab that needs more replaces a part through a slot of `MechanicPage.vue`. "How it works" folds away and stays folded per mechanic. Designed in Penpot first: [design/penpot](../design/penpot/README.md). Checklist: [MECHANICS-TEST.md](MECHANICS-TEST.md) |
+| Map planner | The Waystones and Tablets tool (Claude's proposal, 2026-12-24): choose how many modifiers the Waystone has and which Tablets go in, and see the revives left, the open Tablet slots and what the Tablets add. Where guides disagree it shows both numbers. It reads nothing from the game and has no key. Rules and sources: [WAYSTONES-TEST.md](WAYSTONES-TEST.md) |
+| Army picker | The Conquerors of Wraeclast tool (Claude's proposal, 2026-12-24): tap the enemy types or choose the battle, get four troops, why each, and where they stand. It counts the game's own bonuses (tags, elements, shields, daze) and does not simulate the battle. Troops and battles are in `src/mechanics/conquerors/troops.ts`, read once from PoE2DB; the app itself asks nothing of the internet for it. A troop the player doesn't have is left out and stays left out. No key. Checklist: [CONQUERORS-TEST.md](CONQUERORS-TEST.md) |
+| Bone picker | The Abyss tool (Claude's proposal, 2026-12-24): tap the item and what you want on it, or paste a copied item, and get the bone and the Omens in the order to use them, where the modifier lands and what a full item loses. It leaves out Omens that change nothing: a side Omen when the slots already decide, a lord's Omen on armour, where the game refuses it. The modifiers only bones can add come from the game's data (`npm run abyss-data`, after `npm run craft-data`). No prices or odds: the game's weights are not known. Reading the Well of Souls choices with the check key comes later and needs the owner's screenshot. No key. Checklist: [ABYSS-TEST.md](ABYSS-TEST.md) |
+| Trial helpers | Trial of Chaos ranks the penalties on offer, Trial of the Sekhemas the afflictions on the next rooms, by what the player's build relies on, what they already took, the boons they have and how far they are (Claude's proposal, 2026-12-24, for the owner to change). The player clicks what they see; nothing is read from the game and there is no key. Build ticks are shared with the Expedition rune picker (`src/mechanics/build.ts`). How bad each choice is, is our own judgement from guides. Checklist: [TRIALS-TEST.md](TRIALS-TEST.md) |
+| Wombgift picker | The Breach tool (Claude's proposal, 2026-12-24): pick the Wombgift and what you want from it, and see if its level is good enough, which Genesis Tree passives to take, and today's prices of what can grow. Rings, amulets and belts have no fixed price, so it sends the player to the check key. No key of its own; it reads nothing from the game. Facts in `src/mechanics/breach/wombs.ts`. Checklist: [BREACH-DELIRIUM-TEST.md](BREACH-DELIRIUM-TEST.md) |
+| Delirium helpers | Three small tools (Claude's proposal, 2026-12-24): a fog bank tracker the player fills in by hand after each map, a Liquid Emotion list (what each does on a Waystone or jewel, its price, and whether three are worth more as one of the next), and a search for the three Emotions that put a passive on an amulet, cheapest first. The 962 recipes are in `src/mechanics/delirium/instil.json`, read from PoE2DB by hand with `npm run instil-data` after a game update; the app itself never asks PoE2DB. Checklist: [BREACH-DELIRIUM-TEST.md](BREACH-DELIRIUM-TEST.md) |
+| Key checklist | The Bosses and Keys tool (Claude's proposal, 2026-12-24): ten boss keys, tap the pieces you own, and see what is missing, where it comes from, where to use it and what the rest costs from the prices the Economy page already loads. A price shows only when every missing piece has one. |
+| Atlas goal picker | The Atlas Masters tool (Claude's proposal, 2026-12-24): choose what you farm, get one Master and four options, with the ones still closed marked as later. Effects are game data; which to take is Claude's choice from four player guides. |
+| Map extras | Essences, Azmeri Spirits, Strongboxes, Shrines, Rogue Exiles and Summoning Circles each answer one question at a glance (Claude's proposal, 2026-12-24): use, sell or corrupt an Essence and which one fits an item; a good chase against the common mistake; which box is worth orbs and when to stop; which shrine to save for the boss; what an exile leaves; how many bosses a circle gives. Only Essences is a picker, the others are pictures. They read nothing from the game and have no key. Rules and sources: [EXTRAS-TEST.md](EXTRAS-TEST.md) |
+| Expedition page | Picture first: a practice dig site (good chain, common mistake, try it), markers, four steps, a rune picker by build, what makes it pay, doubts. Designed in Penpot, then built (2026-12-24). It reads nothing from the game; distances are ours because no source gives the real ones. Checklist: [EXPEDITION-TEST.md](EXPEDITION-TEST.md) |
+| Testing the 2026-12-24 work | All of it goes into one build with one ordered checklist for the owner: [GAME-SESSION-TEST.md](GAME-SESSION-TEST.md). The longer test file of each part stays for details |
 | Overlay at start | Hidden until its hotkey is pressed, so it costs no frame rate |
+| Ritual and Temple tabs | Ritual opens with a picture of why every altar comes before the Favours, and **Buy, defer or reroll?**: the player types Tribute and a price (the last Favours reading fills them in) and gets one answer, plus a bar of how dear a Favour still fits now and after a reroll. The overlay's Favours reading shows the same bar. Deferring is always a range, because guides disagree (10% or 15%). It never acts in the game. Temple gets a picture of three small boards; the planner's layout rules were checked against 1.0.1 and stay, and Terraforming Research was added because 1.0.1 lets each one on offer allow another placement. Proposed by Claude, 2026-12-24. Checklists: [RITUAL-TEST.md](RITUAL-TEST.md), [TEMPLE-TEST.md](TEMPLE-TEST.md) |
 | Check key | One key (default F2, away from WASD: Ctrl+D moved the character and closed menus, owner 2026-12-17) prices the hovered item, opens the price check you can click when pressed again on the same item, and reads the open Runeshape or Ritual Favours menu when no item is under the mouse. The same key again closes what it opened (owner, 2026-12-17: open and close with the left hand); on an item the second press opens the clickable check and the third closes it. At most one Ctrl+C and one picture per press. The separate keep-open, Runeshape and Favours keys stay in Settings, unset by default (owner asked for fewer keys, 2026-12-17; proposal, waiting for his pick) |
+| Smart check key | The check key works out what help to show from what the player points at (owner, 2026-12-23). Currency: exchange price first, trade listings under it, and the exchange price alone when the trade site has none. Waystones, tablets and relics: whether the item fits each saved search, then the price; an item that is unidentified or has a modifier the app cannot match is never called a fit. No item: one picture, then the help for the open window; a window the app does not know opens the quick menu (saved searches, notes, favorites, all hotkeys; the F8 list, which now also has notes and hotkeys). Still at most one Ctrl+C and one picture per press. F8 and F9 keep their keys until the owner has tried the menu. New windows go in `src-tauri/src/recognise.rs`. The Temple Console was added on 2026-12-24 from the owner's screenshot. Next: Currency Exchange, stash and vendor, each needing the owner's screenshot. Checklist: [SMART-KEY-TEST.md](SMART-KEY-TEST.md) |
 | Overlay place | Next to what it is about: a price check beside the inventory (item on the right half) or the stash (left half), using the game's side panel width of 986 px per 1600 px of height; Runeshape and Favours beside the menu read from the screen; other messages in the top-left corner (owner, 2026-12-17). Runeshape prices are a column of price tags, each at its line's height. Overlay zoom follows the game height (1350 unscaled px = 100 %, 75-160 %). The key list shows only the check key and ` (all keys) |
 | Installer | NSIS setup.exe, installed per user (no administrator rights), not code-signed in 0.1 (2026-12-15, see [First release result](#first-release-result)) |
 | Releases | A `v*` tag builds a draft GitHub release; the owner publishes it by hand |
@@ -165,7 +180,7 @@ the owner's in-game test.**
   the roll range or the "%" or space after the value, so it reads the rolled value and
   never the range. Its search patterns use `( )`, `|`, `[ ]` and `\d`, not tested in
   game yet.
-- Data: `npm run regex-data` reads RePoE (game 0.5.5.10) and writes one file per item
+- Data: `npm run regex-data` reads RePoE (game 1.0.1.2.2, 2026-12-24) and writes one file per item
   in `src/data/`: 27 waystone, 87 tablet and 36 relic modifier families. Lines shared
   by many modifiers (such as "more Waystones found in Area") are left out, since they
   cannot tell modifiers apart. Tablet suffixes are grouped by the tablet they belong to.
@@ -178,7 +193,7 @@ the owner's in-game test.**
   still have none, because their whole text sits inside another modifier (relics:
   "Monsters deal X% reduced Damage" inside "Rare Monsters deal…"). Their piece finds
   the fewest others, and the page names them. `^` might fix this later.
-- Gear stats come from `src/data/gear-lines.json` (all 227 stat lines gear can roll),
+- Gear stats come from `src/data/gear-lines.json` (all 240 stat lines gear can roll),
   and each piece is checked against all of them. Some overlaps are left and shown,
   such as Movement Speed also finding "Minions have X% increased Movement Speed".
 - Not known yet: each item's other text (tier, revives and similar lines) is written
@@ -709,11 +724,29 @@ exact and the board is small). Nothing is read from the game or the screen.
 - The board, hand and goal are kept between visits (in the app's own web storage, not in
   settings.json).
 - Not yet: destabilisation risk, Medallions, vaults and reward rooms (marked as "Other
-  room"), reading the Console from a screenshot on a key press (later, owner's go-ahead
-  needed).
+  room"). Reading the Console on a key press was added on 2026-12-24, see below.
 - Checked on 2026-12-16: unit tests (`src/temple/board.test.ts`), the page in a browser.
   Rules not yet checked in the game.
 - Checklist: [TEMPLE-TEST.md](TEMPLE-TEST.md).
+
+**Reading the Temple Console (owner, 2026-12-24: "press a button and upload the rooms i have
+and the medalions to the app and if possible even the layout").** Built, waiting for the
+owner's test in the game.
+- **No new key:** the check key (F2) with the Console open. One picture, as in RULES.md. The
+  overlay shows the board as read and one good next move; the planner has the board with room
+  tiers and Path shapes, the Room Cards and the Medallions.
+- It replaces the planner's board, cards and Medallions. **Put back what I had** undoes it.
+  Goal, Atlas switches and the Architect's placements stay as they were.
+- What it cannot read is never guessed: the tile or card is named as not recognised, and the
+  player sets it. Below 850 pixels of game height the tiers are left to the player.
+- How: `src-tauri/src/temple_read.rs` finds the board by its tile lines, tells rooms and
+  Medallions apart by the game's icons (`src-tauri/data/temple-*.png`, made by
+  `scripts/build-temple-icons.mjs` from PoE2DB) and counts the strokes of the tier numeral.
+  `src/temple/import.ts` turns a reading into a planner board.
+- Tested only on the owner's one screenshot, at several sizes and brightnesses.
+- The owner's screenshot is not in the repository (owner, 2026-12-25). The tests draw a
+  console instead (`temple_drawn.rs`); after a change to the reader, also run the ignored test
+  `reads_the_owners_temple` with a real picture.
 
 **Round 2 (owner feedback 2026-12-17: "needs more work, looks ugly, should teach us").**
 - **Connections:** a card may only go next to a joined tile it connects to (a Path only
@@ -894,7 +927,7 @@ layout overlay and hotkey editor, UI customization, tips.
 - Licence: PoB is MIT (its LICENSE.md is downloaded with it; `base64.lua` inside it is LGPL
   and stays a separate file). Tree art and data belong to GGG. The page credits "Path of
   Building Community".
-- Step 1 built 2026-12-17: page **Skill tree** (Builds group) downloads PoB, updates it
+- Step 1 built 2026-12-17: page **Skill tree** (removed 2026-12-23, now in Settings) downloads PoB, updates it
   (setting `planner.autoUpdate`, on by default; the first download waits for a click),
   goes back to the previous copy, and tries the engine with a blank build or a pasted PoB
   code. Rust: `pob.rs` (commands), `pob_manifest.rs`, `pob_install.rs`, `pob_engine.rs`,
@@ -940,7 +973,7 @@ layout overlay and hotkey editor, UI customization, tips.
   version; (3) explorer: goal plus limits, ranks next passives, support gems, ascendancies;
   (4) OpenExile as an MCP server for Claude Desktop, Claude Code, Codex, opencode, pi;
   (5) AI chat in the app with the player's key; (6) own character, prices in the goal.
-- Known limit (checked 2026-12-18, PoB PoE2 commit 1871953): PoB does not score Impale
+- Known limit, estimated by OpenExile since 2026-12-23 (checked 2026-12-18, PoB PoE2 commit 1871953): PoB does not score Impale
   (`CalcOffence.lua` sets the chance to 0); Poison is scored. The lab shows lines PoB
   cannot model (item mods it does not parse, unknown gems) next to the numbers.
 - Step 1 built 2026-12-18: page **Build lab** (Builds group). Each build is a folder in
@@ -980,7 +1013,110 @@ layout overlay and hotkey editor, UI customization, tips.
   Setup snippets for Claude Code (`claude mcp add --transport http`), Claude Desktop
   (`mcp-remote`) and other apps. Checked in the cloud with the official MCP TypeScript SDK
   and mcp-remote against the protocol code.
-- Next: step 5 (AI chat inside the app with the player's own key), then step 6.
+- Rework (owner asked 2026-12-22: the page was hard to use). Four changes, each tested by the
+  owner before the next: (1) Overview page and correct numbers; (2) build cards, variants,
+  duplicate, rename, save fixes; (3) explorer that protects chosen defences and Spirit;
+  (4) point counts and weapon set colours on the tree, preview of what a save changes.
+- Rework 1 built 2026-12-22: opening a build shows **Overview**, with Improve, History and
+  Manage as tabs. "Branch" is called **variant** on the page. Decisions:
+  - **Main skill damage** (`MainDamage` in `bridge.lua`) replaces PoB's CombinedDPS as the
+    damage number and the explorer's goal. PoB rates some skills per use (`showAverage`,
+    such as Viper Strike); CombinedDPS is then one average hit without poison, so the
+    explorer improved the wrong thing. MainDamage is hits plus damage over time per second,
+    or the damage of one use for a per-use skill without damage over time.
+  - Every skill is calculated in turn (`pob_numbers`, about 4 s for 18 skills) and stored
+    with the version. Versions saved earlier are worked out again when the build is opened.
+  - Spirit **needed** is Spirit minus what PoB says is left, because PoB caps "reserved" at
+    what the character has. Skills can be turned off, also ones granted by items.
+  - Full DPS is "not set up" when no skill is ticked for it in PoB, never 0.
+  - Item lines PoB skips are shown by the numbers they may change. That is a guess from the
+    wording, so the page says "may".
+  - The page, its refresh and the AI tools share one queue for the engine
+    (`src/lab/engine-queue.ts`). A draft is not saved over a newer version of its variant.
+- **Redesign (owner approved 2026-12-23)**: the owner rejected rework 1 (no flow, forms and
+  settings instead of a build). Plan with a clickable prototype:
+  [Builds redesign plan](https://claude.ai/artifact/DimAL11c9xhCJsK6UHJcsx). It replaces
+  rework parts 2 to 4. Four parts, each tested by the owner before the next: (1) build page
+  and history; (2) passive tree, engine settings move to Settings; (3) improvements in place
+  with protected stats; (4) guided crafting in three steps. Decisions: no Skill tree page in
+  the menu once part 2 is done; every change is saved by itself; the Guide tracker stays and
+  gets "Open as a build"; the AI connection is set up in Settings.
+- Redesign part 1 built 2026-12-23. The menu says **My builds** and **Guide tracker**.
+  - No edit mode, drafts or Save. A change goes through the engine (0.7 to 1 s) and becomes a
+    step. Changing the newest step continues the branch; changing an older one starts a new
+    branch (`src/lab/steps.ts`). Steps in a row on the same thing are shown folded.
+  - Back to calling a line of steps a **branch**, not a variant.
+  - Overview, Improve, History, Manage and the editor are gone as places. Gear and skills,
+    Passive tree and All stats are the tabs; the history is always there. The explorer sits
+    on the main skill (supports) and under the tree (passives) until part 3.
+  - `build.json` is file version 2: steps share their passives, skills and items through a
+    pool (`src/lab/pack.ts`), about 2 KB per step plus one 55 KB XML file. The file as it was
+    is kept once as `build.old-format.json`.
+  - History changes do not wait for the engine. Working out every skill goes one skill at a
+    time and stops when the player changes something.
+  - **Points** are counted as PoB does: a point for weapon set I also buys one for set II, and
+    campaign rewards are free. "Move spent points" used to refund campaign rewards and count
+    weapon set points twice, so it spent points the player does not have; fixed. The limit is
+    what PoB allows for the level or what the first step already had, whichever is more. A
+    step above it says "Not possible in game".
+- Redesign part 2 built 2026-12-23: the **Passive tree** tab and no Skill tree page.
+  - Pointing at a passive marks the path, or what goes when it is taken back, and says the
+    points and whether the character has them. One click does it and saves a step.
+  - The engine sends every path with the character (`treePaths` in `bridge.lua`);
+    `src/lab/tree.ts` works out the cost before the click, and the click sends the path that
+    was shown. `scripts/test-character.mjs` makes random clicks and compares.
+  - Points go to normal, weapon set I or weapon set II. Passives on the way get the attribute
+    the player picks; the start value is what the build has most, also for suggestions and the
+    AI (it was always Strength).
+  - The tree marks what changed since the step it is compared with. Jewels are shown in their
+    sockets but cannot be changed yet.
+  - Path of Building's download, updates and going back are in **Settings**, and on My builds
+    while there is no copy. The check for a newer version runs when My builds first opens. An
+    update no longer replaces the engine in the middle of a calculation.
+- Corrections to Path of Building from the owner's game (2026-12-23): the Withering Presence of
+  Cospri's Will costs no Spirit, only its supports do (tested in game: 18 with Clarity II, 131 of 159 in
+  total). An imported character lists it among its own skills, so Path of Building's second
+  copy is hidden (`FREE_SKILL_ITEMS` in `bridge.lua`; add an item only when it
+  was seen in game). Saved numbers are worked out again when `RULES` goes up. Skipped item
+  lines are only called missing when they concern the main skill; the others say why not.
+  Corrupted Blood from weapons stays missing until Path of Building models it.
+- Redesign part 3 built 2026-12-23, "Damage you can trust". Path of Building has no Path of
+  Exile 2 Impale, so `bridge.lua` estimates it and the app always says so.
+  - Rules used (from poe2db and guides, not yet checked in game): an Impale stores 30% of the
+    hit's physical damage before mitigation, a target holds 20, each hit takes out one, the
+    strongest first, and a hit that can Impale takes none out. `fightDamage` compares how many go in and
+    out per second in a steady fight.
+  - Impale magnitude, extra extraction, the limit, "per Impale on target", "with Ambushing
+    Skills" and "in the past 8 seconds" lines are read before the tree loads, so searches
+    value them. The recent ones count as always active while the build can do them.
+  - New numbers: `FightDamage` (per second, with Impale and the second skill) and
+    `ImpaleDamage`. Improvement searches and the AI use `FightDamage` by default.
+  - The fight choices (second skill, its share of the time, from Stealth, enemy armour fully
+    broken) are saved in the build. Poison, bleed and ignite keep going while the second skill
+    is used, as far as the applied stacks and their duration allow. Two steps with different choices or assumptions are marked as not comparable.
+  - The AI sees every passive line as counted, estimated or not counted, and is told that
+    "not counted" does not mean weak.
+  - Whispers of the Damned (owner, 2026-12-23): attacks it empowers gain Chaos damage; the
+    skill is worked out a second time with that, and the difference counts for the empowered
+    part of the attacks. One attack per 10 Power (boss 20, each echo at half), used whenever
+    ready. The strongest poisons count, so few empowered attacks can carry the poison.
+    Damage shared between linked enemies is left out.
+  - Left out: Corrupted Blood, poison from Impale damage, "per Necrotic Poison" and
+    "per Impale extracted" lines, because their rules are unclear.
+  - Open, for the owner to see in game: whether the off hand of one Viper Strike takes out the
+    Impales of the main hand, and whether "Surpassing chance" takes out more than one per hit.
+- Added 2026-12-24 (owner asked whether an AI can get all this information): the AI also
+  reads the rest of the app. `list_mechanics`, `get_mechanic` and `mechanic_helper` give the
+  facts and the tool of every Mechanics tab, with their doubts; `get_player_state` what the
+  player ticked; `get_temple` the Temple board and the next moves; `find_modifiers` and
+  `craft_odds` the crafting simulator; `item_prices` prices already saved on the PC (it never
+  asks a source, see RULES.md). All read-only, in `src/ai/`, and they need no Path of
+  Building. A new mechanic in `src/mechanics/list.ts` is offered by itself; its tool needs an
+  entry in `HELPERS` (`src/ai/mechanics.ts`), and a test fails until it has one. Left out:
+  personal notes and the copied item. Not tried with an AI app on the owner's PC yet.
+- Restored 2026-12-25: the redesign above was only on the owner's PC, so the test build of
+  2026-12-24 went back to the older Build lab. It is now part of the shared code.
+- Later: AI chat inside the app with the player's own key (step 5), then step 6.
 
 ### Later (needs a server or more research)
 

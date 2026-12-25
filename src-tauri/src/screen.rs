@@ -39,6 +39,21 @@ impl Shot {
             .step_by(97)
             .all(|pixel| pixel[0] < 8 && pixel[1] < 8 && pixel[2] < 8)
     }
+
+    /// Text lines, whose boxes are in game pixels, with their boxes in this picture's.
+    pub fn on_picture(&self, lines: &[TextLine]) -> Vec<TextLine> {
+        let scaled = |value: f32| (f64::from(value) * self.scale) as f32;
+        lines
+            .iter()
+            .map(|line| TextLine {
+                text: line.text.clone(),
+                x: scaled(line.x),
+                y: scaled(line.y),
+                width: scaled(line.width),
+                height: scaled(line.height),
+            })
+            .collect()
+    }
 }
 
 /// One reading of the game: where it is, its picture and the text on it.
@@ -53,6 +68,11 @@ pub struct Reading {
 pub fn read_game() -> Result<Reading, String> {
     let area = crate::game::area()
         .ok_or_else(|| "Path of Exile 2 is minimised; nothing was read.".to_string())?;
+    // The picture is of the screen, so another program over the game would be on it. The
+    // player can switch away in the second between the key press and this.
+    if !crate::game::is_foreground() {
+        return Err("Path of Exile 2 is not the active window; nothing was read.".into());
+    }
     let shot = capture(&area)?;
     if shot.is_black() {
         return Err("The picture of the game came out black. Set the game to Windowed or \

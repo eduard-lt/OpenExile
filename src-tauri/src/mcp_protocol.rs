@@ -1,5 +1,6 @@
-//! OpenExile as an MCP server (build lab step 4): the protocol part, without Tauri so it can
-//! be tested anywhere. `mcp_server` does the networking and hands tool calls to the app.
+//! OpenExile as an MCP server (build lab step 4; mechanics and crafting since 2026-12-24):
+//! the protocol part, without Tauri so it can be tested anywhere. `mcp_server` does the
+//! networking and hands tool calls to the app.
 //!
 //! MCP ("Model Context Protocol") is the standard way AI apps such as Claude Desktop,
 //! Claude Code, Codex, opencode and pi use tools. We speak its "Streamable HTTP" transport
@@ -13,25 +14,102 @@ pub const PROTOCOL_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05
 /// Largest request body accepted. Tool arguments are small.
 pub const MAX_BODY: usize = 1_000_000;
 
-const INSTRUCTIONS: &str = "OpenExile is a Path of Exile 2 companion app on the player's PC. These tools read \
-the player's builds in OpenExile's Build lab and test changes with Path of Building's engine. \
+const INSTRUCTIONS: &str = "OpenExile is a Path of Exile 2 companion app on the player's PC. These tools know \
+the game's mechanics, the player's Temple board, crafting odds and saved prices, read the player's builds in \
+OpenExile's Build lab and test changes with Path of Building's engine. \
+For any question about a game mechanic, start with list_mechanics or get_mechanic instead of your own memory: \
+the game changes every patch. mechanic_helper gives OpenExile's own answer for one situation (which bone, \
+which penalty, which troops). These facts come from guides and game data and are not tested in the game: \
+pass on the doubts that come with them. get_player_state has what the player already ticked; ask for the rest. \
 Path of Building does the maths: never estimate damage or defence yourself, call a tool. \
 Builds have versions and branches like git. Only create_build and save_proposal write builds, \
 and saving only adds a version (or a branch); it never deletes anything. \
-Path of Building does not model everything (for example Impale in PoE2): mention the \
-build's warnings when you report numbers. The tools never touch the game.";
+Damage: use FightDamage. It is Path of Building's number plus Impale and the extra Chaos damage of Whispers of the Damned, which Path of Building leaves out and \
+OpenExile estimates (Whispers used whenever it is ready; its damage shared between enemies is not counted); say so when you report it. How Impale works: a hit stores 30% of its physical damage in the target \
+(20 at most), a later hit takes one out as extra damage, and a hit that can Impale never takes one out. \
+Lines are 'counted', 'estimated' or 'not counted'. 'Not counted' means the number ignores the line, NOT that it is \
+weak: never drop or reject a passive, gem or item for low gain when its lines are not counted; name it and let the \
+player decide. To compare ideas (for example poison, Impale and attack damage) save each on its own branch, keep the \
+same fight choices and assumptions on all of them, improve each one, then use compare_versions. \
+Ask the player what they hit with besides the main skill and whether they attack from Stealth before a large respec. \
+Mention the build's warnings when you report numbers. The tools never touch the game.";
 
 fn goal_schema() -> Value {
     json!({
         "type": "string",
-        "enum": ["CombinedDPS", "FullDPS", "TotalEHP", "Life"],
-        "description": "What to improve: CombinedDPS (main skill damage), FullDPS (all skills), TotalEHP (effective life against all hits) or Life."
+        "enum": ["FightDamage", "MainDamage", "FullDPS", "TotalEHP", "Life"],
+        "description": "What to improve: FightDamage (recommended: per second, main skill plus the chosen second skill plus Impale plus Whispers of the Damned), MainDamage (main skill alone, hits plus poison and other damage over time), FullDPS (all skills ticked for it in Path of Building), TotalEHP (effective life against all hits) or Life."
     })
 }
 
-/// The tools the app offers. The app (src/lab/mcp-tools.ts) carries them out.
+/// The tools the app offers. The app (src/lab/mcp-tools.ts, src/ai) carries them out; a test in
+/// src/ai/tools.test.ts checks that both sides name the same ones.
 pub fn tools() -> Value {
     json!([
+        {
+            "name": "list_mechanics",
+            "description": "Every Path of Exile 2 mechanic OpenExile covers (Expedition, Breach, Delirium, Ritual, Abyss, Temple, Conquerors, map extras, both Trials, Waystones, Atlas Masters, bosses and keys): id, what it is about, and what its helper answers.",
+            "inputSchema": {"type":"object","properties":{}}
+        },
+        {
+            "name": "get_mechanic",
+            "description": "Everything OpenExile knows about one mechanic for the current patch: what to do in order, numbers, tables (runes, bones, troops, penalties, boss keys...), where it leads, what is still in doubt, and the inputs of its helper.",
+            "inputSchema": {"type":"object","additionalProperties":false,"required":["mechanic"],"properties":{
+                "mechanic":{"type":"string","description":"Id or name from list_mechanics, such as abyss or Trial of Chaos"}
+            }}
+        },
+        {
+            "name": "mechanic_helper",
+            "description": "OpenExile's own answer for one situation in a mechanic, such as: which of three Trial penalties hurts least, which bone and Omens an item needs, which troops beat an army, buy or defer a Ritual Favour, which boss keys are complete, which Emotions give a passive. get_mechanic lists the inputs with an example; a wrong input is answered with the right ones.",
+            "inputSchema": {"type":"object","additionalProperties":false,"required":["mechanic"],"properties":{
+                "mechanic":{"type":"string","description":"Id or name from list_mechanics"},
+                "input":{"type":"object","description":"The helper's inputs, as get_mechanic describes them"}
+            }}
+        },
+        {
+            "name": "get_player_state",
+            "description": "What the player entered on OpenExile's Mechanics tabs: what their build relies on, boss key pieces, Conquerors army, Atlas Master rows, fog bank, Ritual reductions and the Trial run so far.",
+            "inputSchema": {"type":"object","properties":{}}
+        },
+        {
+            "name": "get_temple",
+            "description": "The player's Temple of Atziri as last read from the game or copied by hand: the board, room tiers, Room Cards in hand, Medallions, Architect rewards, and the planner's best next moves with reasons. Changes nothing.",
+            "inputSchema": {"type":"object","additionalProperties":false,"properties":{
+                "goal":{"type":"string","enum":["rush","loot","xp","craft","balanced"],"description":"Plan for this goal; the player's own goal if left out."}
+            }}
+        },
+        {
+            "name": "item_prices",
+            "description": "Market prices of currency, uniques and other named items from poe2scout, as last saved on the player's PC, with their age. It never downloads. Rare and magic items have no such price: use search_market.",
+            "inputSchema": {"type":"object","additionalProperties":false,"required":["names"],"properties":{
+                "names":{"type":"array","minItems":1,"maxItems":40,"items":{"type":"string"},"description":"Item names, or parts of names"}
+            }}
+        },
+        {
+            "name": "find_modifiers",
+            "description": "Which prefixes and suffixes an item base can roll at an item level, with tiers. Use it to turn a wish such as 'boots with movement speed' into real modifiers.",
+            "inputSchema": {"type":"object","additionalProperties":false,"required":["item_class"],"properties":{
+                "item_class":{"type":"string","description":"Plural class such as Boots, Rings, Bows or Body Armours"},
+                "base":{"type":"string","description":"Exact base name; the highest-level base of the class if left out. Armour bases differ in what they roll."},
+                "item_level":{"type":"integer","minimum":1,"maximum":100,"description":"Default 82"},
+                "search":{"type":"string","description":"Words of the modifier, such as maximum Life. Few hits show every tier."},
+                "kind":{"type":"string","enum":["prefix","suffix"]}
+            }}
+        },
+        {
+            "name": "craft_odds",
+            "description": "For an item and the modifiers the player wants: every orb, bone and Omen that can be used now, best first, with the chance to gain or lose a wanted modifier. OpenExile's crafting simulator does the maths; never estimate crafting odds yourself. Pretend only: nothing is crafted.",
+            "inputSchema": {"type":"object","additionalProperties":false,"properties":{
+                "item_text":{"type":"string","description":"The item as copied in the game with Ctrl+Alt+C"},
+                "item_class":{"type":"string","description":"Instead of item_text: start from a normal item of this class"},
+                "base":{"type":"string"},
+                "item_level":{"type":"integer","minimum":1,"maximum":100},
+                "wants":{"type":"array","minItems":1,"maxItems":6,"description":"Wanted modifiers, in the words of find_modifiers. With neither an item nor wants: the player's own item in the crafting simulator.","items":{"type":"object","additionalProperties":false,"required":["modifier"],"properties":{
+                    "modifier":{"type":"string"},
+                    "tier":{"type":"integer","minimum":1,"description":"This tier or better (1 is best); any tier if left out"}
+                }}}
+            }}
+        },
         {
             "name": "list_classes",
             "description": "List Path of Building classes and ascendancy IDs for create_build.",
@@ -94,7 +172,7 @@ pub fn tools() -> Value {
         },
         {
             "name": "explore",
-            "description": "Lets Path of Building search for improvements on the newest version of a branch. kind: 'passives' plans the next points; 'supports' ranks support gem swaps for the main skill (keep one with try_changes swap_support); 'ascendancy' plans the ascendancy points left; 'respec' moves spent points to better ones. Returns the results and, for a plan, a proposal_id that save_proposal can store. Takes up to a minute.",
+            "description": "Lets Path of Building search for improvements on the newest version of a branch. kind: 'passives' plans the next points; 'supports' ranks support gem swaps for the main skill (keep one with try_changes swap_support); 'ascendancy' plans the ascendancy points left; 'respec' moves spent points to better ones. not_judged lists nearby passives with damage lines nobody counts: consider them yourself. Returns the results and, for a plan, a proposal_id that save_proposal can store. Takes up to a minute.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -111,7 +189,7 @@ pub fn tools() -> Value {
         },
         {
             "name": "try_changes",
-            "description": "Applies changes to the newest version of a branch in Path of Building, without saving, and returns the new numbers next to the old ones plus a proposal_id. Actions: {action:'add_support', skill, gem} (gem name from fitting_supports), {action:'swap_support', skill, from, to} (as listed by explore 'supports'), {action:'remove_gem', skill, gem}, {action:'set_main_skill', skill}, {action:'take_passive', passive} (by name; the points on the way are taken too), {action:'remove_passive', passive}, {action:'set_level', level}. skill is the 1-based skill number from get_build, or the active gem's name.",
+            "description": "Applies changes to the newest version of a branch in Path of Building, without saving, and returns the new numbers next to the old ones plus a proposal_id. Actions: {action:'add_support', skill, gem} (gem name from fitting_supports), {action:'swap_support', skill, from, to} (as listed by explore 'supports'), {action:'remove_gem', skill, gem}, {action:'set_main_skill', skill}, {action:'take_passive', passive} (by name; the points on the way are taken too), {action:'remove_passive', passive}, {action:'set_level', level}, {action:'set_fight', second_skill, share, from_stealth, armour_broken} (second_skill: name of another skill of the build or 'none'; share: part of the time it is used, 0.05 to 0.9; from_stealth: count bonuses of Ambushing Skills; armour_broken: enemy armour is fully broken). skill is the 1-based skill number from get_build, or the active gem's name.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -137,7 +215,7 @@ pub fn tools() -> Value {
         },
         {
             "name": "search_passives",
-            "description": "Finds passives by name on the tree of the newest version: whether they are taken, what they do, and how many points they cost from the tree as it is.",
+            "description": "Finds passives by name or by words in what they do (for example 'impale') on the tree of the newest version: whether they are taken, what each line does and whether it is counted, estimated or not counted, and how many points they cost from the tree as it is.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -301,7 +379,7 @@ pub fn refuse(request: &Request, token: &str) -> Option<(u16, &'static str)> {
     }
     let expected = format!("Bearer {token}");
     if token.is_empty() || request.header("authorization") != Some(expected.as_str()) {
-        return Some((401, "Missing or wrong token. Copy the setup from OpenExile's Build lab page."));
+        return Some((401, "Missing or wrong token. Copy the setup from OpenExile's Settings page."));
     }
     let path = request.path.split('?').next().unwrap_or("");
     if path != "/mcp" {
@@ -350,6 +428,8 @@ mod tests {
         let names: Vec<&str> = list["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
         assert!(names.contains(&"create_build") && names.contains(&"list_classes") && names.contains(&"search_market"));
         assert!(names.contains(&"explore") && names.contains(&"save_proposal"));
+        assert!(names.contains(&"get_mechanic") && names.contains(&"get_temple") && names.contains(&"craft_odds"));
+        assert_eq!(names.iter().collect::<std::collections::HashSet<_>>().len(), names.len());
         for tool in list["result"]["tools"].as_array().unwrap() {
             assert_eq!(tool["inputSchema"]["type"], "object");
         }

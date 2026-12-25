@@ -26,6 +26,27 @@ Use a copy of the console. The planner makes no changes in the game.
 - [ ] Use Estazunti for a second placement. Copy the new highlights from the game. Choose **New kill** and check that placed rooms remain.
 - [ ] Check that ordinary Cards excludes restricted rewards and Board → Copy rewards can reproduce a room from a previous visit.
 
+- [ ] With Secrets of the Ancients, enter each **Terraforming Research** on offer. Each adds one
+      placement for any room. Does **Total placements this kill** match the console?
+
+## Read it with F2
+
+Open the Temple Console and keep the mouse off the board. Not tried in the game yet.
+
+- [ ] Press **F2**. Within about two seconds the overlay shows your board and a next move.
+- [ ] Compare the board: every room, its tier, and which way each Path opens.
+- [ ] Compare the Room Cards and the Medallions, one by one.
+- [ ] Open **Mechanics**, **Temple**: the planner holds the same. **Put back what I had** brings
+      back your old board.
+- [ ] Place a room in the game and press **F2** again: the planner follows.
+- [ ] Press **F2** while the mouse is on a tile, so its description covers the board. It should
+      say what it could not read, never show a wrong room.
+- [ ] A room of Tier IV, and a room of Tier I: is the tier right? The screenshot had neither.
+- [ ] After the Architect, with restricted cards in hand: are they read?
+- [ ] With only one or two cards, and with no Medallion: nothing is made up.
+
+If something is wrong, a screenshot of the Console at that moment is all I need.
+
 ## Medallions
 
 - [ ] Record six drops above the board, including duplicates. A seventh should be unavailable.
@@ -41,5 +62,17 @@ Use a copy of the console. The planner makes no changes in the game.
 [Room Upgrades and Power](https://poe2db.tw/us/Room_Upgrades) describes power delivery and matching tiers.
 [Atziri’s Temple](https://poe2db.tw/us/Atziris_Temple) lists per-tier values, transformed barracks, medallions and capacity changes.
 [The community wiki](https://www.poe2wiki.net/wiki/Temple_of_Atziri) describes generator distance and placement restrictions.
+
+Checked again for patch 1.0.1 on 2026-12-24. Tiers, upgraders, power and room effects on PoE2DB
+match the planner, so its layout rules stay. What changed or was added:
+
+- [Secrets of the Ancients](https://poe2db.tw/us/Secrets_of_the_Ancients) (1.0.1): each Terraforming
+  Research on offer allows one more restricted room, of any kind. The planner now has that reward and
+  counts it.
+- Royal Access needs a temple of level 75 or higher, and rewards you can reach are always lost after
+  the run ([PoE2DB](https://poe2db.tw/us/Atziris_Temple)).
+- Lost first: rooms at the end of a chain ([Raiddex](https://raiddex.com/en/path-of-exile-2/guides/atziris-temple)).
+- Architect and Atziri in separate runs ([Guides Factory](https://guides-factory.com/guides/poe2-temple-guide)); one
+  source, and the rush video the guide uses kills both.
 
 Compare the in-app **Planner assumptions and limits** against a live console. Record the patch, Atlas passives and screenshots for disagreements, especially range endpoints and Tier IV thresholds.

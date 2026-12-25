@@ -8,6 +8,8 @@ export const MEDALLIONS = {
   Puhuarte: "Replace ordinary cards. Keep restricted cards and enter the new draw.",
   Hayoxi: "Reroll a restricted room on the board. Record its replacement.",
   Estazunti: "Allow one extra placement from the Architect’s offers.",
+  Xopec: "Raise the most crystals you can hold by six, up to 60.",
+  Azcapa: "Raise the most Medallions you can hold by one, up to six.",
   Zantipi: "Add a random Waystone modifier, up to eight. Lose one every ten openings.",
 };
 export type Medal = keyof typeof MEDALLIONS;

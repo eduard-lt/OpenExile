@@ -4,13 +4,15 @@ import Group from "../ui/Group.vue";
 import PageHeader from "../ui/PageHeader.vue";
 import Row from "../ui/Row.vue";
 import Toggle from "../ui/Toggle.vue";
+import EngineGroup from "./EngineGroup.vue";
+import LabAiGroup from "./LabAiGroup.vue";
 
 defineProps<{ settings: Settings; version: string }>();
-const emit = defineEmits<{ option: [name: "closeToTray" | "startMinimized", on: boolean] }>();
+const emit = defineEmits<{ option: [name: "closeToTray" | "startMinimized", on: boolean]; saveAi: [ai: Settings["ai"]]; savePlanner: [planner: Settings["planner"]] }>();
 </script>
 
 <template>
-  <PageHeader title="Settings">How OpenExile starts and closes.</PageHeader>
+  <PageHeader title="Settings">Window, Path of Building, and the AI connection.</PageHeader>
 
   <Group id="settings-window" title="Window and tray">
     <Row>
@@ -34,6 +36,10 @@ const emit = defineEmits<{ option: [name: "closeToTray" | "startMinimized", on: 
       <template #help>Open this window again from the tray icon.</template>
     </Row>
   </Group>
+
+  <EngineGroup :settings="settings" @save="emit('savePlanner', $event)" />
+
+  <LabAiGroup :settings="settings" @save="emit('saveAi', $event)" />
 
   <Group id="settings-about" title="About">
     <Row label="Version">

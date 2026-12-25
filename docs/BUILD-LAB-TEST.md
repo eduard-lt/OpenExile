@@ -1,80 +1,114 @@
-# Build lab, step 1: test checklist
+# My builds: test checklist
 
-Step 1 keeps builds with a history: import, save versions, branch, compare. Path of Building
-must be downloaded first (Skill tree page). Back up
-`%APPDATA%\io.github.eduard-lt.openexile\settings.json` first and restore it afterwards.
+Path of Building must be downloaded first (My builds offers it; later it is in Settings). To be safe, copy the folder
+`%APPDATA%\io.github.eduard-lt.openexile\builds` somewhere before the first test.
 
-Tested in the cloud (Linux, 2026-12-18, PoB 0.26.0): the engine side of guide import
-(passives by file id, Titan from `Warrior1`, gems, level, unknown ids reported), the item
-list with a line PoB cannot read, the history rules (8 tests) and storage (3 tests). The page
-was checked in a browser with made-up data. Not tested on Windows or with a real build yet.
+## Build page and history (2026-12-23)
 
-## Import
+Checked so far: history rules and storage with automated tests, the engine with one real build
+(PoB 0.27.0, read only), and the page in a browser with made-up data. Not tested in the app yet.
 
-- [ ] Open **Build lab** (Builds group). "No builds yet" shows, with the folder it saves to.
-- [ ] Paste your own PoB code, optionally type a name, click **Add**. The build appears in
-      **Your builds** with its ascendancy, level and passive count; the history has one
-      version, "Imported from a Path of Building code".
-- [ ] Paste a pobb.in link (and a Maxroll `maxroll.gg/poe2/pob/...` link if you have one).
-      The button says **Download and add**; the note says where it came from.
-- [ ] Paste a poe.ninja or Mobalytics link: a plain message says to copy the code instead.
-- [ ] With a guide on the **Build tracker** page: pick it, type `30, 60, 90`, click **Add**.
-      Three versions appear, "Guide at level 30/60/90". A yellow note says guide files have no
-      rare gear. Copy the level-90 version's code into the real PoB: tree, ascendancy and
-      gems should match the guide.
+- [ ] **My builds** shows a card per build. Your old builds are there with all their versions.
+- [ ] Open one: gear, skills and Spirit show. The first time, the damage of each skill takes a
+      few seconds; the next time it is immediate.
+- [ ] Change five things (turn a skill off, a gem level, a support, an item, a passive). Each
+      takes about a second and appears in **History**. There is no Save button.
+- [ ] **Undo** twice, also right after a change while the skills are still being worked out.
+- [ ] Change something now: a new branch starts, and the steps you undid are still there.
+- [ ] Rename the branch, pin a step, **Compare with this**, then open another step: the bar at
+      the top and **All stats** show the difference.
+- [ ] Close the app and open it again: every step and branch is there.
+- [ ] **More**: start a branch, copy a step to a new build, copy its code into the real PoB,
+      use a branch as Main, delete a branch, add a build you changed in PoB as a step.
+- [ ] Tick **Put on items I copy in game**, hover an item in game and press the copy key: it
+      goes on, as a step.
+- [ ] Your old AI respec says **Not possible in game**. On your import, **Passive tree**,
+      **Move spent points**: the result keeps your point count and all campaign rewards.
+- [ ] New build: a code, a link, a guide with levels `30, 60, 90`, and a class. Delete one.
+- [ ] Compare damage per skill with poe.ninja, and life, energy shield, evasion, resistances
+      and largest hits with the real PoB.
+- [ ] **Settings** has **Connect an AI**, and an AI that was connected still works.
 
-## Versions and branches
+## Spirit and missing effects (2026-12-23)
 
-- [ ] Change the build in the real PoB (a few passives, a support gem), copy its code,
-      paste it under **Save a new version** with a note, **Save version**. It shows on top
-      of the history.
-- [ ] **Compare** on the newest version: the passives you added and removed, the support
-      you swapped, and DPS and life changes in green (better) or red (worse).
-- [ ] Type a branch name (try "sandstorm"), **Create**. The branch picker shows it. Save a
-      version on it. main's history does not show it.
-- [ ] Compare a main version with a sandstorm version using **From** and **To**.
-- [ ] **Make this the main build** on the branch: main gets a new version "Took
-      "sandstorm"", and you are back on main.
-- [ ] Delete a branch (two clicks). Rename and delete a build.
-- [ ] Close and reopen the app: everything is still there.
+- [ ] With Cospri's Will on, its Withering Presence is listed once and holds only the Spirit
+      of its supports (18 with Clarity II). Spirit needed matches the game (131 of 159).
+- [ ] Open the yellow line above the skills: it lists the missing effects, and below them what
+      was skipped without changing the main skill, with the reason.
 
-## Explorer
+## Passive tree (2026-12-23)
 
-- [ ] Open a build with damage, leave **Improve** on "Damage of the main skill", **Find
-      supports**. Within a few seconds a list shows swaps such as "X instead of Y +12%".
-      Pick one, set the same gem in the real PoB: its DPS change should match.
-- [ ] **Use on a branch**: a branch "explorer" appears with a version "Explorer: X instead
-      of Y (+12%)".
-- [ ] Set **Next passive points** to 5, **Find passives**. A plan lists passives with the
-      points on the way. **Save on a new branch**, copy its code into PoB: the passives are
-      there and DPS matches.
+Checked so far: random clicks on copies of two saved builds cost and returned exactly what the
+tree announced (PoB 0.27.0), and the page in a browser with the real engine. Not tested in the
+app yet.
+
+- [ ] Open your build, **Passive tree**: it matches your tree in game, with weapon set I and II
+      in their colours, and the point counts are right.
+- [ ] Point at a passive a few steps away: the path lights up and the note says the points.
+      Click: exactly that path is taken, for exactly those points. **Undo** takes it away.
+- [ ] Point at a passive in the middle of your tree: what would go lights up red. Click, then
+      **Undo**.
+- [ ] Choose **Weapon set I** and take a passive, then the same number with **Weapon set II**:
+      the second ones cost nothing.
+- [ ] Pick an attribute above the tree and take a path: attribute passives get it. Shift+click
+      changes one you have.
+- [ ] Search "poison": the list and the tree show the matches. **Take** works from the list.
+- [ ] **Compare with this** on an older step: new passives have a green ring, removed ones red.
+- [ ] **Full window**, drag, scroll, click, Ctrl+Z, Esc.
+- [ ] **Settings**, **Path of Building**: the version shows, **Check for updates** works.
+
+## Finding improvements
+
+- [ ] Open the main skill, **Find a better support**. Within a few seconds a list shows swaps
+      such as "X instead of Y +12%". Pick one, set the same gem in the real PoB: its damage
+      change should match. **Try it** adds a step; **Undo** takes it away.
+- [ ] **Passive tree**, 5 points, **Spend new points**: a plan lists passives with the points on
+      the way. **Try it**, copy its code into PoB: the passives are there and damage matches.
 - [ ] With **Keep resistances** and **Keep life** on, nothing in the plan lowers them.
-- [ ] Try "Toughness" as the goal: the plan picks defensive passives.
-- [ ] A support or passive from the plan that sounds wrong in game: note it. PoB only knows
-      what it models.
+- [ ] Try "Toughness": the plan picks defensive passives.
+- [ ] A support or passive that sounds wrong in game: note it. PoB only knows what it models.
 
 ## Honesty about the numbers
 
-- [ ] For a build with an item PoB cannot fully read, the compare panel lists the slot and
-      how many lines are not counted.
-- [ ] DPS for an Impale build is lower than in game (PoB does not count Impale yet). Note
-      what you see.
+- [ ] For a build with an item PoB cannot fully read, **All stats** has a yellow button that
+      lists the lines that are not counted.
+- [ ] Open the main skill of an Impale build: **Impale per second, worked out by OpenExile**
+      shows how many go in and out.
+- [ ] **Also hit with** another skill: the damage at the top becomes "Damage, both skills" and
+      a step is saved. **Always attack from Stealth** raises it if you have such passives.
+- [ ] **Enemy armour is fully broken** raises hits and Impale, not poison.
+- [ ] With **Whispers of the Damned** on, the main skill shows what it adds; turning the skill
+      off removes it. In game: how many attacks does one shout empower on a boss, and do the
+      two echoes of Echoing Cry empower more?
+- [ ] Compare two steps with different choices: **All stats** says they do not compare fairly.
+- [ ] **All stats** lists the passive lines OpenExile adds and the ones nobody counts.
+- [ ] In game, on one strong enemy: does Viper Strike alone take out its own Impales, or only
+      another skill? Does it ever take out two with one hit?
 
 ## Connect an AI (step 4)
 
-1. Build lab, bottom: turn on **Allow AI apps on this PC**. The line under it should say
+1. Settings: turn on **Allow AI apps on this PC**. The line under it should say
    "Listening on http://127.0.0.1:39217/mcp". If it names a port problem, pick another port.
 2. Claude Code: copy the first setup, run it in a terminal, then `claude mcp list` should
    show `openexile` as connected. Claude Desktop: paste the second setup into its config,
    restart it, and look for the openexile tools in the tools menu.
 3. Ask: "List my builds in OpenExile." Then: "Find 5 passive points for more damage on
    <build> and keep resistances." It should call explore and quote Path of Building's
-   numbers. Ask it to save: a new branch "ai" appears in the build, its version marked
-   "proposed by an AI", and your current branch stays selected.
-4. While you are in **Edit** on the Build lab page, ask the AI for anything with the
-   engine: it should say you are editing and wait.
+   numbers. Ask it to save: a new branch "ai" appears in the build, its step marked
+   "By an AI", and you stay on the step you were on.
+4. Change something on a build while the AI is working: both finish, one after the other.
 5. Press **New secret**: the AI app should now fail with "Missing or wrong token" until you
    copy the setup again.
 6. In a browser, open http://127.0.0.1:39217/mcp: it must not show your builds (you get
    "Missing or wrong token" or "Only POST").
-7. Turn the switch off: the AI app can no longer connect.
+7. The rest of the app (after an update, restart the AI app so it sees the new tools):
+   - "Which mechanics does OpenExile know?" It should list 18.
+   - "Trial of Chaos offers me Volatile Fiends, Random Projectiles and Chaotic Monsters, I play
+     melee. Which one?" It should give the same order as the Trial of Chaos tab.
+   - Fill in the Temple planner (or press F2 on the Temple Console), then "What should I build
+     next in my Temple?" The move should match the planner's.
+   - Copy an item with Ctrl+Alt+C, paste it to the AI and ask for the best next craft for a
+     modifier you want.
+   - "What is a Divine Orb worth?" It should say how old the price is, or tell you to open
+     Mechanics, Bosses and Keys first. It must not download prices itself.
+8. Turn the switch off: the AI app can no longer connect.

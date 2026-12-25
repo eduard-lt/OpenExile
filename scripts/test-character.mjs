@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import art from "../src/lab/art/catalog.json" with { type: "json" };
+import { planClick, pointsSpent, treeCounts } from "../src/lab/tree.ts";
 import passiveArt from "../src/lab/art/passives.json" with { type: "json" };
 
 const root = fileURLToPath(new URL("../src-tauri/pob/", import.meta.url));
@@ -45,6 +46,11 @@ try {
   assert.equal(geared.stats.Life, blank.stats.Life + 65);
   assert(Object.hasOwn(art.b,geared.inventory[0].baseId));
   const baseline = xml;
+  const flagged = await edit("equip", { slot: "Helmet", raw: helm + "\nUnrecognised test modifier" });
+  const warning = flagged.summary.items.find(i => i.slot === "Helmet");
+  assert.equal(warning.unsupported, 1);
+  assert.deepEqual(warning.skippedLines, ["Unrecognised test modifier"]);
+  xml = baseline;
   const swapped = await edit("equip", { slot: "Helmet", raw: "Rarity: UNIQUE\nAbyssus\nGoliath Greathelm" });
   const unique = swapped.inventory.find(i => i.id === swapped.slots.find(s => s.name === "Helmet").item);
   assert.equal(unique.title,"Abyssus");
@@ -67,7 +73,7 @@ try {
   assert.equal(second.stats.Life, geared.stats.Life);
   const { supports } = await edit("supports", { group });
   await edit("add_support", { group, gemId: supports[0].id });
-  const node = blank.catalog.nodes.find(n => !n.start && second.costs[n.id] === 1).id;
+  const node = blank.catalog.nodes.find(n => !n.start && second.tree.next[n.id] < 0).id;
   await edit("alloc", { node });
   const restored = await edit("open");
   assert(restored.nodes.includes(node));
@@ -80,11 +86,44 @@ try {
   assert.equal(gems[0].artId,gemId);
   assert(Object.hasOwn(art.g,gems[1].artId));
   assert(!(await edit("dealloc", { node })).nodes.includes(node));
-  const normal = blank.catalog.nodes.find(n => n.kind === "Normal" && !n.ascendancy && second.costs[n.id] === 1);
+  const normal = blank.catalog.nodes.find(n => n.kind === "Normal" && !n.ascendancy && second.tree.setNext[1][n.id] < 0);
   assert(normal);
   await edit("alloc", { node: normal.id, set: 2 });
   const saved = await edit("open");
   assert.equal(saved.summary.passives.find(p => p.id === normal.id).weaponSet, 2);
+
+  // Random clicks on the tree cost and return exactly what the app says before the click.
+  const nodes = new Map(blank.catalog.nodes.map(n => [n.id, n]));
+  let seed = 7;
+  const pick = list => list[(seed = (seed * 1103515245 + 12345) % 2147483648) % list.length];
+  let now = saved, taken = 0, returned = 0, refused = 0;
+  for (let i = 0; i < 60; i++) {
+    const have = new Set(now.summary.passives.map(p => p.id));
+    const remove = i % 4 === 3;
+    let mode = i % 3;
+    const at = pick(blank.catalog.nodes.filter(n => remove === have.has(n.id) && !n.start && n.kind !== "OnlyImage" &&
+      (remove || (now.tree.next[n.id] !== undefined && (now.tree.next[n.id] < 0 || i % 5 === 0)))));
+    if (at.free) mode = 0;
+    const plan = planClick(now, nodes, at.id, mode);
+    if (typeof plan === "string") { refused++; continue; }
+    const attribute = ["Strength", "Dexterity", "Intelligence"][i % 3];
+    now = await edit(remove ? "dealloc" : "alloc", { node: at.id, set: mode, path: remove ? undefined : [...plan.ids, ...plan.promoted], attribute });
+    const after = new Set(now.summary.passives.map(p => p.id));
+    const label = `${plan.kind} ${at.name} (${at.id}) with mode ${mode}`;
+    const expected = new Set(have);
+    for (const id of plan.ids) remove ? expected.delete(id) : expected.add(id);
+    assert.deepEqual([...after].sort(), [...expected].sort(), label);
+    assert.equal(now.stats.PointsSpent, pointsSpent(plan.after), label);
+    assert.deepEqual(treeCounts(now, nodes), plan.after, label);
+    if (!remove) for (const id of plan.ids) if (nodes.get(id).attribute) assert.equal(now.summary.passives.find(p => p.id === id).name, attribute);
+    remove ? returned++ : taken++;
+  }
+  const near = blank.catalog.nodes.find(n => n.attribute && now.tree.next[n.id] < 0);
+  if (near) now = await edit("alloc", { node: near.id, path: [near.id], attribute: "Strength" });
+  const own = now.summary.passives.find(p => nodes.get(p.id)?.attribute);
+  now = await edit("attribute", { node: own.id, attribute: "Intelligence" });
+  assert.equal(now.summary.passives.find(p => p.id === own.id).name, "Intelligence");
+  console.log(`Tree: ${taken} paths taken, ${returned} taken back, ${refused} refused, all as announced`);
   console.log("Character editor round trip passed with PoB " + restored.version);
 } finally {
   engine.kill();

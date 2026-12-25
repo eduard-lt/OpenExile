@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { emptyBoard, legalSpots, place, planHand } from "./board.ts";
-import { newConsole, placeReward, rankTargets, remaining } from "./architect.ts";
+import { chooseOffer, newConsole, placeReward, rankTargets, remaining } from "./architect.ts";
 
 test("the Architect accepts only marked empty tiles, separately from the ordinary hand", () => {
   const b = emptyBoard();
@@ -45,4 +45,17 @@ test("route preview follows Path exits and treats unreachable offers as placeabl
   assert.equal(rankTargets(b, state.offers[0])[0].paths, Infinity);
   assert.ok(placeReward(b, state, 68));
   assert.equal(rankTargets(place(b, 67, "path"), state.offers[0])[0].paths, 0);
+});
+
+test("a Terraforming Research on offer allows one more placement, of any room", () => {
+  let state = chooseOffer(newConsole(), 0, "terraforming");
+  assert.equal(remaining(state), 2);
+  state = chooseOffer(state, 0, "terraforming");
+  assert.equal(remaining(state), 2);
+  state = chooseOffer(state, 1, "currency");
+  assert.equal(remaining(state), 2);
+  state.offers[1].targets = [1];
+  const placed = placeReward(emptyBoard(), state, 1)!;
+  assert.equal(remaining(placed.state), 1);
+  assert.equal(remaining(chooseOffer(placed.state, 0, null)), 0);
 });

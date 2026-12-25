@@ -160,7 +160,19 @@ shell; the ivory label carries selection and the one primary action per view.
   Nowhere else.
 - **Wing colours only on the temple.** The Temple planner colours rooms by wing (Barracks,
   Forge, Flesh, Arcane, Power, Special), so a busy board reads as neighbourhoods. These
-  muted hues live in `TemplePage.vue` and are used nowhere else.
+  muted hues live in `TemplePage.vue`, and `TemplePicture.vue` repeats them; they are used nowhere else.
+- **Good and bad runes** (2026-12-24): on the Expedition page, `ok` marks a rune worth
+  passing on and `avoid` one to keep out, on the dig site and in the rune lanes. The marks
+  also differ in shape (dot and diamond), so colour is never the only sign.
+- **Take, careful, avoid** (proposal, 2026-12-24): on the Trial tabs, `ok` marks a choice that
+  hardly hurts and `avoid` one to stay away from, with a dot, a bar and a diamond as the second
+  sign. The best choice on offer is an ivory label.
+- **Mechanic colours only in pictures** (proposal, 2026-12-24). Each mechanic has one muted
+  hue in `src/mechanics/list.ts`, used for its own drawings and the ground behind them, so a
+  player finds it at a glance. Never for text, buttons or states. Every hue is at least
+  3.6:1 on its ground.
+- **Shard colours only in the Delirium picture** (proposal, 2026-12-24): purple, orange and red
+  copy the game's own shards, always with the words beside them.
 - **Rarity colours only on items.** They copy the game's convention so players read items at
   a glance; never use them for UI state.
 - Contrast (checked): `text` on `wood-1` 14.6:1, `text-2` 7.7:1, `text-3` 5.3:1 (4.95:1 on
@@ -183,7 +195,7 @@ control does to the game, the clipboard or the internet, in plain words.
 ## Layout
 
 - **Main window:** 480 px to full screen. At 760 px and wider, a 224 px rail on the left
-  lists pages in groups (Overview, Search builders, In game, App), with the GGG notice at its
+  lists pages in groups (Trade, Builds, Search builders, Quick tools, App), with the GGG notice at its
   foot. Narrower, a top bar holds the brand and a page menu button; the notice moves to the
   bottom of each page.
 - **Pages** use container queries, not the window size: a builder page splits into list and
@@ -209,7 +221,7 @@ for anything with behaviour. The gallery shows each one in its states.
 
 | Component | Use it for |
 |---|---|
-| `AppShell` | The main window frame. Add a page to `groups` in `MainWindow.vue`. |
+| `AppShell` | The main window frame. Add a page to `groups` in `MainWindow.vue`. A page with `children` gets a list that opens and closes; pinned children and the open one always show. |
 | `TitleBar` | The main window's own title bar (walnut, never the Windows accent colour), with minimize, maximize and close. Empty parts drag the window. |
 | `AppMark` | The app icon (`src/assets/app-icon/`, master `design/icon/icon-1024.png`), the same artwork as the installer and tray icon. Do not redraw it. |
 | `PageHeader` | Top of every page: title, one or two sentences, actions on the right. |
@@ -223,6 +235,9 @@ for anything with behaviour. The gallery shows each one in its states.
 | `Notice`, `EmptyState` | App state messages; what an empty list will hold and the first step. |
 | `ConfirmButton` | Deleting in two clicks. |
 | `Icon` | Line icons drawn for the app, 16 px grid, 1.5 px stroke. |
+| `PinButton` | Keeping a page in the rail. Outline when off, filled when on; on lists it shows when the row is pointed at or already pinned. |
+| `MechanicPage` (`src/mechanics/`) | Every mechanic tab: strip of mechanics, picture, do this, tool, worth money, patch and doubts. |
+| `MechanicArt` (`src/mechanics/`) | Our own two-tone pictures from `glyphs.ts`, on a 32 px grid. A mechanic's picture is one thing you can name (bomb, hand, wolf), readable at 20 px, never an abstract sign. |
 | `OverlayPanel` | Every window over the game: fixed width, reports its size. |
 | `ItemCard` | A copied item laid out by rarity and blocks (for 0.2 price check). |
 

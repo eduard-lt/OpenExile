@@ -10,13 +10,15 @@ export type Tone = "ok" | "warn" | "error" | "info";
 const NOTHING_DONE = [/^No trade search/i, /copied nothing/i, /not text/i, /^Price check failed/i];
 const WARN = [/could NOT/, /far under the exchange/, /Exchange price unknown/, /instead/i, /left out/i, /Loose match/, /could not be read/i, /nothing listed/i];
 const FAILED = [/^Could not/i, /failed/i];
-const OK = [/^Item copied/i, /^Trade search opened/i, /^Price check: /i];
+const OK = [/^Item copied/i, /^Trade search opened/i, /^Price check: /i, /^Temple read\./];
 
 const any = (patterns: RegExp[], message: string) => patterns.some((pattern) => pattern.test(message));
 
 export function reportTone(message: string): Tone {
   // The words after it are a player's name and an item, which must not change the colour.
   if (message.startsWith("Trade whisper: ")) return "info";
+  // Currency still got its answer, even when the reason after it says the trade site failed.
+  if (message.startsWith("Exchange price only")) return "info";
   if (any(NOTHING_DONE, message)) return "error";
   if (any(WARN, message)) return "warn";
   if (any(FAILED, message)) return "error";

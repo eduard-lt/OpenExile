@@ -17,6 +17,8 @@
 -- apply_support {group, slot, gemId}, explore_ascendancy {goal}, explore_respec {goal, points?},
 -- set_level {level}, set_main {group}, remove_gem {group, slot}, list_supports {group},
 -- add_support {group, gemId}. Edits change the open build; save_xml stores it.
+-- numbers {xml} opens a build and adds `numbers`: damage per skill, Spirit, gear and what
+-- Path of Building assumes about the fight (the build lab's Overview).
 -- load_xml and from_planner also reply with `summary`: passives, skills and items by name,
 -- which the build lab keeps with each version to compare versions without the engine.
 --
@@ -69,6 +71,93 @@ function require(name)
 	return plainRequire(name)
 end
 
+-- ---- Damage PoB leaves out ----
+--
+-- PoB still has the Path of Exile 1 Impale and sets its chance to zero. In Path of Exile 2
+-- (1.0 on): an Impale stores 30% of the hit's physical damage before mitigation, a target
+-- holds 20, each hit takes out one (strongest first) and deals the stored damage on top, and
+-- a hit that can Impale never takes one out. The lines below become ordinary PoB modifiers,
+-- so passives, gems and items count wherever PoB would count them; `fightDamage` does the
+-- rest. Numbers from here are shown as OpenExile's estimate, never as PoB's.
+local IMPALE = { stored = 0.3, max = 20 }
+
+-- Lines read here and not by PoB, so the app can say "estimated".
+local ownLines = { }
+
+local function readMoreLines()
+	local parse = modLib.parseMod
+	local function mod(...)
+		return { modLib.createMod(...) }
+	end
+	local SIGN = { increased = 1, reduced = -1, more = 1, less = -1 }
+	local function magnitude(value, kind)
+		if SIGN[kind] then
+			return mod("OEImpaleMagnitude", (kind == "more" or kind == "less") and "MORE" or "INC", SIGN[kind] * tonumber(value))
+		end
+	end
+	local thisHand = { type = "Condition", var = "{Hand}Attack" }
+	local LINES = {
+		["^(%d+%.?%d*)%% (%a+) impale magnitude$"] = magnitude,
+		["^(%d+%.?%d*)%% surpassing chance to extract an additional impale$"] = function(n) return mod("OEImpaleExtract", "BASE", tonumber(n) / 100) end,
+		["^you can apply %+(%d+) maximum impales on targets$"] = function(n) return mod("OEImpaleMax", "BASE", tonumber(n)) end,
+		["^hits with this weapon impale (%d+) times$"] = function(n) return mod("OEImpaleHits", "BASE", tonumber(n), thisHand) end,
+		["^hits with this weapon impale$"] = function() return mod("OEImpaleHits", "BASE", 1, thisHand) end,
+		["^hits impale (%d+) times$"] = function(n) return mod("OEImpaleHits", "BASE", tonumber(n)) end,
+		["^hits impale$"] = function() return mod("OEImpaleHits", "BASE", 1) end,
+		["^critical hits impale (%d+) times$"] = function(n) return mod("OEImpaleCrits", "BASE", tonumber(n)) end,
+		["^critical hits impale$"] = function() return mod("OEImpaleCrits", "BASE", 1) end,
+		["^critical hits inflict impale$"] = function() return mod("OEImpaleCrits", "BASE", 1) end,
+	}
+	-- The rest of the line is PoB's to read; these say when it applies.
+	local ENDINGS = {
+		[" with ambushing skills"] = { type = "Condition", var = "OEAmbushing" },
+		[" if your hits have extracted impale in the past 8 seconds"] = { type = "Condition", var = "OEExtracted" },
+		[" if you've inflicted a damaging ailment in the past 8 seconds"] = { type = "Condition", var = "OEAilment" },
+		[" per impale on target"] = { type = "Multiplier", var = "ImpaleStacks", actor = "enemy" },
+	}
+	modLib.parseMod = function(line, ...)
+		if type(line) == "string" then
+			local low = line:lower():gsub("%s+$", "")
+			if low:find("impale", 1, true) or low:find("ambush", 1, true) or low:find("damaging ailment", 1, true) then
+				for pattern, make in pairs(LINES) do
+					local one, two = low:match(pattern)
+					local list = one and make(one, two)
+					if list then
+						ownLines[low] = true
+						return list
+					end
+				end
+				for ending, tag in pairs(ENDINGS) do
+					if low:sub(-#ending) == ending then
+						local list, extra = parse(line:sub(1, #low - #ending))
+						if list and #list > 0 and not extra then
+							for _, m in ipairs(list) do
+								m[#m + 1] = copyTable(tag)
+							end
+							ownLines[low] = true
+							return list
+						end
+					end
+				end
+			end
+		end
+		return parse(line, ...)
+	end
+end
+
+-- PoB reads the whole tree while it starts, so this goes in as soon as its parser is there.
+local loadModule = LoadModule
+function LoadModule(...)
+	local function done(...)
+		if loadModule and modLib and modLib.parseMod then
+			LoadModule, loadModule = loadModule, nil
+			readMoreLines()
+		end
+		return ...
+	end
+	return done(loadModule(...))
+end
+
 local started, startError = pcall(function()
 	dofile("Launch.lua")
 	__mainObject__.continuousIntegrationMode = false
@@ -93,6 +182,304 @@ end
 local main = __mainObject__.main
 local build
 
+do
+	-- The same for what gems do.
+	local function stat(name, kind)
+		return { modLib.createMod(name, kind, nil) }
+	end
+	local map = data.skillStatMap
+	map["inflict_impale_X_times_on_hit"] = stat("OEImpaleHits", "BASE")
+	map["impale_magnitude_+%"] = stat("OEImpaleMagnitude", "INC")
+	map["active_skill_impale_magnitude_+%_final"] = stat("OEImpaleMagnitude", "MORE")
+	map["extract_up_to_X_additional_impale_stacks_on_hit"] = stat("OEImpaleExtract", "BASE")
+	-- Whispers of the Damned: PoB loads the gem but uses none of this.
+	map["dark_whispers_cry_gain_all_damage_%_as_chaos"] = map["dark_whispers_cry_gain_all_damage_%_as_chaos"] or stat("OEWhispersChaos", "BASE")
+	map["base_warcry_echo_X_times"] = map["base_warcry_echo_X_times"] or stat("OEWarcryEchoes", "BASE")
+	map["warcry_echo_delay_ms_from_support"] = map["warcry_echo_delay_ms_from_support"] or stat("OEWarcryEchoDelay", "BASE")
+	map["support_echoing_cry_warcry_monster_power_+%_final"] = map["support_echoing_cry_warcry_monster_power_+%_final"] or stat("OEWarcryPower", "MORE")
+	map["cannot_impale"] = { modLib.createMod("OECannotImpale", "FLAG", true) }
+	map["cannot_extract_impale"] = { modLib.createMod("OECannotExtract", "FLAG", true) }
+	map["spells_can_extract_impale"] = { modLib.createMod("OESpellsExtract", "FLAG", true) }
+end
+
+-- What the player chose about the fight. Kept with the build, in PoB's own settings, so every
+-- step, branch and AI proposal has it: a second skill that hits part of the time (it can take
+-- out the Impales the main skill puts in), and whether attacks come from Stealth.
+local function skillName(group)
+	local active = group.displaySkillList and group.displaySkillList[1]
+	local effect = active and active.activeEffect and active.activeEffect.grantedEffect
+	if effect then return effect.name end
+	for _, gem in ipairs(group.gemList or { }) do
+		if not (gem.gemData and gem.gemData.grantedEffect and gem.gemData.grantedEffect.support) then return gem.nameSpec end
+	end
+end
+
+local function fightInputs()
+	local tab = build and build.configTab
+	local set = tab and tab.configSets and tab.configSets[tab.activeConfigSetId]
+	return set and set.input or { }
+end
+
+local function fightChoices()
+	local input = fightInputs()
+	local out = { ambush = input.oeAmbush == true, broken = input.conditionEnemyArmourBroken == true, share = 0 }
+	if type(input.oeSecondSkill) == "string" then
+		for i, group in ipairs(build.skillsTab.socketGroupList) do
+			if i ~= build.mainSocketGroup and group.enabled ~= false and skillName(group) == input.oeSecondSkill then
+				out.second, out.name = i, input.oeSecondSkill
+				out.share = math.max(0.05, math.min(0.9, tonumber(input.oeShare) or 0.25))
+				break
+			end
+		end
+	end
+	return out
+end
+
+-- How many Impales each hand of a skill puts in and takes out per hit.
+local function impaleHands(skill, inHand)
+	local list, hands = skill.skillModList, { }
+	local types = skill.skillTypes or { }
+	if not list or not types[SkillType.Hit] then return hands end
+	for i, key in ipairs({ "weapon1Cfg", "weapon2Cfg" }) do
+		if skill[key] and (not inHand or inHand[i]) then hands[#hands + 1] = { cfg = skill[key], hand = i } end
+	end
+	if #hands == 0 then hands[1] = { cfg = skill.skillCfg } end
+	for _, hand in ipairs(hands) do
+		local cfg = hand.cfg
+		local none = list:Flag(cfg, "OECannotImpale")
+		hand.puts = none and 0 or list:Sum("BASE", cfg, "OEImpaleHits")
+		hand.critPuts = none and 0 or list:Sum("BASE", cfg, "OEImpaleCrits")
+		local can = hand.puts == 0 and not list:Flag(cfg, "OECannotExtract")
+			and (types[SkillType.Attack] or list:Flag(cfg, "OESpellsExtract"))
+		hand.takes = can and 1 + list:Sum("BASE", cfg, "OEImpaleExtract") or 0
+		hand.magnitude = (1 + list:Sum("INC", cfg, "OEImpaleMagnitude") / 100) * list:More(cfg, "OEImpaleMagnitude")
+	end
+	return hands
+end
+
+-- Whispers of the Damned empowers the next attacks, one per 10 Power in range (a boss is 20),
+-- and those gain part of their damage as extra Chaos. Nil when it does nothing for `skill`.
+local function whispersOf(env, skill)
+	local types = skill.skillTypes or { }
+	if not types[SkillType.Attack] or types[SkillType.Triggered] then return end
+	for _, cry in ipairs(env.player.activeSkillList) do
+		local effect = cry.activeEffect and cry.activeEffect.grantedEffect
+		if effect and effect.name == "Whispers of the Damned" and cry.skillModList then
+			local list, cfg, modDB = cry.skillModList, cry.skillCfg, env.modDB
+			local gain = list:Sum("BASE", cfg, "OEWhispersChaos")
+			if gain <= 0 then return end
+			local power = modDB:Override(nil, "WarcryPower")
+				or math.max(modDB:Sum("BASE", nil, "WarcryPower") * (1 + modDB:Sum("INC", nil, "WarcryPower") / 100), modDB:Sum("BASE", nil, "MinimumWarcryPower"))
+			power = math.min(power * list:More(cfg, "OEWarcryPower"), math.max(list:Sum("BASE", cfg, "WarcryPowerCap"), 10))
+			local per = math.max(list:Sum("BASE", cfg, "WarcryPowerPer"), 1)
+			local echoes = list:Sum("BASE", cfg, "OEWarcryEchoes")
+			local cast = (effect.castTime or 0.8) / math.max(calcLib.mod(list, cfg, "WarcrySpeed"), 0.01)
+			if list:Flag(cfg, "InstantWarcry") or cry.skillData.SupportedByAutoexertion then cast = 0 end
+			return { gain = gain, attacks = math.max(1, math.floor(power / per + 0.0001)), echoes = echoes,
+				delay = list:Sum("BASE", cfg, "OEWarcryEchoDelay") / 1000,
+				cycle = calcSkillCooldown(list, cfg, cry.skillData) + cast }
+		end
+	end
+end
+
+do
+	local calcs = require("Modules.CalcBase")
+	local offence = calcs.offence
+	calcs.offence = function(env, actor, skill, ...)
+		if not build or actor ~= env.player or not skill or not skill.skillModList then
+			return offence(env, actor, skill, ...)
+		end
+		local choices = fightChoices()
+		local cfg, list = skill.skillCfg, skill.skillModList
+		-- Before the hit is worked out: which conditions hold, and how many Impales are there.
+		local puts, takes = 0, 0
+		local function add(other, weight)
+			for _, hand in ipairs(impaleHands(other)) do
+				puts = puts + weight * (hand.puts + hand.critPuts * 0.2)
+				takes = takes + weight * hand.takes
+			end
+		end
+		add(skill, 1 - choices.share)
+		for _, other in ipairs(choices.second and env.player.activeSkillList or { }) do
+			if other.socketGroup == build.skillsTab.socketGroupList[choices.second] then
+				add(other, choices.share)
+				break
+			end
+		end
+		local limit = IMPALE.max + list:Sum("BASE", cfg, "OEImpaleMax")
+		cfg.skillCond = cfg.skillCond or { }
+		cfg.skillCond.OEAmbushing = choices.ambush or nil
+		cfg.skillCond.OEExtracted = puts > 0 and takes > 0 or nil
+		cfg.skillCond.OEAilment = list:Sum("BASE", cfg, "PoisonChance", "BleedChance") > 0 or nil
+		-- More put in than taken out keeps the target full.
+		env.enemyDB.multipliers.ImpaleStacks = puts > 0 and puts >= takes and limit or 0
+
+		local out = actor.output
+		local whispers = whispersOf(env, skill)
+		local before, mods = { }, #list
+		if whispers then
+			for key, value in pairs(out) do before[key] = value end
+		end
+
+		offence(env, actor, skill, ...)
+
+		local active = { out.MainHand and out.MainHand.AverageHit and true or false, out.OffHand and out.OffHand.AverageHit and true or false }
+		local hands = impaleHands(skill, (active[1] or active[2]) and active or nil)
+		local rate = (out.HitSpeed or out.Speed or 0) * (out.DpsMultiplier or 1)
+		local armour = math.max(calcLib.val(env.enemyDB, "Armour") or 0, 0)
+		for _, hand in ipairs(hands) do
+			local from = hand.hand == 1 and out.MainHand or hand.hand == 2 and out.OffHand or out
+			hand.cfg = nil
+			hand.rate = rate / #hands * (from.HitChance or out.HitChance or 100) / 100
+			hand.crit = (from.CritChance or out.CritChance or 0) / 100
+			hand.stored = IMPALE.stored * hand.magnitude * (from.PhysicalStoredCombinedAvg or 0)
+			hand.critStored = IMPALE.stored * hand.magnitude * (from.PhysicalStoredCritAvg or 0)
+			if hand.critPuts > 0 then hand.takes = hand.takes * (1 - hand.crit) end
+			local hit, dealt = from.PhysicalStoredHitAvg or 0, from.PhysicalHitAverage or 0
+			local function after(raw)
+				return raw * (1 - math.min(calcs.armourReductionF(armour, raw), 90) / 100)
+			end
+			-- What else the enemy takes or resists, from PoB's own result for this hit.
+			local rest = hit > 0 and after(hit) > 0 and dealt / after(hit) or 1
+			hand.gain = function(extra)
+				return rest * (after(hit + extra) - after(hit))
+			end
+		end
+		if skill.skillData and skill.skillData.combinesHitsWhenDualWielding and #hands == 2 then
+			-- One hit with both weapons: if either can Impale, it takes none out.
+			local a, b = hands[1], hands[2]
+			for _, hand in ipairs(hands) do hand.rate = hand.rate * 2 end
+			if a.puts + b.puts > 0 then a.takes, b.takes = 0, 0 else b.takes = 0 end
+		end
+		out.OEImpale = { hands = hands, limit = limit, stacks = env.enemyDB.multipliers.ImpaleStacks,
+			average = skill.skillData and skill.skillData.showAverage and true or false }
+
+		local uses = out.Speed or 0
+		if whispers and uses > 0 then
+			-- The same skill once more with every attack empowered. What the first run added to the
+			-- skill is taken off for it and put back afterwards.
+			local added = { }
+			for i = #list, mods + 1, -1 do added[i], list[i] = list[i], nil end
+			list:NewMod("DamageGainAsChaos", "BASE", whispers.gain, "Whispers of the Damned", ModFlag.Attack)
+			local breakdown = actor.breakdown
+			actor.output, actor.breakdown = before, nil
+			local ok, err = pcall(offence, env, actor, skill, ...)
+			actor.output, actor.breakdown = out, breakdown
+			for i = #list, mods + 1, -1 do list[i] = nil end
+			for i, m in pairs(added) do list[i] = m end
+			if not ok then error(err, 0) end
+			-- An echo tops the count up; what is left of the shout before does not add to it.
+			local attacks = whispers.attacks + whispers.echoes * math.min(whispers.attacks, whispers.delay * uses)
+			local share = math.min(1, attacks / uses / whispers.cycle)
+			out.OEWhispers = { share = share, attacks = attacks, gain = whispers.gain, cycle = whispers.cycle,
+				hit = math.max(0, (before.TotalDPS or 0) - (out.TotalDPS or 0)),
+				-- The strongest poisons count, so a few empowered attacks can fill the places.
+				dot = math.max(0, (before.TotalDotDPS or 0) - (out.TotalDotDPS or 0)),
+				places = before.PoisonStackPotential or 0,
+				-- From the first empowered attack until the poison of the last one ends.
+				lasts = math.min(1, ((whispers.echoes > 0 and whispers.echoes * whispers.delay + whispers.attacks / uses or attacks / uses)
+					+ (out.PoisonDuration or 0)) / whispers.cycle) }
+		end
+	end
+end
+
+local function perSecond(output)
+	if output.OEImpale and output.OEImpale.average then
+		return (tonumber(output.TotalDPS) or 0) + (tonumber(output.TotalDotDPS) or 0)
+	end
+	local value = tonumber(output.CombinedDPS) or 0
+	return value == 0 and output.Minion and tonumber(output.Minion.CombinedDPS) or value
+end
+
+-- Damage per second as the player fights: the main skill, the second skill for its share of
+-- the time, and the Impales one hit leaves and another takes out.
+local function fightDamage(first, second, share)
+	local putIn, puts, hits, takes = { }, 0, { }, 0
+	local function add(output, weight)
+		for _, hand in ipairs(output.OEImpale and output.OEImpale.hands or { }) do
+			for _, part in ipairs({ { hand.puts, hand.stored }, { hand.critPuts * hand.crit, hand.critStored } }) do
+				if part[1] > 0 and part[2] > 0 then
+					putIn[#putIn + 1] = { rate = weight * hand.rate * part[1], stored = part[2] }
+					puts = puts + weight * hand.rate * part[1]
+				end
+			end
+			if hand.takes > 0 then
+				hits[#hits + 1] = { rate = weight * hand.rate, takes = hand.takes, gain = hand.gain }
+				takes = takes + weight * hand.rate * hand.takes
+			end
+		end
+	end
+	add(first, second and 1 - share or 1)
+	if second then add(second, share) end
+	local used, stored, left = math.min(puts, takes), 0, math.min(puts, takes)
+	table.sort(putIn, function(a, b) return a.stored > b.stored end)
+	for _, part in ipairs(putIn) do
+		local n = math.min(left, part.rate)
+		stored, left = stored + n * part.stored, left - n
+	end
+	stored = used > 0 and stored / used or 0
+	local impale = 0
+	for _, hit in ipairs(used > 0 and hits or { }) do
+		impale = impale + hit.rate * hit.gain(hit.takes * used / takes * stored)
+	end
+	local skills = perSecond(first)
+	if second then
+		-- Hits happen only while a skill is used. Poison, bleed and ignite keep going between
+		-- its uses, and both skills share the few that count, the strongest first.
+		local a, b = perSecond(first), perSecond(second)
+		skills = 0
+		for _, ailment in ipairs({ "Poison", "Bleed", "Ignite" }) do
+			local function part(output, value, weight)
+				local dps = tonumber(output["Total" .. ailment .. "DPS"]) or tonumber(output[ailment .. "DPS"]) or 0
+				local full = tonumber(output[ailment .. "StackPotential"]) or 0
+				dps = math.max(0, math.min(dps, value))
+				-- PoB's number is for `full` of the places taken; below 1 it is already less.
+				return { dps = full > 0 and dps / math.min(1, full) or 0, filled = math.min(1, full * weight), counted = full > 0 and dps or 0 }
+			end
+			local x, y = part(first, a, 1 - share), part(second, b, share)
+			a, b = a - x.counted, b - y.counted
+			if y.dps > x.dps then x, y = y, x end
+			skills = skills + x.dps * x.filled + y.dps * math.min(1 - x.filled, y.filled)
+		end
+		skills = skills + a * (1 - share) + b * share
+	end
+	local whispers, info = 0, first.OEWhispers
+	for _, part in ipairs({ { first.OEWhispers, second and 1 - share or 1 }, { second and second.OEWhispers, share } }) do
+		local w, weight = part[1], part[2]
+		if w then
+			whispers = whispers + weight * w.share * w.hit
+			if weight == 1 or w == first.OEWhispers or not first.OEWhispers or first.OEWhispers.dot == 0 then
+				whispers = whispers + math.min(1, w.lasts, weight * w.share * math.max(1, w.places)) * w.dot
+			end
+		end
+	end
+	return { total = skills + impale + whispers, impale = impale, whispers = whispers,
+		empowered = info and info.share or nil, chaosGain = info and info.gain or nil, puts = puts, takes = takes, stored = stored,
+		limit = first.OEImpale and first.OEImpale.limit, stacks = first.OEImpale and first.OEImpale.stacks }
+end
+
+-- The same for a PoB result, with the second skill worked out by `calc`.
+local function fightOf(output, calc)
+	if not output.OEFight then
+		local choices = fightChoices()
+		local second
+		if choices.second then
+			calc = calc or build.calcsTab:GetMiscCalculator()
+			second = calc({ mainSocketGroup = choices.second }, false, nil, true)
+		end
+		output.OEFight = fightDamage(output, second, choices.share)
+	end
+	return output.OEFight
+end
+
+-- How a line of a passive is treated: read by PoB, estimated here, or left out.
+local function lineStatus(node, i)
+	local m = node.mods and node.mods[i]
+	if ownLines[tostring(node.sd[i]):lower()] then return "estimated" end
+	if m and not m.combined and (m.extra or not m.list or #m.list == 0) then return "not counted" end
+	return "counted"
+end
+
 local function frame()
 	runCallback("OnFrame")
 	build = main.modes["BUILD"]
@@ -109,27 +496,163 @@ local function newBuild(xmlText, name)
 	end
 end
 
+-- Items whose granted skill costs no Spirit in game, though PoB charges for it. Its supports
+-- still cost theirs. Only what the owner has seen in game goes here.
+local FREE_SKILL_ITEMS = { ["Cospri's Will"] = true }
+
+-- Raised with RULES in src/lab/numbers.ts when saved numbers have to be worked out again.
+local RULES = 6
+
+-- An imported character lists an item's skill among its own skills, with its supports, and PoB
+-- adds the item's skill once more. Marks the listed one as the item's: free, apart from supports.
+local function markItemSkills()
+	local free = { }
+	for _, slot in ipairs(build.itemsTab.orderedSlots or { }) do
+		local item = build.itemsTab.items[slot.selItemId or 0]
+		if item and FREE_SKILL_ITEMS[item.title] then
+			for _, skill in ipairs(item.grantedSkills or { }) do
+				free[skill.skillId] = item
+			end
+		end
+	end
+	local listed = { }
+	for _, group in ipairs(build.skillsTab.socketGroupList) do
+		group.listedFor = nil
+		for _, gem in ipairs(group.source and { } or group.gemList) do
+			local id = gem.skillId or gem.gemData and gem.gemData.grantedEffectId
+			gem.noReservation = id and free[id] and true or nil
+			if gem.noReservation then
+				group.listedFor, listed[id], free[id] = free[id], free[id], nil
+			end
+		end
+	end
+	-- PoB's own copy, which the page leaves out.
+	for _, group in ipairs(build.skillsTab.socketGroupList) do
+		local gem = group.gemList[1]
+		group.copy = group.sourceItem and gem and listed[gem.skillId] == group.sourceItem or nil
+	end
+end
+
 local function recalc()
+	-- PoB makes these lists again whenever it reads an item, so this runs every time.
+	for _, item in pairs(build.itemsTab.items) do
+		if FREE_SKILL_ITEMS[item.title] then
+			for _, skill in ipairs(item.grantedSkills or { }) do
+				skill.noReservation = true
+			end
+		end
+	end
+	markItemSkills()
 	build.buildFlag = true
 	frame()
 end
 
 -- Stats the app shows. Missing values stay out of the reply.
 local STAT_KEYS = {
-	"Life", "EnergyShield", "Mana", "Spirit", "Armour", "Evasion",
-	"FireResist", "ColdResist", "LightningResist", "ChaosResist",
-	"TotalDPS", "CombinedDPS", "FullDPS", "Str", "Dex", "Int",
-	"MovementSpeedMod", "BlockChance", "SpellSuppressionChance", "TotalEHP",
+	"Life", "LifeUnreserved", "EnergyShield", "Mana", "ManaUnreserved", "Spirit", "Armour", "Evasion",
+	"EvadeChance", "DeflectionRating", "DeflectChance", "BlockChance", "SpellSuppressionChance",
+	"FireResist", "ColdResist", "LightningResist", "ChaosResist", "TotalEHP",
+	"PhysicalMaximumHitTaken", "FireMaximumHitTaken", "ColdMaximumHitTaken",
+	"LightningMaximumHitTaken", "ChaosMaximumHitTaken",
+	"LifeRegenRecovery", "ManaRegenRecovery", "EnergyShieldRecharge",
+	"TotalDPS", "TotalDotDPS", "AverageDamage", "CombinedDPS",
+	"CritChance", "CritMultiplier", "HitChance", "Speed",
+	"Str", "Dex", "Int", "MovementSpeedMod", "LootRarity",
 }
+
+local function number(value)
+	if type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge then
+		return value
+	end
+end
+
+-- How the main skill's damage is counted. PoB rates some skills per use (`showAverage`:
+-- Viper Strike, for one); its CombinedDPS is then one average hit and leaves poison out.
+--   "dps"    hits and damage over time per second (PoB's CombinedDPS)
+--   "ailing" a per-use skill that also deals damage over time: hits per second + that
+--   "use"    a per-use skill without damage over time: damage of one use
+local function damageMode(output, skill)
+	if not (skill and skill.skillData and skill.skillData.showAverage) then
+		return "dps"
+	end
+	return (number(output.TotalDotDPS) or 0) > 0 and "ailing" or "use"
+end
+
+local function mainDamage(output, mode)
+	if mode == "ailing" then
+		return (number(output.TotalDPS) or 0) + (number(output.TotalDotDPS) or 0)
+	elseif mode == "use" then
+		return number(output.CombinedAvg) or number(output.AverageDamage) or 0
+	end
+	local value = number(output.CombinedDPS) or 0
+	if value == 0 and output.Minion then
+		value = number(output.Minion.CombinedDPS) or 0
+	end
+	return value
+end
+
+local function mainSkill()
+	local env = build.calcsTab and build.calcsTab.mainEnv
+	return env and env.player and env.player.mainSkill
+end
+
+-- Full DPS only means something once a skill is ticked for it in PoB.
+local function usesFullDPS()
+	for _, group in ipairs(build.skillsTab and build.skillsTab.socketGroupList or { }) do
+		if group.includeInFullDPS and group.enabled ~= false then
+			return true
+		end
+	end
+	return false
+end
+
+-- What the passives cost, the way the game and PoB count it: a point spent with weapon set I
+-- also buys one with weapon set II, so only the longer of the two lists costs points.
+-- Campaign rewards and passives granted by items (isFreeAllocate) cost nothing.
+local function setCounts()
+	local counts = { 0, 0 }
+	for _, node in pairs(build.spec.allocNodes) do
+		if counts[node.allocMode] and not node.isFreeAllocate and not node.ascendancyName then
+			counts[node.allocMode] = counts[node.allocMode] + 1
+		end
+	end
+	return counts[1], counts[2]
+end
+
+local function pointCost()
+	local used = build.spec:CountAllocNodes()
+	local set1, set2 = setCounts()
+	return used - math.min(set1, set2)
+end
+
+-- The most points this level can have: one per level after the first, every campaign reward
+-- point, and points from gear.
+local function pointLimit(out)
+	return build.characterLevel - 1 + (build.maxWeaponSets or 24) + (tonumber(out.ExtraPoints) or 0)
+end
 
 local function stats()
 	local out = build.calcsTab and build.calcsTab.mainOutput or { }
 	local values = { }
 	for _, key in ipairs(STAT_KEYS) do
-		local value = out[key]
-		if type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge then
-			values[key] = value
-		end
+		values[key] = number(out[key])
+	end
+	local mode = damageMode(out, mainSkill())
+	values.MainDamage = mainDamage(out, mode)
+	values.MainPerUse = mode == "use" and 1 or 0
+	local fight = fightOf(out)
+	values.FightDamage = number(fight.total)
+	values.ImpaleDamage = number(fight.impale)
+	values.WhispersDamage = number(fight.whispers)
+	if usesFullDPS() then
+		values.FullDPS = number(out.FullDPS)
+	end
+	values.CountedBy = RULES
+	values.PointsSpent = pointCost()
+	values.PointsLimit = pointLimit(out)
+	-- PoB caps "reserved" at what there is; the shortfall only shows in "unreserved".
+	if number(out.Spirit) and number(out.SpiritUnreserved) then
+		values.SpiritNeeded = out.Spirit - out.SpiritUnreserved
 	end
 	return values
 end
@@ -185,21 +708,31 @@ end
 -- Passives, skills and items by name, for comparing two versions of a build.
 local SKIP_NODE_TYPES = { ClassStart = true, AscendClassStart = true }
 
+local assumptions
+
 local function summary()
 	local spec = build.spec
-	local passives = { }
+	local passives, unread = { }, { }
 	for id, node in pairs(spec.allocNodes) do
 		if not SKIP_NODE_TYPES[node.type] then
+			for i, line in ipairs(node.sd or { }) do
+				local status = lineStatus(node, i)
+				if status ~= "counted" then
+					unread[#unread + 1] = { passive = node.dn or tostring(id), line = line, estimated = status == "estimated" or nil }
+				end
+			end
 			passives[#passives + 1] = {
 				id = id,
 				name = node.dn or tostring(id),
 				kind = node.type or "Normal",
 				ascendancy = node.ascendancyName,
+				free = node.isFreeAllocate and true or nil,
 				weaponSet = (node.allocMode and node.allocMode ~= 0) and node.allocMode or nil,
 			}
 		end
 	end
 	table.sort(passives, function(a, b) return a.id < b.id end)
+	table.sort(unread, function(a, b) return a.passive .. a.line < b.passive .. b.line end)
 
 	local skills = { }
 	local groups = build.skillsTab and build.skillsTab.socketGroupList or { }
@@ -232,11 +765,16 @@ local function summary()
 		for _, slot in ipairs(itemsTab.orderedSlots or { }) do
 			local item = slot.selItemId and slot.selItemId ~= 0 and itemsTab.items[slot.selItemId]
 			if item then
-				local unsupported = 0
+				local skipped = {}
 				for _, list in ipairs({ item.enchantModLines, item.runeModLines, item.implicitModLines, item.explicitModLines }) do
 					for _, line in ipairs(list or { }) do
-						if line.extra then
-							unsupported = unsupported + 1
+						if line.extra and not line.disabled and item:CheckModLineVariant(line) then
+							local text = line.line or tostring(line.extra)
+							if line.line and line.range then
+								local rolled, value = pcall(itemLib.applyRange, line.line, line.range, line.valueScalar)
+								if rolled and type(value) == "string" then text = value end
+							end
+							skipped[#skipped + 1] = text
 						end
 					end
 				end
@@ -244,12 +782,15 @@ local function summary()
 					slot = slot.slotName,
 					name = item.name,
 					rarity = item.rarity,
-					unsupported = unsupported > 0 and unsupported or nil,
+					unsupported = #skipped > 0 and #skipped or nil,
+					skippedLines = #skipped > 0 and skipped or nil,
 				}
 			end
 		end
 	end
-	return { passives = passives, skills = skills, items = items }
+	local choices = fightChoices()
+	return { passives = passives, skills = skills, items = items, unread = unread,
+		setup = { second = choices.name, share = choices.share, ambush = choices.ambush, broken = choices.broken, assumptions = assumptions() } }
 end
 
 local function withSummary(reply)
@@ -384,13 +925,19 @@ end
 --   { stat = "CombinedDPS", limits = { { stat = "Life", min = 3000 }, ... } }
 
 local GOAL_STATS = {
-	CombinedDPS = true, FullDPS = true, TotalEHP = true, Life = true, EnergyShield = true,
+	FightDamage = true, MainDamage = true, CombinedDPS = true, FullDPS = true, TotalEHP = true, Life = true, EnergyShield = true,
 	Mana = true, Armour = true, Evasion = true, MovementSpeedMod = true, BlockChance = true,
 	FireResist = true, ColdResist = true, LightningResist = true, ChaosResist = true,
 	Spirit = true, Str = true, Dex = true, Int = true,
+	DeflectionRating = true, DeflectChance = true, EvadeChance = true,
 }
 
-local function readStat(output, stat)
+local function readStat(output, stat, mode)
+	if stat == "MainDamage" then
+		return mainDamage(output, mode)
+	elseif stat == "FightDamage" then
+		return fightOf(output).total
+	end
 	local value = output[stat]
 	if stat == "CombinedDPS" and output.Minion and (not value or value == 0) then
 		value = output.Minion.CombinedDPS
@@ -410,6 +957,11 @@ local function checkGoal(goal)
 			error("A limit is not understood: " .. tostring(limit.stat), 0)
 		end
 	end
+	if goal.stat == "FullDPS" and not usesFullDPS() then
+		error("No skill in this build is ticked for Full DPS in Path of Building. Improve the main skill instead.", 0)
+	end
+	-- Fixed at the start, so every try is measured the same way.
+	goal.mode = damageMode(build.calcsTab.mainOutput, mainSkill())
 	return goal
 end
 
@@ -417,11 +969,11 @@ end
 local function judge(output, goal)
 	local broken = { }
 	for _, limit in ipairs(goal.limits or { }) do
-		if readStat(output, limit.stat) + 1e-6 < limit.min then
+		if readStat(output, limit.stat, goal.mode) + 1e-6 < limit.min then
 			broken[#broken + 1] = limit.stat
 		end
 	end
-	return readStat(output, goal.stat), broken
+	return readStat(output, goal.stat, goal.mode), broken
 end
 
 -- Ranks a candidate: first those that keep (or do not worsen) the limits, then by gain.
@@ -441,8 +993,24 @@ local function calculator(goal)
 			needsEHP = true
 		end
 	end
+	local choices = goal.stat == "FightDamage" and fightChoices() or { }
+	local still
 	return function(override, fast)
-		return calcFunc(override, useFull, fast, not needsEHP)
+		local output = calcFunc(override, useFull, fast, not needsEHP)
+		if choices.second then
+			local second = still
+			if not second then
+				local with = { mainSocketGroup = choices.second }
+				for key, value in pairs(override or { }) do with[key] = value end
+				second = calcFunc(with, false, nil, true)
+				-- Trying supports on the main skill leaves the second one as it is.
+				if fast then still = second end
+			end
+			output.OEFight = fightDamage(output, second, choices.share)
+		else
+			output.OEFight = nil
+		end
+		return output
 	end, base, needsEHP
 end
 
@@ -551,6 +1119,27 @@ end
 
 -- Best next passives. The open build is put back afterwards; the reply carries the planned
 -- build as XML so the app can save it.
+-- Notables and keystones close to the tree with lines nobody counts, so that nobody takes
+-- them for useless because the search did not pick them.
+local function unreadNearby(reach)
+	local list = { }
+	for _, node in pairs(build.spec.nodes) do
+		if (node.type == "Notable" or node.type == "Keystone") and not node.alloc and not node.ascendancyName
+			and node.path and #node.path <= reach then
+			local lines = { }
+			for i, line in ipairs(node.sd or { }) do
+				if lineStatus(node, i) == "not counted" then lines[#lines + 1] = line end
+			end
+			if #lines > 0 then list[#list + 1] = { passive = nodeName(node), cost = #node.path, lines = lines } end
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.cost ~= b.cost then return a.cost < b.cost end
+		return a.passive < b.passive
+	end)
+	return list
+end
+
 local function explorePassives(req)
 	local goal, points, depth, deadline = exploreRequest(req, 5, 40)
 	local original = build:SaveDB("code")
@@ -558,7 +1147,7 @@ local function explorePassives(req)
 	local stats = { tried = 0, timedOut = false }
 	local plan, spent, firstRound = greedy(goal, points, depth, deadline, false, stats)
 	local reply = { goal = goal.stat, start = startValue, plan = plan, firstRound = firstRound,
-		pointsSpent = spent, tried = stats.tried, timedOut = stats.timedOut }
+		pointsSpent = spent, tried = stats.tried, timedOut = stats.timedOut, unread = unreadNearby(8) }
 	return finishPlan(reply, #plan > 0, original)
 end
 
@@ -589,13 +1178,30 @@ local function exploreRespec(req)
 	local startValue, startBroken = judge(build.calcsTab.mainOutput, goal)
 	local stats = { tried = 0, timedOut = false }
 	local removed, freed = { }, 0
+	local budget = pointCost()
+	-- What taking these passives back really frees. Nil when a campaign reward or a passive
+	-- granted by an item would go with them: those are not the player's to spend.
+	local set1, set2 = setCounts()
+	local function refund(nodes)
+		local used, one, two = 0, 0, 0
+		for _, node in ipairs(nodes) do
+			if node.isFreeAllocate then
+				return nil
+			end
+			used = used + 1
+			if node.allocMode == 1 then one = one + 1 elseif node.allocMode == 2 then two = two + 1 end
+		end
+		return used - math.min(set1, set2) + math.min(set1 - one, set2 - two)
+	end
 	while freed < points and not stats.timedOut do
 		local calc, base = calculator(goal)
 		local baseValue = judge(base, goal)
 		local best
 		for _, node in pairs(spec.allocNodes) do
 			if not node.ascendancyName and node.type ~= "ClassStart" and node.type ~= "AscendClassStart"
-				and node.depends and #node.depends >= 1 and #node.depends <= math.min(depth, points - freed) then
+				and node.depends and #node.depends >= 1 and #node.depends <= depth
+				and (refund(node.depends) or 0) >= 1 and refund(node.depends) <= points - freed then
+				local cost = refund(node.depends)
 				local remove = { }
 				for _, dep in ipairs(node.depends) do
 					remove[dep] = true
@@ -603,10 +1209,10 @@ local function exploreRespec(req)
 				local output = calc({ removeNodes = remove })
 				stats.tried = stats.tried + 1
 				local value, broken = judge(output, goal)
-				local lossPerPoint = (baseValue - value) / #node.depends
+				local lossPerPoint = (baseValue - value) / cost
 				local keepsLimits = #broken == 0 or #startBroken > 0
 				if keepsLimits and (not best or lossPerPoint < best.lossPerPoint) then
-					best = { node = node, lossPerPoint = lossPerPoint, loss = baseValue - value, cost = #node.depends }
+					best = { node = node, lossPerPoint = lossPerPoint, loss = baseValue - value, cost = cost }
 				end
 				if os.clock() > deadline then
 					stats.timedOut = true
@@ -625,17 +1231,19 @@ local function exploreRespec(req)
 		spec:DeallocNode(best.node)
 		spec:AddUndoState()
 		recalc()
-		freed = freed + best.cost
+		set1, set2 = setCounts()
+		freed = budget - pointCost()
 	end
 	local plan, spent = { }, 0
 	if freed > 0 then
+		spec.allocMode = 0
 		plan, spent = greedy(goal, freed, depth, deadline, false, stats)
 	end
 	local endValue, endBroken = judge(build.calcsTab.mainOutput, goal)
-	local improved = endValue > startValue + 1e-6 and (#endBroken == 0 or #startBroken > 0)
+	local improved = pointCost() <= budget and endValue > startValue + 1e-6 and (#endBroken == 0 or #startBroken > 0)
 	local reply = { goal = goal.stat, start = startValue, finish = endValue, removed = improved and removed or { },
 		plan = improved and plan or { }, pointsFreed = freed, pointsSpent = spent, improved = improved,
-		tried = stats.tried, timedOut = stats.timedOut }
+		tried = stats.tried, timedOut = stats.timedOut, unread = unreadNearby(8) }
 	if improved then
 		return finishPlan(reply, true, original)
 	end
@@ -732,6 +1340,12 @@ end
 
 -- Passives whose name contains the text, with how many points they cost from the tree
 -- as it is. Notables and keystones first.
+local function statusList(node)
+	local list = { }
+	for i in ipairs(node.sd or { }) do list[i] = lineStatus(node, i) end
+	return list
+end
+
 local function searchPassives(req)
 	local text = type(req.text) == "string" and req.text:lower() or ""
 	if #text < 2 then
@@ -741,11 +1355,11 @@ local function searchPassives(req)
 	for id, node in pairs(build.spec.nodes) do
 		local name = node.dn
 		if name and not node.ascendancyName and node.type ~= "ClassStart" and node.type ~= "Mastery"
-			and name:lower():find(text, 1, true) then
+			and (name .. "\n" .. table.concat(node.sd or { }, "\n")):lower():find(text, 1, true) then
 			list[#list + 1] = {
 				id = id, name = name, kind = node.type, allocated = node.alloc and true or false,
 				cost = (not node.alloc and node.path) and #node.path or nil,
-				stats = node.sd,
+				stats = node.sd, status = statusList(node),
 			}
 		end
 	end
@@ -934,12 +1548,16 @@ function handlers.new_build(req)
 	return info()
 end
 
+-- Also decides what the explorer and the AI take on the way.
+local chooseAttribute
+
 function handlers.load_xml(req)
 	if type(req.xml) ~= "string" or req.xml == "" then
 		error("No build text was given.", 0)
 	end
 	newBuild(req.xml, req.name)
 	recalc()
+	chooseAttribute()
 	return withSummary(info())
 end
 
@@ -1014,6 +1632,115 @@ end
 
 -- Each draft owns its XML. A failed operation or another caller using the
 -- shared engine cannot change what the next edit or save starts from.
+local ATTRIBUTES = { "Strength", "Dexterity", "Intelligence" }
+
+-- The attribute that passives on the way get: the one named, else the one this build took
+-- most, else the class's own. PoB alone would always take Strength.
+function chooseAttribute(name)
+	local spec = build.spec
+	local counts, sample = { }, nil
+	for id, node in pairs(spec.nodes) do
+		if node.isAttribute then
+			sample = sample or id
+			if node.alloc then counts[node.dn] = (counts[node.dn] or 0) + 1 end
+		end
+	end
+	if not sample then return end
+	if not name then
+		local class = spec.curClass or { }
+		local own = { Strength = class.base_str, Dexterity = class.base_dex, Intelligence = class.base_int }
+		for _, option in ipairs(ATTRIBUTES) do
+			local better = not name or (counts[option] or 0) > (counts[name] or 0)
+				or (counts[option] or 0) == (counts[name] or 0) and (own[option] or 0) > (own[name] or 0)
+			if better then name = option end
+		end
+	end
+	local index = spec:GetAttributeIndexForNodeId(sample, name)
+	if index > 0 then spec.attributeIndex = index end
+	return name
+end
+
+-- The next step from every passive back towards the tree the player has, using only passives
+-- that serve this weapon set. The same rules as PassiveSpec:GetAllocationPath, but for all
+-- passives in one go and no further than a weapon set has points.
+local function setPaths(set, limit)
+	local spec = build.spec
+	local function open(node)
+		for _, id in ipairs(node.unlockConstraint and node.unlockConstraint.nodes or { }) do
+			if not spec.nodes[id].alloc then return false end
+		end
+		local variant = node.variantRequirement
+		return not variant or variant.effectId and spec:IsNodeVariantVisible(node)
+	end
+	local queue, far, next = { }, { }, { }
+	for _, node in pairs(spec.allocNodes) do
+		if (node.allocMode or 0) == 0 or node.allocMode == set then
+			queue[#queue+1] = node
+			far[node] = 0
+		end
+	end
+	local at = 1
+	while queue[at] do
+		local node = queue[at]
+		at = at + 1
+		if far[node] < limit and node.type ~= "Mastery" and open(node) then
+			for _, other in ipairs(node.linked) do
+				if not far[other] and not other.alloc and open(other) and not SKIP_NODE_TYPES[other.type]
+					and other.type ~= "Keystone" and other.type ~= "Socket" and not other.containJewelSocket
+					and (node.ascendancyName == other.ascendancyName or node.alloc and not other.ascendancyName) then
+					far[other] = far[node] + 1
+					next[tostring(other.id)] = node.alloc and -node.id or node.id
+					queue[#queue+1] = other
+				end
+			end
+		end
+	end
+	return next
+end
+
+-- What taking or taking back each passive involves, so the tree can show it before a click.
+-- `next` is the next passive on the way to the player's tree, negative for the one it joins.
+local function treePaths()
+	local spec = build.spec
+	local limit = build.maxWeaponSets + (tonumber(build.calcsTab.mainOutput.PassivePointsToWeaponSetPoints) or 0)
+	local reply = { next = { }, detour = { }, promote = { }, refund = { }, jewels = { }, setLimit = limit }
+	local function ids(nodes)
+		local list = { }
+		for i, node in ipairs(nodes) do list[i] = node.id end
+		return list
+	end
+	local function after(node)
+		if #node.intuitiveLeapLikesAffecting > 0 then return 0 end
+		return node.path[2] and node.path[2].id or node.pathRoot and -node.pathRoot.id or 0
+	end
+	for id, node in pairs(spec.nodes) do
+		if node.alloc then
+			if #node.depends > 1 then reply.refund[tostring(id)] = ids(node.depends) end
+		elseif node.path and node.path[1] then
+			reply.next[tostring(id)] = after(node)
+			if #node.intuitiveLeapLikesAffecting == 0 then
+				for i = 2, #node.path do
+					local step = node.path[i]
+					if step.alloc or not step.path or after(step) ~= (node.path[i + 1] and node.path[i + 1].id or node.pathRoot and -node.pathRoot.id or 0) then
+						reply.detour[tostring(id)] = ids(node.path)
+						break
+					end
+				end
+			end
+			-- Joining a weapon set's branch with a normal point turns that branch normal.
+			local root = node.pathRoot
+			if root and root.alloc and (root.allocMode or 0) ~= 0 and not reply.promote[tostring(root.id)] then
+				reply.promote[tostring(root.id)] = ids(spec:GetAllocationPath(root, root.allocMode, true, root) or { root })
+			end
+		end
+	end
+	for id, slot in pairs(build.itemsTab.sockets) do
+		if slot.selItemId and slot.selItemId ~= 0 then reply.jewels[tostring(id)] = slot.selItemId end
+	end
+	reply.setNext = { setPaths(1, limit), setPaths(2, limit) }
+	return reply
+end
+
 local function characterCatalog()
 	local gems, bases, nodes = {}, {}, {}
 	for id, gem in pairs(build.data.gems) do
@@ -1033,6 +1760,10 @@ local function characterCatalog()
 				cx = node.group and node.group.x * build.spec.tree.scaleImage,
 				cy = node.group and node.group.y * build.spec.tree.scaleImage,
 				ascendancy = node.ascendancyName,
+				attribute = node.isAttribute and true or nil,
+				free = node.isFreeAllocate and true or nil,
+				choice = node.isMultipleChoiceOption and true or nil,
+				setOnly = node.isOnlyWeaponSet and true or nil,
 				start = SKIP_NODE_TYPES[node.type] or false }
 		end
 	end
@@ -1047,6 +1778,25 @@ local function gearSlots()
 		end
 	end
 	return slots
+end
+
+local function inventory(slots, equippedOnly)
+	local tab, worn, list = build.itemsTab, { }, { }
+	for _, slot in ipairs(slots) do
+		worn[slot.item] = true
+	end
+	for id, item in pairs(tab.items) do
+		if worn[id] or not equippedOnly then
+			local fits = { }
+			for _, slot in ipairs(slots) do
+				if not equippedOnly and tab:IsItemValidForSlot(item, slot.name) then fits[#fits+1] = slot.name end
+			end
+			list[#list+1] = { id = id, name = item.name, raw = item:BuildRaw(), fits = fits,
+				kind = item.base and item.base.type, rarity = item.rarity,
+				baseId = item.base and item.base.id, title = item.title }
+		end
+	end
+	return list
 end
 
 local function equip(req)
@@ -1106,6 +1856,11 @@ local function editSkill(req)
 		tab:ProcessSocketGroup(group)
 		return
 	end
+	if req.op == "skill_enabled" then
+		group.enabled = req.enabled == true
+		tab:ProcessSocketGroup(group)
+		return
+	end
 	if req.op == "remove_skill" then
 		table.remove(tab.socketGroupList, req.group)
 		if build.mainSocketGroup >= req.group then build.mainSocketGroup = math.max(1, build.mainSocketGroup - 1) end
@@ -1118,6 +1873,145 @@ local function editSkill(req)
 	tab:ProcessSocketGroup(group)
 end
 
+-- Spirit each skill holds, by its place in the skill list.
+local function spiritByGroup()
+	local index, held = { }, { }
+	for i, group in ipairs(build.skillsTab.socketGroupList) do
+		index[group] = i
+	end
+	local env = build.calcsTab.mainEnv
+	local max = number(build.calcsTab.mainOutput.Spirit) or 0
+	for _, skill in ipairs(env and env.player and env.player.activeSkillList or { }) do
+		local at = index[skill.socketGroup]
+		local data = skill.skillData or { }
+		local amount = (number(data.SpiritReservedBase) or 0) + math.ceil(max * (number(data.SpiritReservedPercent) or 0) / 100)
+		if at and amount > 0 then
+			held[at] = (held[at] or 0) + amount
+		end
+	end
+	return held
+end
+
+-- What PoB was told about the fight: the enemy, and every option changed from its default.
+function assumptions()
+	local tab = build.configTab
+	local set = tab and tab.configSets and tab.configSets[tab.activeConfigSetId]
+	local list = { }
+	if not set then
+		return list
+	end
+	local function clean(text)
+		return (tostring(text):gsub("%^x%x%x%x%x%x%x", ""):gsub("%^%d", ""):gsub("[:%?]%s*$", ""))
+	end
+	for _, option in ipairs(LoadModule("Modules/ConfigOptions")) do
+		if option.var and option.label then
+			local value = set.input[option.var]
+			if option.var == "enemyIsBoss" and value == nil then
+				value = tab.defaultState[option.var]
+			elseif option.var == "enemyLevel" and value == nil then
+				value = set.placeholder[option.var]
+			end
+			local always = option.var == "enemyIsBoss" or option.var == "enemyLevel"
+			if value ~= nil and value ~= "" and option.type ~= "text" and (always or value ~= tab.defaultState[option.var]) then
+				if option.type == "list" then
+					for _, choice in ipairs(option.list or { }) do
+						if choice.val == value then value = choice.label break end
+					end
+				end
+				list[#list+1] = { label = clean(option.label), value = value == false and "off" or value ~= true and clean(value) or nil }
+			end
+		end
+	end
+	return list
+end
+
+-- Opens a build and works out every skill in turn (each one needs its own calculation, so
+-- this takes a few seconds for a full build). With `count` it stops after that many skills
+-- and answers `more`; a call without `xml` then goes on. So the app can drop it in between
+-- when the player changes something, as every other command opens its own build.
+local numbersRun
+
+function handlers.numbers(req)
+	if req.xml then
+		numbersRun = nil
+		local opened = handlers.load_xml(req)
+		numbersRun = { reply = opened, held = spiritByGroup(), main = build.mainSocketGroup, skills = { } }
+	elseif not numbersRun then
+		error("There is no calculation to go on with.", 0)
+	end
+	local reply, held, main, skills = numbersRun.reply, numbersRun.held, numbersRun.main, numbersRun.skills
+	local groups = build.skillsTab.socketGroupList
+	local last = math.min(#groups, #skills + (tonumber(req.count) or #groups))
+	for index = #skills + 1, last do
+		local group = groups[index]
+		local entry = { group = index, name = group.label, enabled = group.enabled ~= false, main = index == main,
+			spirit = held[index], set = group.set1 and group.set2 and 0 or group.set1 and 1 or 2,
+			basic = group.source == "Default Attack" or nil,
+			copy = group.copy,
+			from = group.listedFor and group.listedFor.name or group.sourceItem and group.sourceItem.name or group.sourceNode and group.sourceNode.dn or nil }
+		if entry.enabled then
+			build.mainSocketGroup = index
+			local ok = pcall(recalc)
+			local out, skill = build.calcsTab.mainOutput, mainSkill()
+			-- A group whose gem PoB cannot use leaves another skill as the main one.
+			if ok and out and skill and skill.socketGroup == group then
+				entry.name = skill.activeEffect.grantedEffect.name
+				entry.perUse = skill.skillData.showAverage and true or nil
+				entry.rate = number(out.Speed)
+				entry.crit = number(out.CritChance)
+				entry.critMultiplier = number(out.CritMultiplier)
+				entry.hitChance = number(out.HitChance)
+				entry.average = number(out.AverageDamage)
+				entry.hitDps = number(out.TotalDPS)
+				entry.dotDps = number(out.TotalDotDPS)
+				entry.poison = number(out.TotalPoisonDPS or out.PoisonDPS)
+				entry.ignite = number(out.TotalIgniteDPS or out.IgniteDPS)
+				entry.bleed = number(out.TotalBleedDPS or out.BleedDPS)
+				entry.minionDps = out.Minion and number(out.Minion.CombinedDPS) or nil
+				entry.radius = number(out.AreaOfEffectRadiusMetres)
+				entry.duration = number(out.Duration)
+			end
+		end
+		skills[#skills+1] = entry
+	end
+	if #skills < #groups then
+		return { more = true }
+	end
+	numbersRun = nil
+	build.mainSocketGroup = main
+	recalc()
+	local slots = gearSlots()
+	local fight, choices = fightOf(build.calcsTab.mainOutput), fightChoices()
+	reply.numbers = { fight = { impale = fight.impale, whispers = fight.whispers, empowered = fight.empowered, chaosGain = fight.chaosGain, puts = fight.puts, takes = fight.takes, stored = fight.stored,
+			limit = fight.limit, stacks = fight.stacks, second = choices.name, share = choices.share, ambush = choices.ambush, broken = choices.broken },
+		skills = skills, slots = slots, inventory = inventory(slots, true), assumptions = assumptions() }
+	return reply
+end
+
+local function setFight(req)
+	local input = fightInputs()
+	if type(req.second) == "string" then
+		local found = req.second == ""
+		for i, group in ipairs(build.skillsTab.socketGroupList) do
+			found = found or i ~= build.mainSocketGroup and group.enabled ~= false and skillName(group) == req.second
+		end
+		if not found then error("Choose another skill of this build that is turned on.", 0) end
+		input.oeSecondSkill = req.second ~= "" and req.second or nil
+	end
+	if tonumber(req.share) then input.oeShare = math.max(0.05, math.min(0.9, tonumber(req.share))) end
+	if req.ambush ~= nil then input.oeAmbush = req.ambush == true or nil end
+	if req.broken ~= nil then
+		-- PoB's own setting, so its Config tab shows the same.
+		input.conditionEnemyArmourBroken = req.broken == true or nil
+		build.configTab:BuildModList()
+	end
+end
+
+function handlers.set_fight(req)
+	setFight(req)
+	return edited()
+end
+
 function handlers.character(req)
 	if req.xml then handlers.load_xml(req) else handlers.new_build(req) end
 	local tab = build.itemsTab
@@ -1127,14 +2021,32 @@ function handlers.character(req)
 	elseif req.op == "weapon" then
 		assert(req.set == 1 or req.set == 2, "Invalid weapon set")
 		tab.activeItemSet.weaponSet = req.set
-	elseif req.op == "add_skill" or req.op == "remove_skill" or req.op == "gem" or req.op == "skill_set" then
+	elseif req.op == "add_skill" or req.op == "remove_skill" or req.op == "gem" or req.op == "skill_set"
+		or req.op == "skill_enabled" then
 		editSkill(req)
+	elseif req.op == "fight" then
+		setFight(req)
 	elseif req.op == "alloc" or req.op == "dealloc" then
 		local node = findNode(req.node)
 		if SKIP_NODE_TYPES[node.type] then error("Cannot edit a starting node.", 0) end
 		build.spec.allocMode = (req.set == 1 or req.set == 2) and req.set or 0
-		handlers[req.op](req)
+		if req.op == "alloc" then
+			chooseAttribute(req.attribute)
+			-- The path the player was shown, so nothing else is taken.
+			local path = req.path and { }
+			for i, id in ipairs(req.path or { }) do path[i] = findNode(id) end
+			build.spec:AllocNode(node, path)
+		else
+			build.spec:DeallocNode(node)
+		end
+		build.spec:AddUndoState()
 		if req.op == "alloc" and not node.alloc then error("This path cannot be allocated in the selected set.", 0) end
+	elseif req.op == "attribute" then
+		local node = findNode(req.node)
+		if not node.alloc or not node.isAttribute then error("Choose an attribute passive you have.", 0) end
+		build.spec:SwitchAttributeNode(node.id, build.spec:GetAttributeIndexForNodeId(node.id, req.attribute))
+		build.spec:BuildAllDependsAndPaths()
+		build.spec:AddUndoState()
 	elseif req.op == "set_level" or req.op == "set_main" or req.op == "remove_gem" or req.op == "add_support" then
 		handlers[req.op](req)
 	elseif req.op ~= "open" then
@@ -1154,20 +2066,9 @@ function handlers.character(req)
 		}
 	end
 	reply.slots = gearSlots()
-	reply.inventory = {}
-	for id, item in pairs(tab.items) do
-		local fits = {}
-		for _, slot in ipairs(reply.slots) do
-			if tab:IsItemValidForSlot(item, slot.name) then fits[#fits+1] = slot.name end
-		end
-		reply.inventory[#reply.inventory+1] = { id = id, name = item.name, raw = item:BuildRaw(), fits = fits,
-			kind = item.base and item.base.type, rarity = item.rarity,
-			baseId = item.base and item.base.id, title = item.title }
-	end
-	reply.costs = {}
-	for id, node in pairs(build.spec.nodes) do
-		if not node.alloc and node.path then reply.costs[tostring(id)] = #node.path end
-	end
+	reply.inventory = inventory(reply.slots)
+	reply.attribute = chooseAttribute()
+	reply.tree = treePaths()
 	if req.op == "open" then reply.catalog = characterCatalog() end
 	return reply
 end
@@ -1190,6 +2091,7 @@ for line in protocolIn:lines() do
 			send({ id = id, ok = true })
 			break
 		else
+			if req.cmd ~= "numbers" then numbersRun = nil end
 			local handler = handlers[req.cmd]
 			if not handler then
 				send({ id = id, ok = false, error = "Unknown command: " .. tostring(req.cmd) })

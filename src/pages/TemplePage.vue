@@ -1,9 +1,13 @@
 <script setup lang="ts">
-// Temple Console planner (roadmap part 4a). The player copies the board and the Room Cards
-// in hand from the game by hand; plain rules rank where each card should go. Nothing is
-// read from the game or the screen, and nothing is placed in the game. A guide teaches
-// the temple and the rush to Atziri, step by step.
-import { computed, reactive, ref, watch, toRaw } from "vue";
+// Temple Console planner (roadmap part 4a). The check key with the Temple Console open fills
+// in the board, the Room Cards and the Medallions (src/temple/import.ts); the player can
+// also copy them by hand. Plain rules rank where each card should go. Nothing is placed in
+// the game. A guide teaches
+// the temple and the rush to Atziri, step by step. Shown as the tool of the Temple tab
+// (src/mechanics/MechanicPage.vue).
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch, toRaw } from "vue";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import {
   bestSpots,
   cardName,
@@ -49,10 +53,11 @@ import {
   type GoalId,
   type RoomId,
 } from "../temple/rules.ts";
-import { CAPACITY, MEDALLIONS, useOnRoom, restoreDrops, roomTargetError, type Drop, type Medal } from "../temple/medallions.ts";
+import { CAPACITY, MEDALLIONS, useOnRoom, roomTargetError, type Drop, type Medal } from "../temple/medallions.ts";
+import { medallionAdvice, type Advice } from "../temple/advice.ts";
 import Group from "../ui/Group.vue";
 import Icon from "../ui/Icon.vue";
-import PageHeader from "../ui/PageHeader.vue";
+import Keys from "../ui/Keys.vue";
 
 import Toggle from "../ui/Toggle.vue";
 import RoomGuide from "./temple/RoomGuide.vue";
@@ -61,73 +66,16 @@ import RoomIcon from "./temple/RoomIcon.vue";
 import TempleBoard from "./temple/TempleBoard.vue";
 import TempleGuide from "./temple/TempleGuide.vue";
 
-import { hasRoyal, newConsole, placeReward, rankTargets, remaining, type ConsoleState } from "../temple/architect.ts";
+import { chooseOffer, hasRoyal, newConsole, placeReward, rankTargets, remaining } from "../temple/architect.ts";
+import { importReading, isReading, type Imported } from "../temple/import.ts";
+import { restorePlanner, STORE, type Saved } from "../temple/saved.ts";
 
-const STORE = "openexile.temple.v1";
+const props = defineProps<{ /** The check key, as stored; empty when the player set none. */ checkKey: string }>();
 
 type Marker = "look" | "entrance" | "door" | "architect" | "off" | "empty";
 type Tool = Marker | RoomId | PathCard;
 
-interface Saved {
-  architect: ConsoleState;
-  board: string;
-  hand: Card[];
-  medals: Drop[];
-  modifiers: number;
-  goal: GoalId;
-  tier4: boolean;
-  arteries: boolean;
-  guide: { open: boolean; chapter: number; step: number };
-}
-
-function restore(): Saved {
-  const fresh: Saved = {
-    board: saveBoard(emptyBoard()), architect: newConsole(),
-    hand: [], medals: [], modifiers: 0,
-    goal: "balanced",
-    tier4: false,
-    arteries: false,
-    guide: { open: false, chapter: 0, step: 0 },
-  };
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORE) ?? "null") as Partial<Saved> | null;
-    if (!saved) return fresh;
-    const guide = saved.guide;
-    const architect = newConsole();
-    const previous = saved.architect;
-    if (previous?.offers?.length === 6) {
-      architect.extra = Number.isInteger(previous.extra) ? Math.min(5, Math.max(0, previous.extra)) : 0;
-      architect.selected = Number.isInteger(previous.selected) && previous.offers[previous.selected] ? previous.selected : 0;
-      previous.offers.forEach((o,k) => {
-        if (!o?.room || !ROOM.get(o.room)?.restricted) return;
-        architect.offers[k] = { room:o.room, targets:Array.isArray(o.targets) ? o.targets.filter(Number.isInteger) : [],
-          placed: Number.isInteger(o.placed) ? o.placed : undefined };
-      });
-    } else {
-      // Older versions mixed Architect rewards into the normal hand.
-      saved.hand?.filter(c => ROOM.get(c as RoomId)?.restricted).slice(0,6)
-        .forEach((c,k) => { architect.offers[k].room = c as RoomId; });
-    }
-    return {
-      architect,
-      medals: restoreDrops(saved.medals),
-      modifiers: saved.modifiers ?? 0,
-      board: saved.board ?? fresh.board,
-      hand: (saved.hand ?? []).filter((card) => isPath(card) || card === "sacrifice" || (ROOM.has(card as RoomId) && !ROOM.get(card as RoomId)?.restricted)),
-      goal: GOALS.some((goal) => goal.id === saved.goal) ? saved.goal! : "balanced",
-      tier4: !!saved.tier4,
-      arteries: !!saved.arteries,
-      guide:
-        guide && CHAPTERS[guide.chapter]?.steps[guide.step]
-          ? { open: !!guide.open, chapter: guide.chapter, step: guide.step }
-          : { ...fresh.guide, open: !!guide?.open || !saved.board },
-    };
-  } catch {
-    return fresh;
-  }
-}
-
-const first = restore();
+const first = restorePlanner();
 const board = ref<Board>(loadBoard(first.board));
 const hand = ref<Card[]>(first.hand);
 const options = reactive<Options>({ goal: first.goal, tier4: first.tier4, arteries: first.arteries });
@@ -163,8 +111,7 @@ const recommendation = computed(() => ranked.value.find(t => t.index === target.
 const copyingRewards = ref(false);
 function selectOffer(k: number, room: string) {
   closeMedal();
-  architect.value.selected = k;
-  if (offer.value.room !== room) architect.value.offers[k] = { room: room as RoomId || null, targets: [] };
+  architect.value = chooseOffer(architect.value, k, room as RoomId || null);
   target.value = null;
   note.value = "";
 }
@@ -189,6 +136,7 @@ const rewards = computed(() => ROOMS.filter(r => medal.value === "Hayoxi" ? r.re
 const actions: Record<Medal, string> = {
   Quipolatl: "Upgrade", Juatalotli: "Protect", Uromoti: "Add to hand", Hayoxi: "Replace",
   Estazunti: "Extra reward", Puhuarte: "Reroll hand", Zantipi: "Add modifier",
+  Xopec: "Mark used", Azcapa: "Mark used",
 };
 const roomAction = computed(() => medal.value === "Quipolatl" || medal.value === "Juatalotli" || medal.value === "Hayoxi");
 function closeMedal() {
@@ -207,7 +155,8 @@ function selectDrop(k: number) {
 function recordDrop(m: Medal) {
   if (medals.value.length >= CAPACITY) return;
   medals.value.push({ medal:m });
-  selectDrop(medals.value.length - 1);
+  if (medals.value.length === CAPACITY && m !== "Uromoti") closeMedal();
+  else selectDrop(medals.value.length - 1);
 }
 function removeDrop() {
   if (slot.value >= 0) medals.value.splice(slot.value, 1);
@@ -244,7 +193,8 @@ function undo() {
   const prior = history.value.pop();
   if (!prior) return;
   closeMedal();
-  restoring = true;
+  if (prior === filled.value?.before) filled.value = null;
+  restoring = prior !== snapshot.value;
   const saved = JSON.parse(prior) as Saved;
   if (JSON.stringify(architect.value) !== JSON.stringify(saved.architect)) mode.value = "architect";
   architect.value = saved.architect;
@@ -255,9 +205,62 @@ function undo() {
   pinned.value = null;
   note.value = "";
 }
-watch([snapshot, options, guide], () => {
-  localStorage.setItem(STORE, JSON.stringify({ ...JSON.parse(snapshot.value), ...options, guide }));
-}, { deep: true });
+function save() {
+  localStorage.setItem(STORE, JSON.stringify({ ...JSON.parse(snapshot.value), ...options, guide, read: lastRead }));
+}
+watch([snapshot, options, guide], save, { deep: true });
+
+/** The reading that filled the planner in last, and what the planner held before it. */
+const filled = ref<(Imported & { before: string }) | null>(null);
+/** When the last reading that was used was taken: the app offers it again on every visit. */
+let lastRead = first.read;
+function fillIn(reading: unknown) {
+  if (!isReading(reading) || reading.at <= lastRead) return;
+  lastRead = reading.at;
+  const read = importReading(
+    { board: board.value, hand: hand.value, medals: medals.value, architect: architect.value, tier4: options.tier4 },
+    reading,
+  );
+  const before = snapshot.value;
+  closeMedal();
+  board.value = read.board;
+  hand.value = read.hand;
+  medals.value = read.medals;
+  architect.value = read.architect;
+  options.tier4 = read.tier4;
+  pinned.value = null;
+  target.value = null;
+  // Straight to the next move; after the Architect, to the rewards.
+  const rewards = read.architect.offers.some((o) => o.room && o.placed === undefined);
+  mode.value = read.hand.length ? "hand" : rewards ? "architect" : "copy";
+  filled.value = { ...read, before };
+  save();
+}
+/** Back to before the reading, with anything the player changed since. */
+function undoFill() {
+  if (!filled.value) return;
+  const { before } = filled.value;
+  const at = history.value.lastIndexOf(before);
+  history.value = [...history.value.slice(0, Math.max(at, 0)), before];
+  undo();
+  mode.value = "copy";
+}
+let stopListening: (() => void) | undefined;
+let gone = false;
+onMounted(async () => {
+  try {
+    stopListening = await listen("temple://read", (event) => fillIn(event.payload));
+    if (gone) stopListening();
+    else fillIn(await invoke("temple_reading"));
+  } catch (error) {
+    // The planner works by hand without it.
+    console.error("Could not get the Temple reading:", error);
+  }
+});
+onBeforeUnmount(() => {
+  gone = true;
+  stopListening?.();
+});
 
 function useMedal() {
   const m = medal.value;
@@ -286,7 +289,7 @@ function useMedal() {
   } else if (m === "Zantipi") {
     if (modifiers.value >= 8) { note.value = "Already at eight modifiers."; return; }
     modifiers.value++;
-  } else {
+  } else if (m === "Uromoti") {
     addCard(reward.value as RoomId);
     mode.value = "hand";
   }
@@ -332,6 +335,7 @@ const canUse = computed(() => {
     case "Puhuarte": return hand.value.length > 0;
     case "Estazunti": return architect.value.extra < 5;
     case "Zantipi": return modifiers.value < 8;
+    case "Xopec": case "Azcapa": return true;
     case "Hayoxi": if (!reward.value || (reward.value === "royal" && hasRoyal(board.value))) return false;
   }
   return medalTargets.value.has(pinned.value ?? -1);
@@ -362,6 +366,15 @@ const planAt = computed(() => {
 const hasEntrance = computed(() => board.value.tiles.some((tile) => tile.kind === "entrance"));
 const broken = computed(() => [...states.value.values()].filter((state) => state.broken));
 const goal = computed(() => GOALS.find((g) => g.id === options.goal)!);
+const advice = computed(() => medallionAdvice({
+  board: toRaw(board.value), options: { ...options }, drops: medals.value.map(d => ({ ...d })),
+  hand: [...hand.value], modifiers: modifiers.value, architect: architect.value, atArchitect: mode.value === "architect",
+}));
+const tip = computed(() => slot.value < 0 ? advice.value[0] : advice.value.find(a => a.slot === slot.value));
+function reviewTip(item: Advice) {
+  if (slot.value !== item.slot) selectDrop(item.slot);
+  if (item.target !== undefined) pinned.value = item.target;
+}
 const shows = computed(() => (guide.open ? CHAPTERS[guide.chapter]?.steps[guide.step]?.shows : undefined));
 
 /** A line or two about the board as it stands, for the strip above it. */
@@ -573,6 +586,7 @@ function setTier(i: number, value: string) {
 
 function resetBoard() {
   closeMedal();
+  filled.value = null;
   mode.value = "copy";
   tool.value = "path";
   note.value = "";
@@ -658,16 +672,17 @@ const info = computed(() => {
 
 <template>
   <div class="temple" @keydown.esc="closeMedal(); selectedCard = null; unpin()">
-    <PageHeader title="Temple planner">
-      Copy your layout, plan your hand or place an Architect reward.
-      <template #actions>
+    <header class="planner-head">
+      <h2>Temple planner</h2>
+      <p class="muted">Read or copy your layout, plan your hand or place an Architect reward.</p>
+      <div class="planner-actions">
         <button class="btn btn-sm" :disabled="!history.length" @click="undo">Undo</button>
         <button type="button" class="btn btn-sm" :aria-pressed="guide.open" @click="guide.open = !guide.open">
           <Icon name="book" /> {{ guide.open ? "Hide guide" : "Guide" }}
         </button>
         <button type="button" class="btn btn-sm" @click="resetBoard"><Icon name="trash" /> New board</button>
-      </template>
-    </PageHeader>
+      </div>
+    </header>
 
     <TempleGuide
       v-if="guide.open"
@@ -676,6 +691,21 @@ const info = computed(() => {
       @go="goGuide"
       @close="guide.open = false"
     />
+
+    <section class="from-game" aria-live="polite">
+      <template v-if="filled">
+        <div class="from-game-line">
+          <strong>Filled in from your game</strong>
+          <button v-if="filled.before !== snapshot" class="btn btn-sm" @click="undoFill">Put back what I had</button>
+        </div>
+        <p class="muted">{{ filled.found.join(" · ") }}</p>
+        <p v-for="text in filled.notes" :key="text" class="from-game-note">{{ text }}</p>
+      </template>
+      <template v-else>
+        <strong><Keys :keys="props.checkKey" size="sm" empty="The check key (not set)" /> in the Temple Console fills this in for you</strong>
+        <p class="muted small">Your board, Room Cards and Medallions, from one picture. Move the mouse off the board first.</p>
+      </template>
+    </section>
 
     <div class="work">
       <aside class="palette" id="temple-mark">
@@ -692,7 +722,7 @@ const info = computed(() => {
             <h3>Xipocado’s Console</h3>
             <button class="btn btn-sm" @click="architect = newConsole(); target = null; note = ''">New kill</button>
           </div>
-          <p class="small faint">Choose the reward you want. Fill the other offers only if you want to compare them.</p>
+          <p class="small faint">Choose the reward you want. Enter every Terraforming Research on offer: each adds a placement.</p>
           <label class="placement-count">Total placements this kill
             <select class="input" :value="architect.extra + 1" @change="architect.extra = Number(($event.target as HTMLSelectElement).value) - 1">
               <option v-for="n in 6" :key="n" :value="n" :disabled="n < usedPlacements">{{ n }}</option>
@@ -805,7 +835,7 @@ const info = computed(() => {
         </header>
         <div class="inventory" aria-label="Medallions">
           <div class="belt">
-            <strong>Medallions {{ medals.length }}/{{ CAPACITY }}</strong>
+            <strong :class="{warning: medals.length === CAPACITY}">Medallions {{ medals.length }}/{{ CAPACITY }}{{ medals.length === CAPACITY ? ' · Full' : '' }}</strong>
             <button v-for="(drop,k) in medals" :key="k" class="chip" :class="{on:slot === k}" :aria-pressed="slot === k"
               :title="drop.medal + ' · ' + MEDALLIONS[drop.medal]" @click="selectDrop(k)">
               <RoomIcon v-if="drop.room" :room="drop.room" />
@@ -821,10 +851,24 @@ const info = computed(() => {
               <strong>{{ m }}</strong> {{ action }}
             </button>
           </div>
+          <div v-if="tip && !adding && !(mode === 'hand' && !medal && tip.when === 'Play first' && !selected)" class="advice" aria-live="polite">
+            <div>
+              <span class="timing">{{ tip.when }} · {{ medals[tip.slot].medal }} · {{ goal.name }}</span>
+              <strong>{{ tip.action }}</strong>
+              <p>{{ tip.reason }}</p>
+              <p v-if="medals.length === CAPACITY && !medal" class="capacity">
+                {{ tip.when === 'Before opening' || tip.when === 'After the Architect' ? 'Using one frees a slot for your next drop.' : 'No free slots. Check your options before spending.' }}
+              </p>
+            </div>
+            <button v-if="tip.target !== undefined && (!medal || pinned !== tip.target)" class="btn btn-sm" @click="reviewTip(tip)">Show tile</button>
+            <button v-else-if="!medal && tip.when !== 'Save' && tip.when !== 'Play first'" class="btn btn-sm" @click="reviewTip(tip)">Review</button>
+            <button v-else-if="tip.when === 'Play first' || (!medal && !hand.length && medals[tip.slot].medal === 'Puhuarte')" class="btn btn-sm" @click="closeMedal(); mode = 'hand'">View cards</button>
+          </div>
           <div v-if="medal" class="medal-use">
             <div class="belt">
               <strong>{{ medal }}</strong>
               <span class="faint">{{ MEDALLIONS[medal] }}</span>
+              <button v-if="advice[0]?.slot !== slot" class="btn btn-sm" @click="reviewTip(advice[0])">Top suggestion</button>
               <button class="btn btn-quiet btn-sm" @click="removeDrop">Remove</button>
               <button class="btn btn-quiet btn-sm" aria-label="Cancel medallion" @click="closeMedal"><Icon name="close"/></button>
             </div>
@@ -838,7 +882,7 @@ const info = computed(() => {
               <span v-else-if="medal === 'Uromoti'">{{ !reward ? 'Pick the printed room.' : bonusSpot ? 'Click a green tile. Gold marks the suggested spot.' : 'No open tile yet. Save the card for later.' }}</span>
               <span v-else-if="medal === 'Puhuarte'">{{ hand.length ? 'Clear '+hand.length+' cards and enter the new draw.' : 'Add cards before rerolling.' }}</span>
               <span v-else-if="medal === 'Zantipi'">{{ modifiers }}/8 modifiers</span>
-              <span v-else>{{ left }} placements remaining</span>
+              <span v-else-if="medal === 'Estazunti'">{{ left }} placements remaining</span>
               <button class="btn btn-primary btn-sm" :disabled="!canUse" @click="useMedal">{{ actions[medal] }}</button>
             </div>
           </div>
@@ -905,7 +949,7 @@ const info = computed(() => {
             :pinned="pinned"
             :route="medal ? [] : (mode === 'architect' && left ? recommendation : pendingReward)?.route ?? []"
             :targets="!medal && mode === 'architect' ? ranked.map(t => t.index) : []"
-            :current="medal ? bonusSpot?.index ?? null : mode === 'architect' ? recommendation?.index ?? null : next?.index ?? null"
+            :current="medal ? bonusSpot?.index ?? (roomAction && pinned !== null && medalTargets.has(pinned) ? pinned : tip?.target ?? null) : mode === 'architect' ? recommendation?.index ?? null : next?.index ?? null"
             @draw="clickTile"
             @clear="clearTile"
             @point="hovered = $event"
@@ -1063,6 +1107,52 @@ const info = computed(() => {
   --wing-power: #67aba1;
   --wing-special: #a99f8c;
   --wing-path: var(--grain-strong);
+}
+.planner-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  margin-bottom: var(--s3);
+}
+.planner-head h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.planner-head p {
+  margin: 0;
+}
+.planner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-left: auto;
+}
+.from-game {
+  display: grid;
+  gap: var(--s1);
+  margin-bottom: var(--s3);
+  padding: 12px var(--s4);
+  border: 1px solid var(--grain);
+  border-radius: var(--radius);
+  background: var(--wood-2);
+}
+.from-game p {
+  margin: 0;
+}
+.from-game-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.from-game .from-game-note {
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius-sm);
+  background: var(--warn-fill);
+  color: var(--warn);
+  font-size: var(--text-sm);
 }
 .work {
   display:grid;
@@ -1571,5 +1661,21 @@ const info = computed(() => {
 .drops button:hover { background:var(--wood-4); }
 .drops strong { display:block; color:var(--text); }
 .medal-use { display:grid; gap:6px; }
+.advice {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:8px 10px;
+  background:var(--wood-1);
+  border-left:3px solid var(--brass);
+}
+.advice > div { flex:1; }
+.advice strong,.timing { display:block; }
+.timing { color:var(--brass); font-size:12px; }
+.advice p { color:var(--text-2); margin:2px 0 0; }
+.advice .capacity { color:var(--text); }
+.board-panel:has(.advice) .board-scroll :deep(.console) {
+  zoom:clamp(.55, min(calc(100cqw / 560px), calc((100vh - 465px) / 522px)), 1);
+}
 .placement-count { font-size:13px; }
 </style>

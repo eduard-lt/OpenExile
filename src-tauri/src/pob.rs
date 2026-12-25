@@ -1,4 +1,4 @@
-//! Skill tree planner, step 1: the Path of Building engine and its updates.
+//! The Path of Building engine and its updates.
 //!
 //! PoB is downloaded into the app data folder (`pob/`), kept up to date from PoB's own
 //! release files, and run as a hidden helper process (see `pob_engine`). The parts without
@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -21,6 +21,8 @@ use crate::trade_api::USER_AGENT;
 #[derive(Default)]
 pub struct PobState {
     engine: Mutex<Option<Engine>>,
+    /// A newer copy is in use; the running engine is replaced when the next build is opened.
+    stale: AtomicBool,
     /// An install or update is running.
     busy: AtomicBool,
     /// The newest version seen on PoB's GitHub, with its manifest.
@@ -146,8 +148,9 @@ fn install_blocking(handle: &AppHandle) -> Result<String, String> {
         pob_engine::self_test(&p)
     };
     let version = pob_install::install(&root, &text, USER_AGENT, &emit, &test)?;
-    // The running engine uses the old copy; the next request starts the new one.
-    *state.engine.lock().unwrap() = None;
+    // The running engine uses the old copy. It may be in the middle of a build, so the next
+    // request that opens one starts the new copy.
+    state.stale.store(true, Ordering::SeqCst);
     *state.last_error.lock().unwrap() = None;
     Ok(version)
 }
@@ -162,7 +165,7 @@ pub async fn pob_install(handle: AppHandle) -> Result<PobStatus, String> {
     status(&handle, &handle.state::<PobState>())
 }
 
-/// What the Skill tree page calls when it opens: checks for a newer PoB and, if the
+/// What My builds calls when it first opens: checks for a newer PoB and, if the
 /// player left auto-update on and a copy is installed, updates in the background. The
 /// first download always waits for a click (about 90 MB).
 #[tauri::command]
@@ -199,9 +202,17 @@ fn with_engine(handle: &AppHandle, cmd: &str, args: Value) -> Result<Value, Stri
     with_engine_within(handle, cmd, args, None)
 }
 
+/// Whether a command starts from its own build, so no earlier command's work is lost.
+fn opens_build(cmd: &str, args: &Value) -> bool {
+    matches!(cmd, "new_build" | "load_xml" | "character" | "from_planner") || (cmd == "numbers" && !args["xml"].is_null())
+}
+
 fn with_engine_within(handle: &AppHandle, cmd: &str, args: Value, timeout: Option<Duration>) -> Result<Value, String> {
     let state = handle.state::<PobState>();
     let mut slot = state.engine.lock().unwrap();
+    if opens_build(cmd, &args) && state.stale.swap(false, Ordering::SeqCst) {
+        *slot = None;
+    }
     if !slot.as_mut().is_some_and(Engine::alive) {
         *slot = None;
         let pob = pob_install::current_dir(&root(handle)?).ok_or("Download Path of Building first.")?;
@@ -227,41 +238,10 @@ async fn engine_call(handle: AppHandle, cmd: &'static str, args: Value) -> Resul
         .map_err(|e| e.to_string())?
 }
 
-/// Starts the engine (if needed), opens a blank build and reports how long it took.
-#[tauri::command]
-pub async fn pob_engine_check(handle: AppHandle, class: Option<String>) -> Result<Value, String> {
-    let started = Instant::now();
-    let args = match class {
-        Some(class) => json!({ "class": class }),
-        None => Value::Null,
-    };
-    let mut reply = engine_call(handle, "new_build", args).await?;
-    reply["ms"] = json!(started.elapsed().as_millis() as u64);
-    Ok(reply)
-}
-
 /// The classes and ascendancies on the current tree.
 #[tauri::command]
 pub async fn pob_classes(handle: AppHandle) -> Result<Value, String> {
     engine_call(handle, "classes", Value::Null).await
-}
-
-/// Opens a pasted Path of Building code in the engine.
-#[tauri::command]
-pub async fn pob_load_code(handle: AppHandle, code: String) -> Result<Value, String> {
-    let xml = crate::pob_code::decode(&code)?;
-    let started = Instant::now();
-    let mut reply = engine_call(handle, "load_xml", json!({ "xml": xml })).await?;
-    reply["ms"] = json!(started.elapsed().as_millis() as u64);
-    Ok(reply)
-}
-
-/// The open build as a Path of Building code.
-#[tauri::command]
-pub async fn pob_export_code(handle: AppHandle) -> Result<String, String> {
-    let reply = engine_call(handle, "save_xml", Value::Null).await?;
-    let xml = reply["xml"].as_str().ok_or("Path of Building returned no build.")?;
-    Ok(crate::pob_code::encode(xml))
 }
 
 /// Allocates or removes one passive (by its tree id) and returns the new totals.
@@ -276,6 +256,21 @@ pub async fn pob_set_node(handle: AppHandle, node: u64, allocated: bool) -> Resu
 #[tauri::command]
 pub async fn pob_load_xml(handle: AppHandle, xml: String) -> Result<Value, String> {
     engine_call(handle, "load_xml", json!({ "xml": xml })).await
+}
+
+/// Every skill in a big build is one calculation, so this may take a while.
+const NUMBERS_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// Opens build XML like `pob_load_xml` and adds `numbers`: damage of each skill, Spirit,
+/// gear and Path of Building's assumptions, for the build page. With `count` it answers
+/// `more` after that many skills; calling it again without `xml` goes on.
+#[tauri::command]
+pub async fn pob_numbers(handle: AppHandle, xml: Option<String>, count: Option<u32>) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        with_engine_within(&handle, "numbers", json!({ "xml": xml, "count": count }), Some(NUMBERS_TIMEOUT))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// The open build as XML, to store as a version.
@@ -333,6 +328,7 @@ pub async fn pob_edit(handle: AppHandle, action: String, args: Value) -> Result<
         "list_supports" => "list_supports",
         "add_support" => "add_support",
         "search_passives" => "search_passives",
+        "set_fight" => "set_fight",
         "alloc" => "alloc",
         "dealloc" => "dealloc",
         _ => return Err(format!("Unknown edit: {action}")),

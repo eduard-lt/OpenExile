@@ -13,8 +13,9 @@ export interface Goal {
 }
 
 export const GOALS: { stat: string; label: string; help: string }[] = [
-  { stat: "CombinedDPS", label: "Damage of the main skill", help: "Path of Building's combined DPS for the main skill." },
-  { stat: "FullDPS", label: "Damage of all skills", help: "Full DPS: every skill marked for it in Path of Building." },
+  { stat: "FightDamage", label: "Damage in a fight", help: "Per second: hits, poison, ignite and bleed of the main skill, the second skill you chose, the Impales your hits take out, and the extra Chaos damage of Whispers of the Damned." },
+  { stat: "MainDamage", label: "Damage of the main skill", help: "Hits plus poison, ignite and bleed per second. A skill rated per use, without damage over time, counts the damage of one use." },
+  { stat: "FullDPS", label: "Damage of all skills", help: "Full DPS: every skill ticked for it in Path of Building. Needs at least one ticked skill." },
   { stat: "TotalEHP", label: "Toughness", help: "Effective life: how much damage you can take, all hit types." },
   { stat: "Life", label: "Life", help: "Maximum life." },
 ];

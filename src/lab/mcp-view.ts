@@ -2,18 +2,20 @@
 // an AI can read a whole build without wading through every small passive. Pure functions,
 // tested in mcp-view.test.ts. The tool list itself is in src-tauri/src/mcp_protocol.rs.
 import { COMPARED_STATS, findVersion, history, modelWarnings, type LabBuild, type Summary, type Version } from "./history.ts";
+import { headline as skillHeadline, spiritCheck } from "./numbers.ts";
 
 /** The main numbers by readable name, rounded. Only stats Path of Building reported. */
 export function statsView(stats: Record<string, number>): Record<string, number> {
   const out: Record<string, number> = {};
   for (const { key, label } of COMPARED_STATS) {
     const value = stats[key];
+    if (key === "FullDPS" && !value) continue;
     if (typeof value === "number" && Number.isFinite(value)) out[label] = Math.round(value * 10) / 10;
   }
   return out;
 }
 
-const HEADLINE = ["CombinedDPS", "TotalEHP", "Life"];
+const HEADLINE = ["FightDamage", "MainDamage", "TotalEHP", "Life"];
 
 function headline(stats: Record<string, number>): Record<string, number> {
   return statsView(Object.fromEntries(HEADLINE.filter((k) => k in stats).map((k) => [k, stats[k]])));
@@ -34,9 +36,22 @@ export function overview(build: LabBuild) {
   };
 }
 
+const DAMAGE = /damage|critical|attack|impale|poison|bleed|ignite|corrupted blood|wither|ambush|projectile|combo|empower|necrotic/i;
+
+/** Passives nearby with damage lines nobody counts: worth a look, never "weak". */
+export function unreadNotables(list: { passive: string; cost: number; lines: string[] }[] = []) {
+  return list
+    .map((n) => ({ passive: n.passive, points: n.cost, not_counted: n.lines.filter((l) => DAMAGE.test(l) && !/taken|recoup/i.test(l)) }))
+    .filter((n) => n.not_counted.length)
+    .slice(0, 15);
+}
+
 /** A version's build: class, skills (numbered as the tools expect), items and key passives. */
 export function versionView(version: Version) {
   const passives = version.summary.passives;
+  const fight = version.numbers?.fight;
+  const setup = version.summary.setup;
+  const lines = (estimated: boolean) => version.summary.unread?.filter((u) => !!u.estimated === estimated).map((u) => `${u.passive}: ${u.line}`);
   const named = (kind: string) => passives.filter((p) => p.kind === kind && !p.ascendancy).map((p) => p.name);
   return {
     version_id: version.id,
@@ -44,6 +59,43 @@ export function versionView(version: Version) {
     ascendancy: version.ascendancy,
     level: version.level,
     stats: statsView(version.stats),
+    main_skill_damage_is: version.stats.MainPerUse ? "damage of one use" : "hits plus damage over time, per second",
+    full_dps: version.stats.FullDPS ? undefined : "not set up: no skill is ticked for Full DPS in Path of Building",
+    spirit: spiritCheck(version),
+    skill_numbers: version.numbers?.skills
+      .filter((s) => s.enabled && !s.basic)
+      .map((s) => {
+        const top = skillHeadline(s);
+        const round = (n?: number) => (n === undefined ? undefined : Math.round(n * 100) / 100);
+        return {
+          skill: s.group,
+          name: s.name,
+          from: s.from,
+          spirit: s.spirit,
+          damage: top && { value: Math.round(top.value), is: top.label },
+          ...(top && {
+            average_hit: round(s.average),
+            hit_dps: round(s.hitDps),
+            over_time_dps: round(s.dotDps),
+            uses_per_second: round(s.rate),
+            crit_chance: round(s.crit),
+            crit_multiplier: round(s.critMultiplier),
+            hit_chance: round(s.hitChance),
+          }),
+        };
+      }),
+    fight: setup && {
+      second_skill: setup.second ?? "none",
+      second_skill_share_of_time: setup.second ? setup.share : undefined,
+      always_attacks_from_stealth: setup.ambush,
+      enemy_armour_fully_broken: !!setup.broken,
+      impale_dps: Math.round(version.stats.ImpaleDamage ?? 0),
+      impales_put_in_per_second: fight && Math.round(fight.puts * 10) / 10,
+      impales_that_could_be_taken_out_per_second: fight && Math.round(fight.takes * 10) / 10,
+      whispers_of_the_damned_dps: Math.round(version.stats.WhispersDamage ?? 0) || undefined,
+      note: "Impale and Whispers of the Damned are estimated by OpenExile, not by Path of Building. Whispers is counted as used whenever it is ready; damage it shares between linked enemies is not counted. A hit that can Impale never takes one out.",
+    },
+    assumes: (setup ?? version.numbers)?.assumptions.map((a) => (a.value ? `${a.label}: ${a.value}` : a.label)),
     skills: version.summary.skills.map((group, i) => ({
       skill: i + 1,
       label: group.label || undefined,
@@ -53,11 +105,14 @@ export function versionView(version: Version) {
     })),
     items: version.summary.items.map((item) => `${item.slot}: ${item.name}${item.rarity ? ` (${item.rarity.toLowerCase()})` : ""}`),
     passives: {
-      points: passives.filter((p) => !p.ascendancy).length,
+      points: passives.filter((p) => !p.ascendancy && !p.free).length,
       keystones: named("Keystone"),
       notables: named("Notable"),
       ascendancy: passives.filter((p) => p.ascendancy && p.kind !== "AscendClassStart").map((p) => p.name),
     },
+    passive_lines_estimated: lines(true),
+    passive_lines_not_counted: lines(false),
+    gear_lines_not_counted: version.summary.items.flatMap((i) => (i.skippedLines ?? []).map((l) => `${i.name}: ${l}`)),
     not_modelled: modelWarnings(version),
   };
 }

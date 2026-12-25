@@ -9,6 +9,7 @@ import {
   compare,
   deleteBranch,
   dropVersions,
+  formatStat,
   headVersion,
   history,
   MAIN,
@@ -41,8 +42,8 @@ function snap(stats: Record<string, number>, s: Summary): Snapshot {
   return { className: "Ranger", ascendancy: "Deadeye", level: 90, stats, summary: s };
 }
 
-const A = snap({ CombinedDPS: 1000, Life: 3000, FireResist: 75 }, summary([[1, "Attribute"], [2, "Attribute"], [3, "Precise Point"]], [["Lightning Arrow", "Brutality I"]], [["Boots", "Doom Edge"]]));
-const B = snap({ CombinedDPS: 1500, Life: 2900, FireResist: 75 }, summary([[1, "Attribute"], [4, "Attribute"], [5, "Attribute"], [6, "Deadly Draw"]], [["Lightning Arrow", "Lightning Penetration"], ["Sandstorm Swipe"]], [["Boots", "Gale Tread"]]));
+const A = snap({ MainDamage: 1000, Life: 3000, FireResist: 75 }, summary([[1, "Attribute"], [2, "Attribute"], [3, "Precise Point"]], [["Lightning Arrow", "Brutality I"]], [["Boots", "Doom Edge"]]));
+const B = snap({ MainDamage: 1500, Life: 2900, FireResist: 75 }, summary([[1, "Attribute"], [4, "Attribute"], [5, "Attribute"], [6, "Deadly Draw"]], [["Lightning Arrow", "Lightning Penetration"], ["Sandstorm Swipe"]], [["Boots", "Gale Tread"]]));
 
 test("versions line up on branches like commits", () => {
   let build = startBuild("b1", " Deadeye ", 10, A, "v1", "code", "");
@@ -102,7 +103,7 @@ test("compare names what changed", () => {
   assert.deepEqual(c.skillsAdded, ["Sandstorm Swipe"]);
   assert.deepEqual(c.supportsChanged, [{ skill: "Lightning Arrow", added: ["Lightning Penetration"], removed: ["Brutality I"] }]);
   assert.deepEqual(c.itemsChanged, [{ slot: "Boots", from: "Doom Edge", to: "Gale Tread" }]);
-  const dps = c.stats.find((s) => s.key === "CombinedDPS")!;
+  const dps = c.stats.find((s) => s.key === "MainDamage")!;
   assert.equal(dps.change, 500);
   assert.equal(dps.better, true);
   assert.equal(changeText(dps), "+500 (+50.0%)");
@@ -173,4 +174,19 @@ test("levels and pasted text are read", () => {
   assert.equal(inputKind("  "), "empty");
   assert.equal(inputKind("https://pobb.in/abc"), "link");
   assert.equal(inputKind("eNrtfX"), "code");
+});
+
+test("damage per use is never compared with damage per second", () => {
+  const s = summary([[1, "a"]]);
+  let build = startBuild("b1", "x", 1, snap({ MainDamage: 2000, MainPerUse: 1, CritMultiplier: 2.2, FullDPS: 0 }, s), "v1", "code", "");
+  build = commit(build, snap({ MainDamage: 90000, MainPerUse: 0, CritMultiplier: 5.65, FullDPS: 0 }, s), "v2", 2, "", "paste");
+  const [b, a] = history(build);
+  const { stats } = compare(a, b);
+  assert.equal(stats.find((x) => x.key === "MainDamage"), undefined);
+  // Full DPS of 0 means it was not set up, so it is not a result.
+  assert.equal(stats.find((x) => x.key === "FullDPS"), undefined);
+  assert.equal(changeText(stats.find((x) => x.key === "CritMultiplier")!), "+345");
+  assert.equal(formatStat("CritMultiplier", 5.65), "565%");
+  assert.equal(formatStat("DeflectChance", 73), "73%");
+  assert.equal(formatStat("Evasion", 27260), "27,260");
 });

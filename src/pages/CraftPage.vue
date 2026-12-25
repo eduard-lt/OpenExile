@@ -18,8 +18,7 @@ import {
   newItem,
   odds,
   reveal,
-  revealable,
-  revealOdds,
+  revealChance,
   revealOptions,
   shareOf,
   type Action,
@@ -31,6 +30,9 @@ import {
 } from "../craft/engine.ts";
 import { pasteItem } from "../craft/paste.ts";
 import { runPlan, type PlanResult, type PlanStep, type Repeat } from "../craft/plan.ts";
+import {
+  loadItem, loadPlan, RECORD_STORE, SOURCE_STORE, STORE, storeItem, storePlan, type Saved, type StoredStep,
+} from "../craft/saved.ts";
 import {
   EQUAL,
   countsFile,
@@ -59,19 +61,8 @@ import Notice from "../ui/Notice.vue";
 import PageHeader from "../ui/PageHeader.vue";
 import Select from "../ui/Select.vue";
 
-const STORE = "openexile.craft.v1";
-const SOURCE_STORE = "openexile.craft.source.v1";
-const RECORD_STORE = "openexile.craft.records.v1";
 const PLAN_STORE = "openexile.craft.plan.v1";
 const shipped = shippedSources(weightsFile as { sources?: Partial<WeightSource>[] });
-
-interface Saved {
-  className: string;
-  base: string;
-  ilvl: number;
-  item: CraftItem | null;
-  wants: Want[];
-}
 
 const data = shallowRef<CraftData | null>(null);
 const loadError = ref("");
@@ -99,7 +90,7 @@ const records = ref<CraftRecord[]>(loadJson<CraftRecord[]>(RECORD_STORE, []));
 const sourceId = ref(localStorage.getItem(SOURCE_STORE) ?? (shipped[0]?.id ?? "equal"));
 const recordsText = ref("");
 const recordsNote = ref("");
-const plan = ref<PlanStep[]>(loadJson<PlanStep[]>(PLAN_STORE, []));
+const plan = ref<PlanStep[]>([]);
 const planFromNew = ref(true);
 const planResult = ref<PlanResult | null>(null);
 const pasteNote = ref("");
@@ -116,7 +107,13 @@ function loadJson<T>(key: string, fallback: T): T {
 
 watch(records, () => localStorage.setItem(RECORD_STORE, JSON.stringify(records.value)), { deep: true });
 watch(sourceId, () => localStorage.setItem(SOURCE_STORE, sourceId.value));
-watch(plan, () => localStorage.setItem(PLAN_STORE, JSON.stringify(plan.value)), { deep: true });
+watch(
+  plan,
+  () => {
+    if (data.value) localStorage.setItem(PLAN_STORE, JSON.stringify(storePlan(data.value, plan.value)));
+  },
+  { deep: true },
+);
 
 onMounted(async () => {
   try {
@@ -125,12 +122,13 @@ onMounted(async () => {
     loadError.value = String(e);
     return;
   }
+  plan.value = loadPlan(data.value, loadJson<StoredStep[]>(PLAN_STORE, []));
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) ?? "null") as Partial<Saved> | null;
     if (saved?.className && data.value.classes.some((c) => c.name === saved.className)) className.value = saved.className;
     pickBase(saved?.base);
     if (saved?.ilvl) ilvl.value = saved.ilvl;
-    if (saved?.item && saved.item.base === base.value) item.value = saved.item;
+    if (saved?.item && saved.item.base === base.value) item.value = loadItem(data.value, saved.item);
     if (Array.isArray(saved?.wants)) wants.value = saved.wants;
   } catch {
     pickBase();
@@ -140,7 +138,13 @@ onMounted(async () => {
 
 watch([className, base, ilvl, item, wants], () => {
   if (!data.value) return;
-  const saved: Saved = { className: className.value, base: base.value, ilvl: ilvl.value, item: item.value, wants: wants.value };
+  const saved: Saved = {
+    className: className.value,
+    base: base.value,
+    ilvl: ilvl.value,
+    item: item.value && storeItem(data.value, item.value),
+    wants: wants.value,
+  };
   localStorage.setItem(STORE, JSON.stringify(saved));
 });
 
@@ -222,7 +226,7 @@ interface Family {
   desecrated: boolean;
   /** Mod indices, tier 1 first. */
   tiers: number[];
-  /** Chance that a plain Exalted Orb on an empty rare rolls this family, now. */
+  /** Chance that a plain Exalted Orb on an empty rare rolls this family, now; 0 when desecrated. */
   share: number;
 }
 
@@ -232,17 +236,13 @@ const families = computed<Family[]>(() => {
   if (!c || !it) return [];
   const share = new Map([...shareOf(c, it, "prefix"), ...shareOf(c, it, "suffix")]);
   const map = new Map<string, Family>();
-  const bone = new Map<Kind, number[]>(
-    (["prefix", "suffix"] as Kind[]).map((k) => [k, revealable(c, { ...it, mods: [] }, k, 0)]),
-  );
   for (const m of [...c.pool, ...c.desecrated]) {
     const d = c.data.mods[m];
     const desecrated = c.desecrated.includes(m);
     const key = `${desecrated ? "d" : ""}${d.kind}:${d.family}`;
     const f = map.get(key) ?? { key, family: d.family, kind: d.kind, desecrated, tiers: [], share: 0 };
     f.tiers.push(m);
-    const list = bone.get(d.kind)!;
-    f.share += desecrated ? (list.includes(m) ? 1 / list.length : 0) : (share.get(m) ?? 0);
+    f.share += share.get(m) ?? 0;
     map.set(key, f);
   }
   for (const f of map.values()) f.tiers.sort((a, b) => (c.tiers.get(a)!.tier - c.tiers.get(b)!.tier));
@@ -278,7 +278,7 @@ const wantOf = (f: Family) => wants.value.find((w) => w.family === f.family && w
 const SECTIONS: { id: "prefix" | "suffix" | "desecrated"; title: string }[] = [
   { id: "prefix", title: "Prefixes" },
   { id: "suffix", title: "Suffixes" },
-  { id: "desecrated", title: "Desecrated (Abyssal bones; share = chance among one side's options)" },
+  { id: "desecrated", title: "Only from Abyssal bones (how often is not known)" },
 ];
 
 /** Every modifier an essence could add on this base, grouped by family, for the picker. */
@@ -354,7 +354,7 @@ const bestOrb = computed(() => {
   let best: CurrencyId | null = null;
   let score = 0;
   for (const b of buttons.value) {
-    if (!b.odds) continue;
+    if (!b.odds || b.odds.better === null) continue;
     const s = b.odds.better - b.odds.worse;
     if (s > score) [best, score] = [b.cur.id, s];
   }
@@ -510,10 +510,10 @@ function undo() {
 // ---- Revealing a desecrated modifier ---------------------------------------------------
 
 const hidden = computed(() => item.value?.mods.find((m) => m.hidden)?.hidden ?? null);
-const revealChance = computed(() =>
+const wantedChance = computed(() =>
   ctx.value && item.value && hidden.value && wants.value.length
-    ? revealOdds(ctx.value, item.value, wants.value, echoes.value && !options.value.length)
-    : null,
+    ? revealChance(ctx.value, item.value, (next) => met(ctx.value!, next, wants.value) > met(ctx.value!, item.value!, wants.value))
+    : undefined,
 );
 
 function showOptions() {
@@ -670,7 +670,11 @@ const rarityName = computed(() => {
         <div v-if="hidden" class="reveal">
           <p class="small">
             Reveal at the Well of Souls: three options, you keep one.
-            <template v-if="revealChance !== null">Chance one of them is wanted: <span class="good">{{ pct(revealChance) }}</span>.</template>
+            <template v-if="wantedChance === 1"><span class="good">One of them is always a wanted one.</span></template>
+            <template v-else-if="wantedChance === 0">None of them can be a wanted one.</template>
+          </p>
+          <p class="faint small">
+            Ordinary modifiers are among them. Nobody has published how often, so the options here are an example, not odds.
           </p>
           <p v-if="!options.length">
             <button type="button" class="btn btn-sm btn-primary" @click="showOptions">Show the options</button>
@@ -765,9 +769,10 @@ const rarityName = computed(() => {
               </optgroup>
             </Select>
             <span v-if="b.odds" class="odds small">
-              <span class="good" :title="b.odds.better > 0 ? `About ${Math.ceil(1 / b.odds.better)} uses on average` : undefined">+{{ pct(b.odds.better) }}</span>
+              <span v-if="b.odds.better === null" class="faint" title="Nobody has published how often a bone offers each modifier">gain not known</span>
+              <span v-else class="good" :title="b.odds.better > 0 ? `About ${Math.ceil(1 / b.odds.better)} uses on average` : undefined">+{{ pct(b.odds.better) }}</span>
               <span v-if="b.odds.worse > 0" class="bad">−{{ pct(b.odds.worse) }}</span>
-              <span v-if="b.odds.done > 0 && b.odds.done !== b.odds.better" class="faint">done {{ pct(b.odds.done) }}</span>
+              <span v-if="b.odds.done && b.odds.done !== b.odds.better" class="faint">done {{ pct(b.odds.done) }}</span>
               <span v-if="!b.odds.exact" class="faint" title="Estimated from 4000 simulated tries">≈</span>
               <span v-if="bestOrb === b.cur.id" class="faint">best next step</span>
             </span>
@@ -793,8 +798,8 @@ const rarityName = computed(() => {
       <Group title="4. Plan a craft" id="craft-plan">
         <template #help>
           Add orbs with the + next to each orb above, in order, then run the plan 1000 times on pretend items. A step
-          can repeat until it pays off. Bones are revealed as you would: a wanted option when there
-          is one.
+          can repeat until it pays off. A bone that could bring a wanted modifier has no known
+          odds, so a plan with one is not counted.
         </template>
         <p v-if="!plan.length" class="faint small">No steps yet.</p>
         <ol v-else class="plan">
@@ -824,7 +829,7 @@ const rarityName = computed(() => {
               <button type="button" class="btn btn-quiet btn-icon" :aria-label="`Move step ${n + 1} down`" :disabled="n === plan.length - 1" @click="moveStep(n, 1)"><Icon name="down" :size="12" /></button>
               <button type="button" class="btn btn-quiet btn-icon" :aria-label="`Remove step ${n + 1}`" @click="plan = plan.filter((_, k) => k !== n); planResult = null"><Icon name="close" :size="12" /></button>
             </span>
-            <span v-if="planResult" class="faint small step-result">
+            <span v-if="planResult && !planResult.unknown" class="faint small step-result">
               about {{ planResult.steps[n].uses.toFixed(planResult.steps[n].uses < 10 ? 1 : 0) }} used per try<template v-if="planResult.steps[n].blocked > 0.01">; could not be used in {{ pct(planResult.steps[n].blocked) }} of tries</template>
             </span>
           </li>
@@ -835,7 +840,10 @@ const rarityName = computed(() => {
             <button type="button" class="btn btn-sm btn-primary" :disabled="!wants.length" @click="runThePlan">Run the plan 1000 times</button>
             <span v-if="!wants.length" class="faint small"> Mark what you want first.</span>
           </p>
-          <p v-if="planResult" class="small">
+          <p v-if="planResult?.unknown" class="small">
+            The odds of this plan are not known: nobody has published how often a bone offers each modifier.
+          </p>
+          <p v-else-if="planResult" class="small">
             Every want met in <strong class="good">{{ pct(planResult.success) }}</strong> of tries
             <template v-if="planResult.success > 0">(about 1 in {{ Math.max(1, Math.round(1 / planResult.success)) }})</template>.
             No worse than the start in {{ pct(planResult.noWorse) }}. Weights: {{ source.name }}.
@@ -862,7 +870,7 @@ const rarityName = computed(() => {
           <h3 v-if="shown[section.id].length" class="kind">{{ section.title }}</h3>
           <ul class="pool">
             <li v-for="f in shown[section.id]" :key="f.key" :class="{ wanted: !!wantOf(f), locked: !bestTier(f) }">
-              <span class="share small">{{ bestTier(f) ? pct(f.share) : "—" }}</span>
+              <span class="share small">{{ !bestTier(f) ? "—" : f.desecrated ? "?" : pct(f.share) }}</span>
               <span class="text">{{ f.desecrated ? `${f.kind === "prefix" ? "P" : "S"}: ` : "" }}{{ bestText(f) }}</span>
               <Select
                 class="tier-pick"

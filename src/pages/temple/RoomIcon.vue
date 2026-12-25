@@ -30,6 +30,7 @@ const paths: Record<RoomId, string> = {
   tablets: "M3 2h10v12H3zM6 5h4M6 8h4M6 11h2",
   uniques: "M8 2l2 4 4 2-4 2-2 4-2-4-4-2 4-2Z",
   extraction: "M3 9v4h10V9M8 10V2M5 5l3-3 3 3",
+  terraforming: "M1.75 12.5 6 5l2.5 4L10 7l4.25 5.5ZM11.5 4.25h.01",
   other: "M2.5 6.5h11v6.75h-11zM2.5 6.5 4 3.25h8l1.5 3.25M7 9.25h2",
 };
 

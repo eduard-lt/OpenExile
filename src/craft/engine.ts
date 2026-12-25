@@ -290,6 +290,12 @@ const LORD_OMENS: [OmenId, string][] = [
 ];
 const lordOf = (action: Action) => LORD_OMENS.find(([omen]) => has(action, omen))?.[1];
 
+const groupOf = (ctx: Context, item: CraftItem) => ctx.data.classes.find((c) => c.name === item.className)?.group;
+/** No bone works on flasks and charms. */
+const takesBone = (ctx: Context, item: CraftItem) => ctx.jewel || groupOf(ctx, item) !== "Other";
+/** The lord Omens name only weapon and jewellery desecration; the game refuses them on armour. */
+const takesLordOmen = (ctx: Context, item: CraftItem) => ["Weapons", "Jewellery"].includes(groupOf(ctx, item) ?? "");
+
 /** Why this action cannot be used on this item, or null when it can. */
 export function cannotUse(ctx: Context, item: CraftItem, action: Action): string | null {
   const free = (kind?: Kind) =>
@@ -318,14 +324,18 @@ export function cannotUse(ctx: Context, item: CraftItem, action: Action): string
       return null;
     }
     case "desecrate": {
+      if (!takesBone(ctx, item)) return "No bone works on this item.";
       if (item.rarity !== "rare") return "Needs a rare item.";
       if (item.mods.filter((m) => m.desecrated).length >= MAX_DESECRATED) return "The item already has a desecrated modifier.";
       if (action.grade === "gnawed" && item.ilvl > GNAWED_MAX_ILVL) return `Gnawed bones work up to item level ${GNAWED_MAX_ILVL}.`;
       const only = onlyKind(action, "sinistralNecromancy", "dextralNecromancy");
       const sides = only ? [only] : (["prefix", "suffix"] as Kind[]);
-      if (!sides.some((kind) => revealable(ctx, { ...item, mods: [] }, kind, minLevel(action)).length)) {
-        return only ? `No desecrated ${only} can roll on this base.` : "No desecrated modifier can roll on this base.";
-      }
+      const can = (lord?: string) =>
+        sides.some((kind) => revealable(ctx, { ...item, mods: [] }, kind, minLevel(action), lord).length > 0);
+      if (!can()) return `No ${only ?? "modifier"} this bone could add can roll here.`;
+      const lord = lordOf(action);
+      if (lord && !takesLordOmen(ctx, item)) return "The lords' Omens work only on weapons and jewellery.";
+      if (lord && !can(lord)) return `No ${lord} ${only ?? "modifier"} can roll here at item level ${item.ilvl}.`;
       if (!free(only) && !canRemove({ only })) return "No modifier that can be removed to make room.";
       return null;
     }
@@ -519,12 +529,16 @@ const pickItem = (options: Option[], rng: () => number) => pick(options, rng).it
 
 // ---- Revealing a desecrated modifier -----------------------------------------------
 
-/** Desecrated mods that a hidden modifier of this side could become. */
+/**
+ * Mods that a hidden modifier of this side could become: the ordinary ones of the base and
+ * the ones only bones add. With a lord, only that lord's.
+ */
 export function revealable(ctx: Context, item: CraftItem, kind: Kind, minLevel: number, lord?: string): number[] {
   const held = new Set(item.mods.filter((m) => !m.hidden).flatMap((m) => info(ctx, m).groups));
-  return ctx.desecrated.filter((mod) => {
+  return [...ctx.pool, ...ctx.desecrated].filter((mod) => {
     const d = ctx.data.mods[mod];
     return (
+      weightOf(ctx, mod) > 0 &&
       d.kind === kind &&
       d.level <= item.ilvl &&
       d.level >= minLevel &&
@@ -534,7 +548,11 @@ export function revealable(ctx: Context, item: CraftItem, kind: Kind, minLevel: 
   });
 }
 
-/** Three different options for the hidden modifier, all equally likely (no weights known). */
+/**
+ * Three different options for the hidden modifier, as an example. The draw is even because
+ * no source says how often ordinary and lord modifiers come up, so never count odds from it:
+ * see revealChance.
+ */
 export function revealOptions(ctx: Context, item: CraftItem, rng: () => number = Math.random): number[] {
   const hidden = item.mods.find((m) => m.hidden)?.hidden;
   if (!hidden) return [];
@@ -609,12 +627,12 @@ export function bestOption(ctx: Context, options: number[], wants: Want[]): numb
 }
 
 export interface Odds {
-  /** Chance to meet more wants than now. */
-  better: number;
+  /** Chance to meet more wants than now; null when it is not known (bones). */
+  better: number | null;
   /** Chance to meet fewer wants than now. */
   worse: number;
-  /** Chance to meet every want. */
-  done: number;
+  /** Chance to meet every want; null when it is not known (bones). */
+  done: number | null;
   exact: boolean;
 }
 
@@ -631,14 +649,25 @@ export function seeded(seed: number): () => number {
 }
 
 /**
- * Odds of one use. For a bone, the hidden modifier is revealed as the player would: a
- * wanted option when one of the three is wanted (after a reroll with Abyssal Echoes).
+ * Odds of one use. For a bone, the loss is counted when it makes room; the gain is only
+ * given when it is certain either way.
  */
 export function odds(ctx: Context, item: CraftItem, action: Action, wants: Want[]): Odds | null {
   if (cannotUse(ctx, item, action)) return null;
   const now = met(ctx, item, wants);
+  if (action.currency === "desecrate") {
+    const o: Odds = { better: 0, worse: 0, done: 0, exact: true };
+    const add = (sum: number | null, p: number, chance: number | null) =>
+      sum === null || chance === null ? null : sum + p * chance;
+    for (const { item: it, p } of outcomes(ctx, item, action)!) {
+      if (met(ctx, it, wants) < now) o.worse += p;
+      o.better = add(o.better, p, revealChance(ctx, it, (next) => met(ctx, next, wants) > now));
+      o.done = add(o.done, p, revealChance(ctx, it, (next) => wants.length > 0 && met(ctx, next, wants) === wants.length));
+    }
+    return o;
+  }
   const score = (list: Outcome[], exact: boolean): Odds => {
-    const o: Odds = { better: 0, worse: 0, done: 0, exact };
+    const o = { better: 0, worse: 0, done: 0, exact };
     for (const { item: it, p } of list) {
       const m = met(ctx, it, wants);
       if (m > now) o.better += p;
@@ -647,37 +676,31 @@ export function odds(ctx: Context, item: CraftItem, action: Action, wants: Want[
     }
     return o;
   };
-  if (action.currency !== "desecrate") {
-    const exact = outcomes(ctx, item, action);
-    if (exact) return score(exact, true);
-  }
+  const exact = outcomes(ctx, item, action);
+  if (exact) return score(exact, true);
   const rng = seeded(12345);
   const tries: Outcome[] = [];
   for (let n = 0; n < TRIES; n++) {
-    let it = apply(ctx, item, action, rng);
-    if (it.mods.some((m) => m.hidden)) it = revealAsPlayer(ctx, it, wants, has(action, "abyssalEchoes"), rng);
-    tries.push({ item: it, p: 1 / TRIES });
+    tries.push({ item: apply(ctx, item, action, rng), p: 1 / TRIES });
   }
   return score(tries, false);
 }
 
-/** Odds that revealing now offers a wanted modifier (with one reroll when allowed). */
-export function revealOdds(ctx: Context, item: CraftItem, wants: Want[], reroll: boolean): number {
-  const rng = seeded(54321);
-  let hits = 0;
-  for (let n = 0; n < TRIES; n++) {
-    const it = revealAsPlayer(ctx, item, wants, reroll, rng);
-    if (met(ctx, it, wants) > met(ctx, item, wants)) hits++;
-  }
-  return hits / TRIES;
-}
-
-function revealAsPlayer(ctx: Context, item: CraftItem, wants: Want[], reroll: boolean, rng: () => number): CraftItem {
-  let options = revealOptions(ctx, item, rng);
-  const wanted = (list: number[]) => list.some((mod) => wants.some((w) => meets(ctx, mod, w)));
-  if (reroll && !wanted(options)) options = revealOptions(ctx, item, rng);
-  const choice = bestOption(ctx, options, wants);
-  return choice === undefined ? item : reveal(item, choice);
+/**
+ * Chance that one of the reveal's three options makes a good item: 1 when every draw has
+ * one, 0 when none can, null in between, because no source says how often ordinary and lord
+ * modifiers come up.
+ */
+export function revealChance(ctx: Context, item: CraftItem, good: (next: CraftItem) => boolean): 0 | 1 | null {
+  const hidden = item.mods.find((m) => m.hidden)?.hidden;
+  if (!hidden) return 0;
+  const isGood = (mod: number) => good(reveal(item, mod));
+  const list = revealable(ctx, item, hidden.kind, hidden.minLevel);
+  const others = list.filter((mod) => !isGood(mod)).length;
+  if (others === list.length) return 0;
+  if (others < REVEAL_OPTIONS) return 1;
+  const lordList = hidden.lord ? revealable(ctx, item, hidden.kind, hidden.minLevel, hidden.lord) : [];
+  return lordList.length && lordList.every(isGood) ? 1 : null;
 }
 
 /** Chance that a mod of each wanted family rolls, for the pool list. */

@@ -12,6 +12,8 @@ use crate::favours::FavourScan;
 use crate::placement::{self, Near, Rect};
 use crate::price_close::{self, Watch};
 use crate::rewards::Reward;
+use crate::settings::Preset;
+use crate::temple;
 use crate::trade::Listing;
 use crate::whisper::Whisper;
 use crate::{game, game_active, hotkeys, notes, preset_list, price_window, scroll, App};
@@ -23,10 +25,17 @@ pub struct Report {
     message: String,
     item: Option<String>,
     prices: Option<PriceCheck>,
+    /// The player's saved searches, with a checked item: the page says whether a
+    /// waystone, tablet or relic fits them (src/regex/item-verdict.ts).
+    presets: Vec<Preset>,
+    /// The item comes from the check key, not from the copy key.
+    checked: bool,
     helper: Option<TradeHelp>,
     rewards: Option<RewardPrices>,
     /// The Ritual Favours reading; its frames show over the grid while it is here.
     pub favours: Option<FavourScan>,
+    /// The Temple Console reading; the page draws it (src/TempleCard.vue).
+    temple: Option<temple::Taken>,
     /// What the panel sits next to: the inventory or stash for a price check, the menu
     /// for Runeshape and Favours, the corner for anything else.
     #[serde(skip)]
@@ -86,9 +95,12 @@ impl Default for Report {
             message: "Ready.".into(),
             item: None,
             prices: None,
+            presets: Vec::new(),
+            checked: false,
             helper: None,
             rewards: None,
             favours: None,
+            temple: None,
             near: Near::Corner,
         }
     }
@@ -112,17 +124,23 @@ fn key_help(app: &App) -> String {
         .collect::<Vec<_>>()
         .join(" · ");
     }
+    all_keys(app)
+}
+
+/// Every hotkey that is set, on one line.
+pub fn all_keys(app: &App) -> String {
+    let hotkeys = app.settings.lock().unwrap().hotkeys.clone();
     [
         (hotkeys.toggle_overlay, "show/hide"),
         (hotkeys.copy_item, "copy hovered item"),
-        (hotkeys.open_presets, "saved searches"),
+        (hotkeys.open_presets, "quick menu"),
         (hotkeys.toggle_notes, "notes"),
         (hotkeys.next_note, "next note"),
-        (hotkeys.trade_search, "check item or menu"),
+        (hotkeys.trade_search, "help with item or menu"),
         (hotkeys.price_check_pinned, "price check you can click"),
         (hotkeys.runeshape_prices, "Runeshape prices"),
         (hotkeys.favours_highlight, "Ritual Favours"),
-        (hotkeys.show_keys, "fewer keys"),
+        (hotkeys.show_keys, "key list"),
         (hotkeys.quit, "quit"),
     ]
     .into_iter()
@@ -358,6 +376,19 @@ pub fn show_favours(
     );
 }
 
+/// Shows the Temple Console reading. It stays until the check key again. Call on the main
+/// thread.
+pub fn show_temple(handle: &AppHandle, message: String, taken: temple::Taken) {
+    put(
+        handle,
+        Report {
+            message,
+            temple: Some(taken),
+            ..Report::default()
+        },
+    );
+}
+
 /// Takes the overlay off the screen before a screenshot, so the picture shows only the
 /// game. Call on the main thread.
 pub fn hide_for_screenshot(handle: &AppHandle) {
@@ -376,12 +407,18 @@ pub fn show_price_check(
     let mouse = game::cursor();
     // Next to the inventory or stash the item is in.
     let near = mouse.map_or(Near::Corner, |(mouse_x, _)| Near::Item { mouse_x });
+    let presets = match item {
+        Some(_) => handle.state::<App>().settings.lock().unwrap().presets.clone(),
+        None => Vec::new(),
+    };
     put(
         handle,
         Report {
             message,
             item,
             prices,
+            presets,
+            checked: true,
             near,
             ..Report::default()
         },
@@ -419,6 +456,7 @@ pub fn price_check_pressed_again(handle: &AppHandle, pinned_key: bool) -> bool {
 pub enum Shown {
     Rewards,
     Favours,
+    Temple,
 }
 
 pub fn menu_shown(handle: &AppHandle) -> Option<Shown> {
@@ -431,6 +469,8 @@ pub fn menu_shown(handle: &AppHandle) -> Option<Shown> {
         Some(Shown::Favours)
     } else if report.rewards.is_some() {
         Some(Shown::Rewards)
+    } else if report.temple.is_some() {
+        Some(Shown::Temple)
     } else {
         None
     }

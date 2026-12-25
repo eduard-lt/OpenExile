@@ -5,15 +5,20 @@ import { listen } from "@tauri-apps/api/event";
 import AppMark from "./ui/AppMark.vue";
 import Icon from "./ui/Icon.vue";
 import ItemCard from "./ui/ItemCard.vue";
+import ItemVerdict from "./ItemVerdict.vue";
 import Keys from "./ui/Keys.vue";
 import OverlayPanel from "./ui/OverlayPanel.vue";
 import PriceList from "./PriceList.vue";
 import RewardList from "./RewardList.vue";
 import RitualList from "./RitualList.vue";
+import TempleCard from "./TempleCard.vue";
 import TradeHelpCard from "./TradeHelpCard.vue";
 import type { PriceCheck } from "./price-check.ts";
+import { checkItem } from "./regex/item-verdict.ts";
+import type { Preset } from "./regex/presets.ts";
 import type { RewardPrices } from "./rewards.ts";
 import type { FavourScan } from "./ritual.ts";
+import type { TempleReading } from "./temple/import.ts";
 import type { TradeHelp } from "./trade-helper.ts";
 import { keyHelp, reportTone } from "./ui/report-tone.ts";
 
@@ -26,13 +31,22 @@ interface Report {
   message: string;
   item: string | null;
   prices: PriceCheck | null;
+  /** The saved searches, with a checked item. */
+  presets: Preset[];
+  /** The item comes from the check key, not from the copy key. */
+  checked: boolean;
   helper: TradeHelp | null;
   rewards: RewardPrices | null;
   favours: FavourScan | null;
+  temple: TempleReading | null;
 }
 
-const report = ref<Report>({ keys: "", message: "Starting...", item: null, prices: null, helper: null, rewards: null, favours: null });
+const report = ref<Report>({ keys: "", message: "Starting...", item: null, prices: null, presets: [], checked: false, helper: null, rewards: null, favours: null, temple: null });
 const tone = computed(() => reportTone(report.value.message));
+// The check key on a waystone, tablet or relic. The copy key only shows the item.
+const verdict = computed(() =>
+  report.value.item && report.value.checked ? checkItem(report.value.item, report.value.presets) : null,
+);
 const keys = computed(() => keyHelp(report.value.keys));
 // Runeshape prices beside the menu, each at the height of its line: a slim panel of price
 // tags with no message, since the menu already names the rewards.
@@ -61,11 +75,13 @@ onMounted(async () => {
       <span class="icon-wrap"><Icon :name="icons[tone]" /></span>
       <span>{{ report.message }}</span>
     </p>
-    <ItemCard v-if="report.item" :text="report.item" :compact="!!report.prices" class="item" />
+    <ItemVerdict v-if="verdict" :check="verdict" class="item" />
+    <ItemCard v-if="report.item" :text="report.item" :compact="!!report.prices || !!verdict" class="item" />
     <PriceList v-if="report.prices" :check="report.prices" class="prices" />
     <TradeHelpCard v-if="report.helper" :helper="report.helper" class="prices" />
     <RewardList v-if="report.rewards" :prices="report.rewards" :aligned="aligned" :class="{ prices: !aligned }" />
     <RitualList v-if="report.favours" :scan="report.favours" class="prices" />
+    <TempleCard v-if="report.temple" :key="report.temple.at" :reading="report.temple" class="prices" />
 
     <template v-if="keys.length && !aligned" #foot>
       <ul class="keys">

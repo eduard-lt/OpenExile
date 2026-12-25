@@ -67,8 +67,8 @@ export const actions: { id: ActionId; name: string; help: string; page?: string 
   },
   {
     id: "openPresets",
-    name: "Saved searches and favorites",
-    help: "Lists your presets and favorite links over the game. Click a search to copy it, then paste with Ctrl+V. Click a favorite to open it in your browser.",
+    name: "Quick menu",
+    help: "Lists your saved searches, notes, favorite links and hotkeys over the game. Click a search to copy it, then paste with Ctrl+V. The check key opens it too when it finds nothing to check.",
     page: "favorites",
   },
   {
@@ -85,8 +85,8 @@ export const actions: { id: ActionId; name: string; help: string; page?: string 
   },
   {
     id: "tradeSearch",
-    name: "Check (item or menu)",
-    help: "Over an item: sends one Ctrl+C to the game, searches the trade site for the item once and shows the cheapest listings next to your inventory or stash. The result closes when you move the mouse away. Press again on the same item to open the price check you can click. With no item under the mouse: takes one picture of the game and prices the open Runeshape Combinations menu or Ritual Favours grid. Press it again to close what it opened.",
+    name: "Help key (item or menu)",
+    help: "Over an item: sends one Ctrl+C to the game, searches the trade site for the item once and shows the cheapest listings next to your inventory or stash. Currency shows its exchange price first. A waystone, tablet or relic also shows if it fits your saved searches. The result closes when you move the mouse away. Press again on the same item to open the price check you can click. With no item under the mouse: takes one picture of the game and prices the open Runeshape Combinations menu or Ritual Favours grid, or opens the quick menu if neither is open. Press it again to close what it opened.",
     page: "trade",
   },
   {
