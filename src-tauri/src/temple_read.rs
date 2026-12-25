@@ -728,53 +728,13 @@ pub fn read(picture: &Picture, lines: &[TextLine]) -> Reading {
 }
 
 #[cfg(test)]
+#[path = "temple_drawn.rs"]
+pub(crate) mod drawn;
+
+#[cfg(test)]
 mod tests {
+    use super::drawn::{self, Console, Draw};
     use super::*;
-
-    /// The owner's Temple Console (2026-12-24), made smaller, with everything the reader
-    /// does not look at painted black.
-    const SHOT: &[u8] = include_bytes!("../testdata/temple-1080.png");
-
-    struct Owned {
-        width: usize,
-        height: usize,
-        pixels: Vec<u8>,
-    }
-
-    impl Owned {
-        fn load(bytes: &[u8]) -> Self {
-            let shot = ritual::decode(bytes).unwrap();
-            let mut pixels = shot.rgba;
-            pixels.chunks_exact_mut(4).for_each(|p| p.swap(0, 2));
-            Self { width: shot.width, height: shot.height, pixels }
-        }
-
-        fn picture(&self) -> Picture<'_> {
-            Picture { width: self.width, height: self.height, pixels: &self.pixels }
-        }
-
-        fn set(&mut self, x: i32, y: i32, [r, g, b]: [u8; 3]) {
-            let at = (y as usize * self.width + x as usize) * 4;
-            self.pixels[at..at + 3].copy_from_slice(&[b, g, r]);
-        }
-
-        /// Draws an icon on a dark floor, by its nearest pixels.
-        fn draw(&mut self, icon: &Icon, (x, y): (f64, f64), side: f64) {
-            let n = side.round() as i32;
-            for dy in 0..n {
-                for dx in 0..n {
-                    let from = |at: i32| (at as usize * icon.size + icon.size / 2) / n as usize;
-                    let p = &icon.rgba[(from(dy) * icon.size + from(dx)) * 4..][..4];
-                    let alpha = f32::from(p[3]) / 255.0;
-                    let mix = |c: usize, floor: f32| {
-                        (f32::from(p[c]) * alpha + floor * (1.0 - alpha)) as u8
-                    };
-                    let (px, py) = (x.round() as i32 + dx - n / 2, y.round() as i32 + dy - n / 2);
-                    self.set(px, py, [mix(0, 33.0), mix(1, 27.0), mix(2, 20.0)]);
-                }
-            }
-        }
-    }
 
     fn line(text: &str, x: f32, y: f32) -> TextLine {
         TextLine { text: text.into(), x, y, width: 100.0, height: 16.0 }
@@ -793,8 +753,59 @@ mod tests {
     }
 
     #[test]
+    fn reads_a_whole_temple() {
+        let reading = read(&drawn::temple().picture(), &[]);
+        let board = reading.board.unwrap();
+        assert_eq!(board.atziri, Some(4));
+        assert_eq!(
+            board.tiles,
+            [
+                room(13, "armoury", 1),
+                room(22, "garrison", 3),
+                Seen { index: 25, tile: Tile::Architect },
+                room(30, "smithy", 2),
+                room(34, "generator", 4),
+                path(43, "esw"),
+                path(51, "se"),
+                path(52, "nsw"),
+                path(58, "nes"),
+                path(59, "ew"),
+                path(60, "new"),
+                path(61, "sw"),
+                path(67, "ns"),
+                path(70, "ne"),
+                path(71, "nw"),
+                path(76, "cross"),
+            ]
+        );
+        let cards = ["path-nes", "garrison", "synthflesh", "path", "sacrificial"];
+        assert_eq!(reading.cards, cards.map(|card| Some(card.to_string())));
+        assert_eq!(
+            reading.medals,
+            [
+                medal("Uromoti", Some("commander")),
+                medal("Puhuarte", None),
+                medal("Estazunti", None),
+                medal("Hayoxi", None),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_empty_console_has_nothing_made_up() {
+        let reading = read(&Console::empty().picture(), &[]);
+        assert_eq!(reading.board, Some(Board { tiles: vec![], atziri: None }));
+        assert!(reading.cards.is_empty() && reading.medals.is_empty());
+    }
+
+    /// The measures in this file come from the owner's console. The picture is private, so it
+    /// is not in the repository; run this by hand after changing how the reader looks:
+    /// `TEMPLE_PICTURE=path.png cargo test reads_the_owners_temple -- --ignored`.
+    #[test]
+    #[ignore = "needs the owner's private picture"]
     fn reads_the_owners_temple() {
-        let shot = Owned::load(SHOT);
+        let file = std::env::var("TEMPLE_PICTURE").expect("TEMPLE_PICTURE names the picture");
+        let shot = Console::load(&std::fs::read(file).unwrap());
         let reading = read(&shot.picture(), &[]);
         let board = reading.board.unwrap();
         assert_eq!(board.atziri, Some(4));
@@ -832,7 +843,7 @@ mod tests {
 
     #[test]
     fn a_card_goes_by_its_name_first() {
-        let shot = Owned::load(SHOT);
+        let shot = drawn::temple();
         let lines = [
             line("PATH", 160.0, 246.0),
             line("Guardhousc", 95.0, 354.0),
@@ -846,47 +857,46 @@ mod tests {
         assert_eq!(reading.medal_count, Some(5));
     }
 
-    /// Every icon, drawn over one of the owner's rooms, is named as itself.
+    /// Every icon is named as itself.
     #[test]
     fn tells_every_room_and_medallion_apart() {
-        let shot = Owned::load(SHOT);
-        let height = shot.height as f64;
-        let lattice = find_board(&shot.picture()).unwrap();
-        let at = lattice.point(1.0, 4.0, 0.0, 0.0);
+        let height = drawn::HEIGHT as f64;
+        let at = drawn::tile_at(1.0, 4.0);
         let rooms = Stamps::rooms(height * ICON);
-        for (k, icon) in room_icons().iter().enumerate() {
-            let mut drawn = Owned { pixels: shot.pixels.clone(), ..shot };
-            drawn.draw(icon, at, height * ICON);
-            let named = rooms.best(&drawn.picture(), at, 2, |k| ROOMS[k]);
-            assert_eq!(named, Some(ROOMS[k]), "room icon {k}");
+        for (k, name) in ROOMS.iter().enumerate() {
+            let mut console = Console::empty();
+            console.tile(13, Draw::Path([true; 4]));
+            console.room_icon(k, at);
+            let named = rooms.best(&console.picture(), at, 2, |k| ROOMS[k]);
+            assert_eq!(named, Some(*name), "room icon {k}");
         }
+        let at = Console::medal_at(0);
         let medals = Stamps::medals(height * MEDAL);
-        for (k, icon) in medal_icons().iter().enumerate() {
-            let mut drawn = Owned { pixels: shot.pixels.clone(), ..shot };
-            drawn.draw(icon, (960.0, 400.0), height * MEDAL);
-            let named = medals.best(&drawn.picture(), (960.0, 400.0), 2, |k| MEDALS[k]);
-            assert_eq!(named, Some(MEDALS[k]), "medallion {k}");
+        for (k, name) in MEDALS.iter().enumerate() {
+            let mut console = Console::empty();
+            console.medal_icon(k, at);
+            let named = medals.best(&console.picture(), at, 2, |k| MEDALS[k]);
+            assert_eq!(named, Some(*name), "medallion {k}");
         }
     }
 
     #[test]
     fn a_covered_room_is_unknown_not_a_guess() {
-        let mut shot = Owned::load(SHOT);
-        let lattice = find_board(&shot.picture()).unwrap();
-        let (x, y) = lattice.point(1.0, 4.0, 0.0, 0.0);
+        let mut console = drawn::temple();
+        let (x, y) = drawn::tile_at(1.0, 4.0);
         for dy in -20..20 {
             for dx in -20..20 {
-                let shade = ((dx * 7 + dy * 13) as i32).rem_euclid(90) as u8;
-                shot.set(x as i32 + dx, y as i32 + dy, [shade, shade, shade]);
+                let shade = (dx * 7 + dy * 13_i32).rem_euclid(90) as f32;
+                console.set(x as i32 + dx, y as i32 + dy, [shade; 3]);
             }
         }
-        let board = read(&shot.picture(), &[]).board.unwrap();
+        let board = read(&console.picture(), &[]).board.unwrap();
         assert_eq!(board.tiles[0], Seen { index: 13, tile: Tile::Unknown });
     }
 
     #[test]
     fn another_window_has_no_board() {
-        let favours = Owned::load(include_bytes!("../testdata/favours-1080.png"));
+        let favours = Console::load(include_bytes!("../testdata/favours-1080.png"));
         assert_eq!(read(&favours.picture(), &[]).board, None);
     }
 
