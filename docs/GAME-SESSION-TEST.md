@@ -11,7 +11,7 @@ Play in windowed or windowed fullscreen.
 - [ ] Quit OpenExile completely: **Ctrl+Shift+F6** with the game active, or from the tray icon.
       Closing the window is not enough.
 - [ ] Press **Win+R** and copy these two folders somewhere safe. The first has your settings,
-      searches and notes; the second has your Temple board, builds and crafting.
+      searches, notes and **My builds**; the second has your Temple board, guides and crafting.
       - `%APPDATA%\io.github.eduard-lt.openexile`
       - `%LOCALAPPDATA%\io.github.eduard-lt.openexile`
 - [ ] Run the installer. The version is still 0.1.0, so it may offer to reinstall or uninstall:
