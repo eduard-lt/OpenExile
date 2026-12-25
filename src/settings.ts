@@ -44,6 +44,8 @@ export interface Settings {
   ritual: { highlightAbove: number };
   /** Skill tree planner (src-tauri/src/settings.rs `Planner`). */
   planner: { autoUpdate: boolean };
+  /** Local AI connection, an MCP server on 127.0.0.1 (src-tauri/src/settings.rs `Ai`). */
+  ai: { mcp: boolean; port: number; token: string };
 }
 
 export interface Status {

@@ -248,7 +248,7 @@ onUnmounted(() => unlisten.forEach((stop) => stop()));
     </template>
 
     <Row label="Blank build" for="pob-class">
-      <Select id="pob-class" v-model="chosenClass" :disabled="working || !classes.length">
+      <Select id="pob-class" :value="chosenClass" :disabled="working || !classes.length" @change="chosenClass = ($event.target as HTMLSelectElement).value">
         <option v-if="!classes.length" value="">Any class</option>
         <option v-for="c in classes" :key="c.name" :value="c.name">{{ c.name }}</option>
       </Select>

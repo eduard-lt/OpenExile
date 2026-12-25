@@ -67,6 +67,27 @@ Source: [GGG developer docs](https://www.pathofexile.com/developer/docs), read o
   (at least 15 minutes for lists, an hour for history); our own cap of 30 poe2scout
   requests a minute; stop asking a source while its 429 or rate-limit headers say to
   wait; an identifiable User-Agent; credit both sources next to the prices.
+- **Build files (proposed 2026-12-17, build tracker; owner to confirm):** guide pages on
+  Mobalytics and Maxroll are never fetched by the app (Mobalytics' terms forbid robots and
+  data mining). The player downloads the guide's Build Planner file and gives it to the app.
+  The app reads `*.build` files from `Documents\My Games\Path of Exile 2\BuildPlanner` only
+  when the player clicks "Look in the game's folder", and writes there only when the player
+  clicks "Show in the game", never replacing another file. That folder is where GGG's
+  developer docs tell third-party tools to put builds; it holds no game files.
+- **Build share links (proposed 2026-12-18, build lab; owner to confirm):** the app downloads
+  a build code only from a link the player pastes, one request per paste, from the same
+  address Path of Building itself uses for that site: pobb.in, pob.codes, Maxroll's
+  Path of Building links (`maxroll.gg/poe2/pob/...`) and poe2db. No other pages on those
+  sites are read, nothing is uploaded, and poe.ninja build links are not fetched (poe.ninja
+  asks other apps not to use its internal endpoints). Builds stay on the PC in the app data
+  folder.
+- **Local AI connection (proposed 2026-12-18, build lab step 4; owner to confirm):** off by
+  default. When the player turns it on, OpenExile listens on 127.0.0.1 only, asks for a
+  secret token, and refuses web pages (any Origin header) and foreign Host names. The tools
+  read builds and try changes in Path of Building; the only write is adding a version
+  (on a new branch by default). They never delete, never touch the game, the screen, the
+  clipboard or the network. What the AI app does with the replies is up to the AI app the
+  player chose.
 - From poe.ninja, use only the [documented economy endpoints](https://poe.ninja/docs/api).
   Cache results and send an identifiable app User-Agent.
 
