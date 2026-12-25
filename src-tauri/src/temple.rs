@@ -62,35 +62,30 @@ pub fn temple_reading(app: State<'_, App>) -> Option<Taken> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::recognise::{self, Screen};
-    use crate::{ritual, screen};
+    use crate::temple_read::drawn;
 
-    /// The whole way with Windows' own text recognition, on the owner's console.
+    /// Text boxes come in game pixels, and the picture can be smaller than the game.
     #[test]
-    fn windows_reads_the_owners_console() {
-        let picture = ritual::decode(include_bytes!("../testdata/temple-1080.png")).unwrap();
-        let mut pixels = picture.rgba;
-        pixels.chunks_exact_mut(4).for_each(|p| p.swap(0, 2));
-        let shot =
-            Shot { width: picture.width as u32, height: picture.height as u32, pixels, scale: 1.0 };
-        let lines = match screen::read_text(&shot) {
-            Ok(lines) => lines,
-            Err(reason) if reason.contains("no text recognition") => {
-                eprintln!("skipped: {reason}");
-                return;
-            }
-            Err(reason) => panic!("{reason}"),
+    fn card_names_are_found_on_a_smaller_picture() {
+        let console = drawn::temple();
+        let shot = Shot {
+            width: console.width as u32,
+            height: console.height as u32,
+            pixels: console.pixels,
+            scale: 0.5,
         };
-        let texts: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
-        assert_eq!(recognise::screen(&lines), Screen::Temple, "{texts:?}");
+        // Over the third card, which shows another room's icon.
+        let line = |text: &str, x: f32, y: f32| TextLine {
+            text: text.into(),
+            x,
+            y,
+            width: 200.0,
+            height: 32.0,
+        };
+        let lines = [line("SURGEON'S WARD", 40.0, 924.0), line("MEDALLIONS (4/6)", 3500.0, 948.0)];
         let reading = scan(shot, &lines).reading;
-        let cards: Vec<_> = reading.cards.iter().map(|card| card.as_deref()).collect();
-        assert_eq!(
-            cards,
-            ["path-nes", "garrison", "synthflesh", "path-ne", "sacrificial", "smithy"].map(Some),
-            "{texts:?}"
-        );
-        assert_eq!(reading.medals.len(), 5, "{texts:?}");
-        assert_eq!(reading.board.map(|board| board.tiles.len()), Some(13));
+        assert_eq!(reading.cards[2].as_deref(), Some("surgeon"));
+        assert_eq!(reading.medal_count, Some(4));
+        assert_eq!(reading.board.map(|board| board.tiles.len()), Some(16));
     }
 }
